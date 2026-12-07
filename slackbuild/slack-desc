@@ -6,7 +6,7 @@
 # customary to leave one space after the ':' except on otherwise blank lines.
 
          |-----handy-ruler------------------------------------------------------|
-rhinochat: rhinochat (cliente XMPP liviano y tierno)
+rhinochat: rhinochat (cliente XMPP liviano y simple)
 rhinochat:
 rhinochat: RhinoChat es un cliente XMPP (Jabber) simple y rapido, con interfaz
 rhinochat: GTK2 estilo Pidgin con mensajes en globos, avatares, grupos (MUC),

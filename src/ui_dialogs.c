@@ -573,7 +573,7 @@ void dialog_about(void)
     gtk_show_about_dialog(GTK_WINDOW(buddy_window()),
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,
-        "comments", "Cliente XMPP liviano y tierno, en GTK2 y libstrophe",
+        "comments", "Cliente XMPP liviano y simple, en GTK2 y libstrophe",
         "website", "https://github.com/asterismo/rhinochat",
         "authors", authors,
         "logo", logo,
