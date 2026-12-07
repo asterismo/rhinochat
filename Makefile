@@ -29,7 +29,7 @@ endif
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
-      src/http.c src/media.c
+      src/http.c src/media.c src/viewer.c
 OBJ = $(SRC:.c=.o)
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h
 

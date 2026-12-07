@@ -14,6 +14,7 @@
 #include <gst/pbutils/pbutils.h>
 #include "media.h"
 #include "http.h"
+#include "viewer.h"
 
 #define THUMB_MAX      260            /* lado máximo de una miniatura */
 #define AUTO_IMAGE_MAX (15 << 20)     /* bajar solas imágenes de hasta 15 MB */
@@ -203,7 +204,12 @@ static void fetched_then_save(const char *url, const char *path,
 static void fetched_then_open(const char *url, const char *path,
                              const char *error, gpointer ud)
 {
-    (void)ud;
+    if (path && ud && GTK_IS_WIDGET(ud)) {
+        GtkWidget *top = gtk_widget_get_toplevel(ud);
+        if (media_kind(url) == MEDIA_IMAGE &&
+            viewer_show(GTK_IS_WINDOW(top) ? GTK_WINDOW(top) : NULL, path, url))
+            return;
+    }
     if (path)
         media_open_path(path);
     else
@@ -218,7 +224,7 @@ static const char *w_url(GtkWidget *w)
 static void mi_open(GtkMenuItem *mi, gpointer w)
 {
     (void)mi;
-    http_fetch(w_url(w), 0, G_OBJECT(w), fetched_then_open, NULL);
+    http_fetch(w_url(w), 0, G_OBJECT(w), fetched_then_open, w);
 }
 
 static void mi_save(GtkMenuItem *mi, gpointer w)
@@ -347,8 +353,13 @@ static gboolean on_image_click(GtkWidget *w, GdkEventButton *ev, gpointer ud)
         return TRUE;
     if (ev->button == 3)
         context_menu(w, ev);
-    else if (ev->button == 1 && path)
-        media_open_path(path);
+    else if (ev->button == 1 && path) {
+        /* visor propio; si GdkPixbuf no la puede abrir, la del sistema */
+        GtkWidget *top = gtk_widget_get_toplevel(w);
+        if (!viewer_show(GTK_IS_WINDOW(top) ? GTK_WINDOW(top) : NULL, path,
+                         w_url(w)))
+            media_open_path(path);
+    }
     return TRUE;
 }
 

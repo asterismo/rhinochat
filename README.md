@@ -35,8 +35,9 @@ poca memoria.
 - Los audios se escuchan dentro del globo: ▶/⏸, barra para moverse y
   duración. Suena uno a la vez.
 - Las imágenes se ven en miniatura y los **GIF se animan solos**, como
-  stickers. Clic para abrir en grande; clic derecho para guardar o copiar
-  el enlace.
+  stickers. Clic para verla en grande en el visor propio (solo "Guardar…"
+  y "Cerrar"; Esc o un clic sobre la imagen también cierran). Clic derecho
+  para guardar o copiar el enlace.
 - Videos y otros archivos (PDF, ZIP…) aparecen como una tarjeta: clic
   para bajarlos y abrirlos.
 - Para enviar: el botón de adjuntar junto a Enviar, o arrastrar archivos a
