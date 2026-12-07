@@ -343,6 +343,27 @@ void history_load_last(const char *account, const char *peer, int n,
     sqlite3_reset(st_last);
 }
 
+void history_recent(const char *account, int n, RecentFn fn, gpointer ud)
+{
+    sqlite3_stmt *st;
+    if (!db || !account)
+        return;
+    /* SQLite devuelve las demás columnas de la fila con el MAX(ts) */
+    sqlite3_prepare_v2(db,
+        "SELECT peer, MAX(ts), sender, outgoing, body FROM messages"
+        " WHERE account=? GROUP BY peer ORDER BY 2 DESC LIMIT ?",
+        -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st, 2, n);
+    while (sqlite3_step(st) == SQLITE_ROW)
+        fn((const char *)sqlite3_column_text(st, 0),
+           sqlite3_column_int64(st, 1),
+           (const char *)sqlite3_column_text(st, 2),
+           sqlite3_column_int(st, 3) != 0,
+           (const char *)sqlite3_column_text(st, 4), ud);
+    sqlite3_finalize(st);
+}
+
 gboolean history_correct(const char *account, const char *peer,
                          const char *sender, gboolean outgoing,
                          const char *msg_id, const char *body)

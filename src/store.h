@@ -54,6 +54,12 @@ gboolean history_correct(const char *account, const char *peer,
 void history_set_status(const char *account, const char *peer,
                         const char *msg_id, int status, gboolean upto);
 
+/* última actividad de cada conversación, de la más reciente a la más
+   vieja (pestaña Recientes) */
+typedef void (*RecentFn)(const char *peer, gint64 ts, const char *sender,
+                         gboolean outgoing, const char *body, gpointer ud);
+void history_recent(const char *account, int n, RecentFn fn, gpointer ud);
+
 /* grupos guardados localmente (además de los marcadores del servidor) */
 typedef struct {
     char *room, *nick, *name;

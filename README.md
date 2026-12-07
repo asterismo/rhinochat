@@ -31,6 +31,12 @@ poca memoria.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Pestaña Recientes**
+- Junto a Contactos y Grupos, las últimas conversaciones mezcladas y
+  ordenadas por el último mensaje, con una vista previa ("Vos: …",
+  "carla: …") y la hora o el día. Las que tienen mensajes sin leer van en
+  negrita con su contador. RhinoChat recuerda qué pestaña dejaste abierta.
+
 **Correcciones y avisos de lectura**
 - **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo
   original y queda marcado "editado", también en el historial. Con la

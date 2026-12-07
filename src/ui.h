@@ -36,6 +36,8 @@ void buddy_state_changed(CoreState st, const char *error);
 void buddy_clear(void);
 void buddy_avatar_changed(const char *bare);
 void buddy_set_unread(const char *bare, int n);
+/* hubo actividad: reordenar la pestaña Recientes (se agrupa en un idle) */
+void buddy_recent_changed(void);
 const char *buddy_display_name(const char *bare);
 gboolean buddy_is_contact(const char *bare);
 GdkPixbuf *status_icon(PresenceShow s);

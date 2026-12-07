@@ -327,6 +327,7 @@ static void send_current(Conv *c)
         if (id && orig) {
             char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, id);
             history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
+            buddy_recent_changed();
             msgview_correct(c->mv, r1, r2, text);
             remember_out(c, orig, text);
             g_free(r1);
@@ -339,6 +340,7 @@ static void send_current(Conv *c)
             history_add(app_account_jid(), c->bare, NULL, TRUE, now, text,
                         mid, mid);
             show_msg(c, TRUE, now, NULL, text, FALSE, FALSE, mid, 0, FALSE);
+            buddy_recent_changed();
             remember_out(c, mid, text);
             g_free(mid);
             gtk_text_buffer_set_text(eb, "", -1);
@@ -814,6 +816,8 @@ void chat_incoming(const CoreMsg *m)
             if (m->outgoing && !g_strcmp0(c->last_out_id, m->replace_id))
                 remember_out(c, m->replace_id, m->body);
         }
+        if (in_db)
+            buddy_recent_changed();
         if (in_db || in_view)
             return;
         /* no tenemos el original: se muestra como mensaje nuevo */
@@ -825,6 +829,7 @@ void chat_incoming(const CoreMsg *m)
     if (!history_add(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
                      m->id))
         return;
+    buddy_recent_changed();
     c = get_conv(m->peer, FALSE);
     if (!c)
         return; /* enviado desde otro dispositivo: queda en el historial */
@@ -1010,11 +1015,14 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
             if (own && !g_strcmp0(c->last_out_id, replace_id))
                 remember_out(c, replace_id, body);
         }
+        if (in_db)
+            buddy_recent_changed();
         if (in_db || in_view)
             return;
     }
     if (!history_add(acc, room, *nick ? nick : NULL, own, ts, body, id, msg_id))
         return;
+    buddy_recent_changed();
     if (!c) {
         /* sin pestaña abierta: queda en el historial y el grupo se marca
            en negrita en la lista, sin abrir pestañas solas */
