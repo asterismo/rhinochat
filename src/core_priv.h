@@ -31,7 +31,7 @@
 #define NS_XDATA    "jabber:x:data"
 #define NS_SID      "urn:xmpp:sid:0"
 
-#define CAPS_NODE   "https://codeberg.org/sculptor-astro-soft/rhinochat"
+#define CAPS_NODE   "https://github.com/asterismo/rhinochat"
 
 typedef struct {
     PresenceShow show;

@@ -141,6 +141,6 @@ historial, los grupos ni los avatares.
 
 ## Licencia
 
-Código: GPL-3.0 o posterior (ver `COPYING`). Logo (`data/rhinochat*.svg` y
-`data/icons/`): CC BY-SA 4.0. Es compatible con libomemo-c, que es
+Código: GPL-3.0 o posterior (ver `COPYING`). Logo, un rinoceronte en pixel art
+(`data/rhinochat.svg` y `data/icons/`): CC BY-SA 4.0. Es compatible con libomemo-c, que es
 GPL-3.0.

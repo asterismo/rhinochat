@@ -76,44 +76,53 @@ void app_connect(void)
     store_account_clear(&acc);
 }
 
-/* El logo sale del tema de íconos si está instalado; si no, de la carpeta
-   de datos o de "data/icons" junto al ejecutable (para probar sin instalar) */
+/* El logo es pixel art: se carga el PNG de la grilla adecuada (16, 24, 32
+   o 48) y, si se pide más grande, se amplía por un múltiplo entero SIN
+   suavizar, para que los píxeles queden nítidos. Se busca en la carpeta
+   instalada o en "data/icons" junto al ejecutable (para probar sin instalar). */
 static char *exe_dir;
 
-GdkPixbuf *app_logo(int size)
+static GdkPixbuf *load_icon_png(int grid)
 {
-    GtkIconTheme *th = gtk_icon_theme_get_default();
-    GdkPixbuf *pb = NULL;
-    int sizes[] = { 256, 128, 64, 48, 32, 24, 16 }, best = 256;
-    guint i;
-    char *f;
-    if (gtk_icon_theme_has_icon(th, "rhinochat"))
-        pb = gtk_icon_theme_load_icon(th, "rhinochat", size, 0, NULL);
-    if (pb)
-        return pb;
-    for (i = 0; i < G_N_ELEMENTS(sizes); i++)
-        if (sizes[i] >= size)
-            best = sizes[i];
-    f = g_strdup_printf("%s/icons/hicolor/%dx%d/apps/rhinochat.png",
-                        RHINO_DATADIR, best, best);
+    char *f = g_strdup_printf("%s/icons/hicolor/%dx%d/apps/rhinochat.png",
+                              RHINO_DATADIR, grid, grid);
+    GdkPixbuf *pb;
     if (!g_file_test(f, G_FILE_TEST_EXISTS) && exe_dir) {
         g_free(f);
-        f = g_strdup_printf("%s/data/icons/rhinochat-%d.png", exe_dir, best);
+        f = g_strdup_printf("%s/data/icons/rhinochat-%d.png", exe_dir, grid);
     }
-    pb = gdk_pixbuf_new_from_file_at_size(f, size, size, NULL);
+    pb = gdk_pixbuf_new_from_file(f, NULL);
     g_free(f);
     return pb;
 }
 
+GdkPixbuf *app_logo(int size)
+{
+    static const int grids[] = { 48, 32, 24, 16 };
+    GdkPixbuf *base, *out;
+    int grid = 16, k;
+    guint i;
+    for (i = 0; i < G_N_ELEMENTS(grids); i++)
+        if (size >= grids[i]) {
+            grid = grids[i];
+            break;
+        }
+    base = load_icon_png(grid);
+    if (!base)
+        return NULL;
+    k = MAX(1, size / grid);
+    if (k == 1)
+        return base;
+    out = gdk_pixbuf_scale_simple(base, grid * k, grid * k, GDK_INTERP_NEAREST);
+    g_object_unref(base);
+    return out;
+}
+
 static void set_window_icons(void)
 {
-    int sizes[] = { 16, 24, 32, 48, 64, 128 };
+    int sizes[] = { 16, 24, 32, 48, 96 };
     GList *list = NULL;
     guint i;
-    if (gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), "rhinochat")) {
-        gtk_window_set_default_icon_name("rhinochat");
-        return;
-    }
     for (i = 0; i < G_N_ELEMENTS(sizes); i++) {
         GdkPixbuf *pb = app_logo(sizes[i]);
         if (pb)
@@ -122,7 +131,7 @@ static void set_window_icons(void)
     if (list)
         gtk_window_set_default_icon_list(list);
     else
-        gtk_window_set_default_icon_name("internet-group-chat");
+        gtk_window_set_default_icon_name("rhinochat");
     g_list_free_full(list, g_object_unref);
 }
 

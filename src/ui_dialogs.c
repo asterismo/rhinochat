@@ -574,7 +574,7 @@ void dialog_about(void)
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,
         "comments", "Cliente XMPP liviano y tierno, en GTK2 y libstrophe",
-        "website", "https://codeberg.org/sculptor-astro-soft/rhinochat",
+        "website", "https://github.com/asterismo/rhinochat",
         "authors", authors,
         "logo", logo,
         "license", "GNU General Public License, versión 3 o posterior",

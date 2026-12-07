@@ -13,7 +13,7 @@ rhinochat: GTK2 estilo Pidgin con mensajes en globos, avatares, grupos (MUC),
 rhinochat: fondo configurable, historial en SQLite y certificados fijados.
 rhinochat: Escrito en C sobre libstrophe; funciona en 32 y 64 bits.
 rhinochat:
-rhinochat: Homepage: https://codeberg.org/sculptor-astro-soft/rhinochat
+rhinochat: Homepage: https://github.com/asterismo/rhinochat
 rhinochat:
 rhinochat:
 rhinochat:
