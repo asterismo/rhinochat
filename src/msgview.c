@@ -155,6 +155,29 @@ static gboolean vp_expose(GtkWidget *vp, GdkEventExpose *ev, MsgView *mv)
     return TRUE;
 }
 
+/* Sin fondo propio en la ventana interna del viewport: si no, el servidor X
+   la "limpia" con el gris del tema al redimensionar o desplazar, antes de
+   que pintemos, y quedaban rayitas claras en los bordes de los globos.
+   GTK vuelve a ponerle fondo cuando cambia el estilo, así que se repite. */
+static void vp_no_background(GtkWidget *vp, gpointer ud)
+{
+    GdkWindow *bin = gtk_viewport_get_bin_window(GTK_VIEWPORT(vp));
+    GdkWindow *view = gtk_widget_get_window(vp);
+    (void)ud;
+    if (bin)
+        gdk_window_set_back_pixmap(bin, NULL, FALSE);
+    if (view)
+        gdk_window_set_back_pixmap(view, NULL, FALSE);
+    gtk_widget_queue_draw(vp);
+}
+
+static void vp_style_set(GtkWidget *vp, GtkStyle *prev, gpointer ud)
+{
+    (void)prev;
+    if (gtk_widget_get_realized(vp))
+        vp_no_background(vp, ud);
+}
+
 /* escala la imagen para cubrir el área visible ("cover") */
 static void rescale_bg(MsgView *mv)
 {
@@ -254,9 +277,10 @@ static void on_adj_value(GtkAdjustment *a, MsgView *mv)
 {
     mv->stick = gtk_adjustment_get_value(a) + gtk_adjustment_get_page_size(a)
                 >= gtk_adjustment_get_upper(a) - 24;
-    /* el fondo es fijo: hay que repintar todo al desplazarse */
-    if (mv->bg_mode == 2)
-        gtk_widget_queue_draw(mv->vp);
+    /* Repintamos todo al desplazarse: con la copia de píxeles que hace
+       GTK al hacer scroll quedaban restos en las esquinas de los globos
+       (y el fondo de imagen es fijo, así que también lo necesita) */
+    gtk_widget_queue_draw(mv->vp);
 }
 
 void msgview_scroll_end(MsgView *mv)
@@ -594,6 +618,10 @@ MsgView *msgview_new(void)
     mv->last_day = -1;
     mv->stick = TRUE;
     mv->sw = gtk_scrolled_window_new(NULL, NULL);
+    /* Que el ancho pedido por los globos no se vuelva el ancho mínimo de la
+       ventana: si no, después de maximizar ya no se podía achicar (los
+       globos se ajustan al espacio disponible en on_vp_size) */
+    gtk_widget_set_size_request(mv->sw, 160, -1);
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(mv->sw),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(mv->sw),
@@ -613,6 +641,8 @@ MsgView *msgview_new(void)
     g_signal_connect(mv->vp, "expose-event", G_CALLBACK(vp_expose), mv);
     g_signal_connect(mv->vp, "size-allocate", G_CALLBACK(on_vp_size), mv);
     g_signal_connect(mv->box, "size-allocate", G_CALLBACK(on_box_size), mv);
+    g_signal_connect_after(mv->vp, "realize", G_CALLBACK(vp_no_background), mv);
+    g_signal_connect_after(mv->vp, "style-set", G_CALLBACK(vp_style_set), mv);
     va = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(mv->sw));
     g_signal_connect(va, "changed", G_CALLBACK(on_adj_changed), mv);
     g_signal_connect(va, "value-changed", G_CALLBACK(on_adj_value), mv);

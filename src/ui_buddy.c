@@ -191,12 +191,22 @@ static void update_row(Contact *c)
     g_free(name); g_free(second); g_free(markup); g_free(sortname);
 }
 
+/* título de un grupo del roster con su flechita (sin la columna de
+   expansores de GTK, que dejaba mucho espacio a la izquierda) */
+static char *group_markup(const char *group, gboolean collapsed)
+{
+    char *esc = g_markup_escape_text(group, -1);
+    char *m = g_strdup_printf("<span foreground=\"#555555\"><b>%s  %s</b></span>",
+                              collapsed ? "\u25b8" : "\u25be", esc);
+    g_free(esc);
+    return m;
+}
+
 static GtkTreeIter *group_iter(const char *group)
 {
     GtkTreeIter *it = g_hash_table_lookup(B.groups, group);
     if (!it) {
-        char *esc = g_markup_escape_text(group, -1);
-        char *markup = g_strdup_printf("<span foreground=\"#555555\"><b>%s</b></span>", esc);
+        char *markup = group_markup(group, g_hash_table_contains(B.collapsed, group));
         char *sortname = g_utf8_casefold(group, -1);
         it = g_new(GtkTreeIter, 1);
         gtk_tree_store_append(B.store, it, NULL);
@@ -204,7 +214,7 @@ static GtkTreeIter *group_iter(const char *group)
                            COL_JID, NULL, COL_RANK, 0,
                            COL_SORTNAME, sortname, COL_ISGROUP, TRUE, -1);
         g_hash_table_insert(B.groups, g_strdup(group), it);
-        g_free(esc); g_free(markup); g_free(sortname);
+        g_free(markup); g_free(sortname);
     }
     return it;
 }
@@ -585,10 +595,14 @@ static void on_row_collapsed(GtkTreeView *tv, GtkTreeIter *it,
     while (g_hash_table_iter_next(&hi, &k, &v)) {
         char *cf = g_utf8_casefold(k, -1);
         if (!g_strcmp0(cf, name)) {
+            char *m;
             if (GPOINTER_TO_INT(expanded))
                 g_hash_table_remove(B.collapsed, k);
             else
                 g_hash_table_add(B.collapsed, g_strdup(k));
+            m = group_markup(k, !GPOINTER_TO_INT(expanded));
+            gtk_tree_store_set(B.store, v, COL_MARKUP, m, -1);
+            g_free(m);
         }
         g_free(cf);
     }
@@ -959,6 +973,9 @@ static GtkWidget *build_contacts(void)
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(B.tree), FALSE);
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(B.tree), COL_JID);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(B.tree), COL_SORTNAME);
+    /* sin columna de expansores ni sangría: los contactos pegados al borde */
+    gtk_tree_view_set_show_expanders(GTK_TREE_VIEW(B.tree), FALSE);
+    gtk_tree_view_set_level_indentation(GTK_TREE_VIEW(B.tree), 0);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.tree),
                                 avatar_name_column(COL_ICON, COL_MARKUP));
     g_signal_connect(B.tree, "row-activated", G_CALLBACK(on_row_activated), NULL);

@@ -460,7 +460,10 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel)
     W.box = gtk_vbox_new(FALSE, 0);
     W.nb = gtk_notebook_new();
     gtk_notebook_set_scrollable(GTK_NOTEBOOK(W.nb), TRUE);
-    g_signal_connect(W.nb, "switch-page", G_CALLBACK(on_switch_page), NULL);
+    /* "_after": la señal se emite ANTES de cambiar de pestaña; conectada
+       así, la pestaña actual ya es la nueva (antes el título mostraba
+       la conversación anterior) */
+    g_signal_connect_after(W.nb, "switch-page", G_CALLBACK(on_switch_page), NULL);
     {
         /* sin conversaciones: el rinoceronte y una ayuda */
         GtkWidget *img, *lbl;
