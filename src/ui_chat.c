@@ -1,0 +1,826 @@
+/*
+ * RhinoChat - ui_chat.c: panel de conversaciones (derecha de la ventana única).
+ *
+ * Cada pestaña tiene una cabecera (avatar clicable, nombre, estado),
+ * los mensajes en globos (msgview.c) y la entrada de texto. En los grupos
+ * se agrega a la derecha la lista de participantes.
+ *
+ * Enter envía, Shift+Enter agrega una línea, Ctrl+W cierra la pestaña.
+ */
+#include <string.h>
+#include "ui.h"
+#include "store.h"
+#include "avatar.h"
+#include "msgview.h"
+
+enum { O_ICON, O_MARKUP, O_NICK, O_SORT, O_N };
+
+typedef struct {
+    char *bare;
+    gboolean room;
+    GtkWidget *page, *entry;
+    GtkWidget *tab_icon, *tab_label;
+    GtkWidget *head_img, *head_name, *head_status;
+    GtkListStore *occ;
+    GtkWidget *occ_view;
+    MsgView *mv;
+    int unread;
+    gboolean joined_shown;
+} Conv;
+
+static struct {
+    GtkWidget *win, *nb, *placeholder, *box;
+    GHashTable *convs; /* bare -> Conv* */
+    GHashTable *closed_unread; /* grupos sin pestaña: bare -> no leídos */
+    CoreState last_state;
+} W;
+
+static void update_placeholder(void);
+
+/* ------------------------------------------------------------------ */
+
+static void conv_free(gpointer p)
+{
+    Conv *c = p;
+    g_free(c->bare);
+    if (c->occ)
+        g_object_unref(c->occ);
+    g_free(c);
+}
+
+static Conv *current_conv(void)
+{
+    int n;
+    if (!W.nb)
+        return NULL;
+    n = gtk_notebook_get_current_page(GTK_NOTEBOOK(W.nb));
+    if (n < 0)
+        return NULL;
+    return g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(
+                                 GTK_NOTEBOOK(W.nb), n)), "conv");
+}
+
+char *app_default_nick(void)
+{
+    const char *j = app_account_jid(), *at;
+    if (!j)
+        return g_strdup("yo");
+    at = strchr(j, '@');
+    return at ? g_strndup(j, at - j) : g_strdup(j);
+}
+
+static const char *conv_name(Conv *c)
+{
+    return c->room ? groups_name(c->bare) : buddy_display_name(c->bare);
+}
+
+static void update_title(void)
+{
+    Conv *c = current_conv();
+    int total = 0;
+    GHashTableIter hi;
+    gpointer k, v;
+    char *t;
+    if (!W.win)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        total += ((Conv *)v)->unread;
+    if (!c)
+        t = total ? g_strdup_printf("(%d) " RHINO_NAME, total)
+                  : g_strdup(RHINO_NAME);
+    else
+        t = total ? g_strdup_printf("(%d) %s — " RHINO_NAME, total, conv_name(c))
+                  : g_strdup_printf("%s — " RHINO_NAME, conv_name(c));
+    gtk_window_set_title(GTK_WINDOW(W.win), t);
+    g_free(t);
+}
+
+static void update_tab_label(Conv *c)
+{
+    char *esc = g_markup_escape_text(conv_name(c), -1);
+    char *m = c->unread
+        ? g_strdup_printf("<b>%s (%d)</b>", esc, c->unread)
+        : g_strdup(esc);
+    gtk_label_set_markup(GTK_LABEL(c->tab_label), m);
+    g_free(esc);
+    g_free(m);
+}
+
+static void update_header(Conv *c)
+{
+    char *esc = g_markup_escape_text(conv_name(c), -1);
+    char *jid = g_markup_escape_text(c->bare, -1);
+    char *m = g_strdup_printf("<span size=\"large\" weight=\"bold\">%s</span>  "
+                              "<span foreground=\"#808080\">%s</span>", esc, jid);
+    char *st;
+    GdkPixbuf *head, *tab;
+    gtk_label_set_markup(GTK_LABEL(c->head_name), m);
+
+    if (c->room) {
+        const char *subj = core_muc_subject(c->bare);
+        if (!core_muc_joined(c->bare))
+            st = g_strdup("No estás dentro del grupo");
+        else if (subj && *subj)
+            st = g_strdup_printf("%s  ·  %d participantes", subj,
+                                 core_muc_count(c->bare));
+        else
+            st = g_strdup_printf("%d participantes", core_muc_count(c->bare));
+        head = avatar_get(c->bare, conv_name(c), HEAD_AVATAR);
+        tab = avatar_get(c->bare, conv_name(c), 16);
+    } else {
+        const char *status = NULL;
+        PresenceShow s = core_best_presence(c->bare, &status);
+        st = status && *status
+            ? g_strdup_printf("%s — %s", core_show_label(s), status)
+            : g_strdup(core_show_label(s));
+        head = avatar_get_status(c->bare, conv_name(c), HEAD_AVATAR, s);
+        tab = avatar_get_status(c->bare, conv_name(c), 16, s);
+    }
+    gtk_label_set_text(GTK_LABEL(c->head_status), st);
+    gtk_image_set_from_pixbuf(GTK_IMAGE(c->head_img), head);
+    gtk_image_set_from_pixbuf(GTK_IMAGE(c->tab_icon), tab);
+    g_object_unref(head);
+    g_object_unref(tab);
+    update_tab_label(c);
+    g_free(esc); g_free(jid); g_free(m); g_free(st);
+}
+
+static void set_unread(Conv *c, int n)
+{
+    c->unread = n;
+    update_tab_label(c);
+    update_title();
+    buddy_set_unread(c->bare, n);
+}
+
+static void mark_read(Conv *c)
+{
+    if (c && c->unread)
+        set_unread(c, 0);
+}
+
+/* ------------------------------------------------------------------ */
+/* mensajes                                                            */
+
+static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
+                     const char *body, gboolean history, gboolean priv)
+{
+    MsgItem m;
+    char *key = NULL;
+    memset(&m, 0, sizeof m);
+    m.outgoing = outgoing;
+    m.ts = ts;
+    m.body = body;
+    m.history = history;
+    m.priv = priv;
+    if (c->room) {
+        const char *real = nick ? core_muc_real_jid(c->bare, nick) : NULL;
+        key = real ? g_strdup(real) : g_strdup_printf("%s/%s", c->bare,
+                                                      nick ? nick : "");
+        m.name = nick;
+        m.show_name = TRUE;
+    } else {
+        key = g_strdup(outgoing ? app_account_jid() : c->bare);
+        m.name = outgoing ? "" : buddy_display_name(c->bare);
+    }
+    m.key = key;
+    msgview_add(c->mv, &m);
+    g_free(key);
+}
+
+static void history_cb(gboolean outgoing, gint64 ts, const char *sender,
+                       const char *body, gpointer ud)
+{
+    show_msg(ud, outgoing, ts, sender, body, TRUE, FALSE);
+}
+
+static void send_current(Conv *c)
+{
+    GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+    GtkTextIter a, b;
+    char *text;
+    const char *id;
+
+    gtk_text_buffer_get_bounds(eb, &a, &b);
+    text = gtk_text_buffer_get_text(eb, &a, &b, FALSE);
+    g_strchomp(text);
+    if (!*text) {
+        g_free(text);
+        return;
+    }
+    if (core_get_state() != CORE_CONNECTED) {
+        msgview_info(c->mv, "No hay conexión: el mensaje no se envió.", MSG_ERROR);
+        g_free(text);
+        return;
+    }
+    if (c->room) {
+        if (!core_muc_joined(c->bare)) {
+            msgview_info(c->mv, "No estás dentro del grupo: el mensaje no se envió.",
+                         MSG_ERROR);
+            g_free(text);
+            return;
+        }
+        /* el grupo nos devuelve el mensaje: se muestra cuando vuelve */
+        if (core_muc_send(c->bare, text))
+            gtk_text_buffer_set_text(eb, "", -1);
+    } else {
+        id = core_send_message(c->bare, text);
+        if (id) {
+            gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+            history_add(app_account_jid(), c->bare, NULL, TRUE, now, text, id);
+            show_msg(c, TRUE, now, NULL, text, FALSE, FALSE);
+            gtk_text_buffer_set_text(eb, "", -1);
+        }
+    }
+    msgview_scroll_end(c->mv);
+    g_free(text);
+}
+
+void chat_close(const char *bare)
+{
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, bare) : NULL;
+    int n;
+    if (!c)
+        return;
+    n = gtk_notebook_page_num(GTK_NOTEBOOK(W.nb), c->page);
+    if (n >= 0)
+        gtk_notebook_remove_page(GTK_NOTEBOOK(W.nb), n);
+    update_placeholder();
+    update_title();
+}
+
+static gboolean on_entry_key(GtkWidget *w, GdkEventKey *ev, gpointer ud)
+{
+    Conv *c = ud;
+    (void)w;
+    if ((ev->keyval == GDK_Return || ev->keyval == GDK_KP_Enter) &&
+        !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK))) {
+        send_current(c);
+        return TRUE;
+    }
+    if ((ev->keyval == GDK_w || ev->keyval == GDK_W) &&
+        (ev->state & GDK_CONTROL_MASK)) {
+        chat_close(c->bare);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static void on_send_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    (void)b;
+    send_current(c);
+    gtk_widget_grab_focus(c->entry);
+}
+
+static void on_close_clicked(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    chat_close(((Conv *)ud)->bare);
+}
+
+static void on_page_destroy(GtkWidget *w, gpointer ud)
+{
+    Conv *c = ud;
+    (void)w;
+    g_hash_table_remove(W.convs, c->bare);
+}
+
+static gboolean on_head_click(GtkWidget *w, GdkEventButton *ev, gpointer ud)
+{
+    Conv *c = ud;
+    (void)w; (void)ev;
+    if (c->room)
+        profile_show_room(c->bare);
+    else
+        profile_show(c->bare, NULL);
+    return TRUE;
+}
+
+/* clic en el avatar de un globo: la clave es un jid o "sala/apodo" */
+static void on_bubble_avatar(const char *key, gpointer ud)
+{
+    Conv *c = ud;
+    if (!key)
+        return;
+    if (c->room && g_str_has_prefix(key, c->bare) && key[strlen(c->bare)] == '/')
+        profile_show(NULL, key);        /* sin jid real: sólo el apodo */
+    else
+        profile_show(key, NULL);
+}
+
+/* ------------------------------------------------------------------ */
+/* participantes de un grupo                                           */
+
+static int occ_rank(const char *role, const char *affil)
+{
+    if (!g_strcmp0(affil, "owner")) return 0;
+    if (!g_strcmp0(affil, "admin")) return 1;
+    if (!g_strcmp0(role, "moderator")) return 2;
+    if (!g_strcmp0(role, "visitor")) return 4;
+    return 3;
+}
+
+static gboolean find_occ(Conv *c, const char *nick, GtkTreeIter *it)
+{
+    GtkTreeModel *m = GTK_TREE_MODEL(c->occ);
+    if (gtk_tree_model_get_iter_first(m, it))
+        do {
+            char *n;
+            gboolean eq;
+            gtk_tree_model_get(m, it, O_NICK, &n, -1);
+            eq = !g_strcmp0(n, nick);
+            g_free(n);
+            if (eq)
+                return TRUE;
+        } while (gtk_tree_model_iter_next(m, it));
+    return FALSE;
+}
+
+static void on_occ_activated(GtkTreeView *tv, GtkTreePath *p,
+                             GtkTreeViewColumn *col, gpointer ud)
+{
+    Conv *c = ud;
+    GtkTreeIter it;
+    char *nick;
+    (void)tv; (void)col;
+    if (!gtk_tree_model_get_iter(GTK_TREE_MODEL(c->occ), &it, p))
+        return;
+    gtk_tree_model_get(GTK_TREE_MODEL(c->occ), &it, O_NICK, &nick, -1);
+    /* doble clic: mencionar al participante */
+    {
+        GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+        char *t = g_strdup_printf("%s: ", nick);
+        gtk_text_buffer_insert_at_cursor(eb, t, -1);
+        g_free(t);
+        gtk_widget_grab_focus(c->entry);
+    }
+    g_free(nick);
+}
+
+static gboolean on_occ_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
+{
+    Conv *c = ud;
+    GtkTreePath *p;
+    GtkTreeIter it;
+    char *nick, *key;
+    const char *real;
+    if (ev->button != 3 || ev->type != GDK_BUTTON_PRESS ||
+        !gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (int)ev->x, (int)ev->y,
+                                       &p, NULL, NULL, NULL))
+        return FALSE;
+    gtk_tree_model_get_iter(GTK_TREE_MODEL(c->occ), &it, p);
+    gtk_tree_path_free(p);
+    gtk_tree_model_get(GTK_TREE_MODEL(c->occ), &it, O_NICK, &nick, -1);
+    real = core_muc_real_jid(c->bare, nick);
+    key = g_strdup_printf("%s/%s", c->bare, nick);
+    if (real)
+        profile_show(real, NULL);
+    else
+        profile_show(NULL, key);
+    g_free(key);
+    g_free(nick);
+    return TRUE;
+}
+
+static GtkWidget *build_occupants(Conv *c)
+{
+    GtkWidget *sw, *tv;
+    GtkTreeViewColumn *col;
+    GtkCellRenderer *r;
+    c->occ = gtk_list_store_new(O_N, GDK_TYPE_PIXBUF, G_TYPE_STRING,
+                                G_TYPE_STRING, G_TYPE_STRING);
+    gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(c->occ), O_SORT,
+                                         GTK_SORT_ASCENDING);
+    tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(c->occ));
+    c->occ_view = tv;
+    col = gtk_tree_view_column_new();
+    gtk_tree_view_column_set_title(col, "Participantes");
+    r = gtk_cell_renderer_pixbuf_new();
+    g_object_set(r, "xpad", 2, "ypad", 1, NULL);
+    gtk_tree_view_column_pack_start(col, r, FALSE);
+    gtk_tree_view_column_add_attribute(col, r, "pixbuf", O_ICON);
+    r = gtk_cell_renderer_text_new();
+    g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    gtk_tree_view_column_pack_start(col, r, TRUE);
+    gtk_tree_view_column_add_attribute(col, r, "markup", O_MARKUP);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tv), col);
+    gtk_widget_set_tooltip_text(tv, "Doble clic: mencionar · Clic derecho: información");
+    g_signal_connect(tv, "row-activated", G_CALLBACK(on_occ_activated), c);
+    g_signal_connect(tv, "button-press-event", G_CALLBACK(on_occ_press), c);
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(sw), tv);
+    gtk_widget_set_size_request(sw, 150, -1);
+    return sw;
+}
+
+/* ------------------------------------------------------------------ */
+/* panel                                                               */
+
+static void on_switch_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
+{
+    Conv *c = g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(nb, n)), "conv");
+    (void)page; (void)ud;
+    if (c) {
+        mark_read(c);
+        gtk_widget_grab_focus(c->entry);
+    }
+    update_title();
+}
+
+static gboolean on_focus_in(GtkWidget *w, GdkEventFocus *ev, gpointer ud)
+{
+    (void)ev; (void)ud;
+    gtk_window_set_urgency_hint(GTK_WINDOW(w), FALSE);
+    mark_read(current_conv());
+    return FALSE;
+}
+
+static void update_placeholder(void)
+{
+    if (gtk_notebook_get_n_pages(GTK_NOTEBOOK(W.nb)) > 0) {
+        gtk_widget_hide(W.placeholder);
+        gtk_widget_show(W.nb);
+    } else {
+        gtk_widget_hide(W.nb);
+        gtk_widget_show(W.placeholder);
+    }
+}
+
+GtkWidget *chat_panel_create(GtkWidget *toplevel)
+{
+    W.convs = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, conv_free);
+    W.closed_unread = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    W.win = toplevel;
+    W.box = gtk_vbox_new(FALSE, 0);
+    W.nb = gtk_notebook_new();
+    gtk_notebook_set_scrollable(GTK_NOTEBOOK(W.nb), TRUE);
+    g_signal_connect(W.nb, "switch-page", G_CALLBACK(on_switch_page), NULL);
+    {
+        /* sin conversaciones: el rinoceronte y una ayuda */
+        GtkWidget *img, *lbl;
+        GdkPixbuf *logo = app_logo(160);
+        W.placeholder = gtk_vbox_new(FALSE, 10);
+        img = logo ? gtk_image_new_from_pixbuf(logo) : gtk_image_new();
+        if (logo)
+            g_object_unref(logo);
+        lbl = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(lbl),
+            "<span size=\"x-large\" weight=\"bold\" foreground=\"#5f6b82\">"
+            RHINO_NAME "</span>\n<span foreground=\"#808080\">Doble clic en un "
+            "contacto o un grupo para conversar</span>");
+        gtk_label_set_justify(GTK_LABEL(lbl), GTK_JUSTIFY_CENTER);
+        gtk_box_pack_start(GTK_BOX(W.placeholder), gtk_label_new(NULL), TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(W.placeholder), img, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(W.placeholder), lbl, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(W.placeholder), gtk_label_new(NULL), TRUE, TRUE, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(W.box), W.nb, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(W.box), W.placeholder, TRUE, TRUE, 0);
+    g_signal_connect(toplevel, "focus-in-event", G_CALLBACK(on_focus_in), NULL);
+    gtk_widget_show_all(W.box);
+    update_placeholder();
+    return W.box;
+}
+
+static void fill_occ(const char *nick, PresenceShow show, const char *role,
+                     const char *affil, const char *real_jid, gpointer ud)
+{
+    chat_muc_occupant(ud, nick, show, role, affil, real_jid, FALSE);
+}
+
+static Conv *conv_new(const char *bare)
+{
+    Conv *c = g_new0(Conv, 1);
+    GtkWidget *vbox, *head, *eb, *htext, *paned, *sw, *tab, *btn, *img;
+    GtkWidget *entry_row, *main_vb, *send;
+
+    c->bare = g_strdup(bare);
+    c->room = groups_has(bare);
+
+    vbox = gtk_vbox_new(FALSE, 4);
+    gtk_container_set_border_width(GTK_CONTAINER(vbox), 4);
+    c->page = vbox;
+    g_object_set_data(G_OBJECT(vbox), "conv", c);
+
+    /* cabecera: avatar clicable, nombre, jid y estado */
+    head = gtk_hbox_new(FALSE, 8);
+    eb = gtk_event_box_new();
+    gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), FALSE);
+    c->head_img = gtk_image_new();
+    gtk_container_add(GTK_CONTAINER(eb), c->head_img);
+    gtk_widget_set_tooltip_text(eb, c->room ? "Información del grupo"
+                                            : "Información del contacto");
+    g_signal_connect(eb, "button-press-event", G_CALLBACK(on_head_click), c);
+    gtk_box_pack_start(GTK_BOX(head), eb, FALSE, FALSE, 0);
+    htext = gtk_vbox_new(FALSE, 0);
+    c->head_name = gtk_label_new(NULL);
+    gtk_misc_set_alignment(GTK_MISC(c->head_name), 0.0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(c->head_name), PANGO_ELLIPSIZE_END);
+    c->head_status = gtk_label_new(NULL);
+    gtk_misc_set_alignment(GTK_MISC(c->head_status), 0.0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(c->head_status), PANGO_ELLIPSIZE_END);
+    gtk_box_pack_start(GTK_BOX(htext), c->head_name, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(head), htext, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(vbox), head, FALSE, FALSE, 0);
+
+    /* mensajes arriba, entrada abajo */
+    main_vb = gtk_vpaned_new();
+    c->mv = msgview_new();
+    msgview_set_avatar_cb(c->mv, on_bubble_avatar, c);
+    gtk_paned_pack1(GTK_PANED(main_vb), msgview_widget(c->mv), TRUE, FALSE);
+
+    entry_row = gtk_hbox_new(FALSE, 4);
+    c->entry = gtk_text_view_new();
+    gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(c->entry), GTK_WRAP_WORD_CHAR);
+    gtk_text_view_set_left_margin(GTK_TEXT_VIEW(c->entry), 6);
+    gtk_text_view_set_right_margin(GTK_TEXT_VIEW(c->entry), 6);
+    g_signal_connect(c->entry, "key-press-event", G_CALLBACK(on_entry_key), c);
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
+                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_widget_set_size_request(sw, -1, 56);
+    gtk_container_add(GTK_CONTAINER(sw), c->entry);
+    gtk_box_pack_start(GTK_BOX(entry_row), sw, TRUE, TRUE, 0);
+    send = gtk_button_new_with_mnemonic("_Enviar");
+    gtk_button_set_image(GTK_BUTTON(send),
+        gtk_image_new_from_stock(GTK_STOCK_GO_FORWARD, GTK_ICON_SIZE_BUTTON));
+    g_signal_connect(send, "clicked", G_CALLBACK(on_send_clicked), c);
+    gtk_box_pack_start(GTK_BOX(entry_row), send, FALSE, FALSE, 0);
+    gtk_paned_pack2(GTK_PANED(main_vb), entry_row, FALSE, FALSE);
+
+    if (c->room) {
+        paned = gtk_hpaned_new();
+        gtk_paned_pack1(GTK_PANED(paned), main_vb, TRUE, FALSE);
+        gtk_paned_pack2(GTK_PANED(paned), build_occupants(c), FALSE, FALSE);
+        gtk_box_pack_start(GTK_BOX(vbox), paned, TRUE, TRUE, 0);
+    } else {
+        gtk_box_pack_start(GTK_BOX(vbox), main_vb, TRUE, TRUE, 0);
+    }
+
+    /* pestaña */
+    tab = gtk_hbox_new(FALSE, 4);
+    c->tab_icon = gtk_image_new();
+    c->tab_label = gtk_label_new(NULL);
+    btn = gtk_button_new();
+    gtk_button_set_relief(GTK_BUTTON(btn), GTK_RELIEF_NONE);
+    gtk_button_set_focus_on_click(GTK_BUTTON(btn), FALSE);
+    img = gtk_image_new_from_stock(GTK_STOCK_CLOSE, GTK_ICON_SIZE_MENU);
+    gtk_container_add(GTK_CONTAINER(btn), img);
+    gtk_widget_set_tooltip_text(btn, "Cerrar conversación (Ctrl+W)");
+    g_signal_connect(btn, "clicked", G_CALLBACK(on_close_clicked), c);
+    gtk_box_pack_start(GTK_BOX(tab), c->tab_icon, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(tab), c->tab_label, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(tab), btn, FALSE, FALSE, 0);
+    gtk_widget_show_all(tab);
+
+    g_hash_table_insert(W.convs, c->bare, c);
+    g_signal_connect(vbox, "destroy", G_CALLBACK(on_page_destroy), c);
+    update_header(c);
+    gtk_widget_show_all(vbox);
+    gtk_notebook_append_page(GTK_NOTEBOOK(W.nb), vbox, tab);
+    gtk_notebook_set_tab_reorderable(GTK_NOTEBOOK(W.nb), vbox, TRUE);
+    update_placeholder();
+
+    if (c->room) {
+        core_muc_foreach(bare, fill_occ, c->bare);
+        c->joined_shown = core_muc_joined(bare);
+    }
+    history_load_last(app_account_jid(), bare, 50, history_cb, c);
+    c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));
+    g_hash_table_remove(W.closed_unread, bare);
+    update_tab_label(c);
+    if (!c->room)
+        avatar_maybe_fetch(bare);
+    return c;
+}
+
+static Conv *get_conv(const char *bare, gboolean create)
+{
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, bare) : NULL;
+    if (!c && create)
+        c = conv_new(bare);
+    return c;
+}
+
+void chat_open(const char *bare, gboolean focus)
+{
+    Conv *c = get_conv(bare, TRUE);
+    int n = gtk_notebook_page_num(GTK_NOTEBOOK(W.nb), c->page);
+    if (focus || gtk_notebook_get_n_pages(GTK_NOTEBOOK(W.nb)) == 1)
+        gtk_notebook_set_current_page(GTK_NOTEBOOK(W.nb), n);
+    if (focus) {
+        gtk_window_present(GTK_WINDOW(W.win));
+        gtk_widget_grab_focus(c->entry);
+        mark_read(c);
+    }
+    update_title();
+}
+
+/* ¿el usuario está mirando esta conversación ahora? */
+static gboolean is_watching(Conv *c)
+{
+    return c == current_conv() && gtk_window_is_active(GTK_WINDOW(W.win));
+}
+
+static void count_unread(Conv *c)
+{
+    if (is_watching(c))
+        return;
+    set_unread(c, c->unread + 1);
+    if (!gtk_window_is_active(GTK_WINDOW(W.win)))
+        gtk_window_set_urgency_hint(GTK_WINDOW(W.win), TRUE);
+}
+
+void chat_incoming(const char *bare, const char *resource, const char *body,
+                   gboolean outgoing, gint64 ts, const char *id)
+{
+    Conv *c;
+    gboolean existed;
+    (void)resource;
+
+    existed = get_conv(bare, FALSE) != NULL;
+    if (!existed && !outgoing)
+        chat_open(bare, FALSE); /* carga el historial previo */
+    if (!history_add(app_account_jid(), bare, NULL, outgoing, ts, body, id))
+        return;
+    c = get_conv(bare, FALSE);
+    if (!c)
+        return; /* enviado desde otro dispositivo: queda en el historial */
+    show_msg(c, outgoing, ts, NULL, body, FALSE, FALSE);
+    if (!outgoing)
+        count_unread(c);
+}
+
+void chat_error(const char *bare, const char *text)
+{
+    Conv *c;
+    char *line;
+    if (!bare || !*bare) {
+        dialog_error(buddy_window(), "Error: %s", text);
+        return;
+    }
+    c = get_conv(bare, TRUE);
+    line = g_strdup_printf("Error: %s", text);
+    msgview_info(c->mv, line, MSG_ERROR);
+    g_free(line);
+}
+
+void chat_presence_changed(const char *bare)
+{
+    Conv *c = get_conv(bare, FALSE);
+    if (c) {
+        update_header(c);
+        if (c == current_conv())
+            update_title();
+    }
+}
+
+void chat_avatar_changed(const char *bare)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    if (!W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v)) {
+        Conv *c = v;
+        msgview_avatar_changed(c->mv, bare);
+        if (!g_strcmp0(c->bare, bare))
+            update_header(c);
+    }
+}
+
+void chat_apply_style(void)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    if (!W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        msgview_apply_style(((Conv *)v)->mv);
+}
+
+void chat_state_changed(CoreState st)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    const char *msg = NULL;
+    if (st == W.last_state)
+        return;
+    if (st == CORE_CONNECTED && W.last_state != CORE_DISCONNECTED)
+        msg = "Conectado";
+    else if (st == CORE_DISCONNECTED && W.last_state == CORE_CONNECTED)
+        msg = "Desconectado";
+    W.last_state = st;
+    if (!msg || !W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        if (!((Conv *)v)->room)
+            msgview_info(((Conv *)v)->mv, msg, MSG_INFO);
+}
+
+/* ------------------------------------------------------------------ */
+/* grupos                                                              */
+
+void chat_muc_state(const char *room, gboolean joined, const char *error)
+{
+    Conv *c = get_conv(room, FALSE);
+    groups_update(room);
+    if (!c && error)
+        c = get_conv(room, TRUE);
+    if (!c)
+        return;
+    if (error)
+        msgview_info(c->mv, error, MSG_ERROR);
+    else if (joined && !c->joined_shown)
+        msgview_info(c->mv, "Entraste al grupo", MSG_INFO);
+    else if (!joined && c->joined_shown)
+        msgview_info(c->mv, "Saliste del grupo", MSG_INFO);
+    c->joined_shown = joined;
+    if (!joined && c->occ)
+        gtk_list_store_clear(c->occ);
+    update_header(c);
+}
+
+void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
+                       const char *role, const char *affil,
+                       const char *real_jid, gboolean gone)
+{
+    Conv *c = get_conv(room, FALSE);
+    GtkTreeIter it;
+    groups_update(room);
+    if (!c || !c->occ)
+        return;
+    if (gone) {
+        if (find_occ(c, nick, &it))
+            gtk_list_store_remove(c->occ, &it);
+    } else {
+        int rank = occ_rank(role, affil);
+        char *esc = g_markup_escape_text(nick, -1);
+        char *m = rank <= 2 ? g_strdup_printf("<b>%s</b>", esc) : g_strdup(esc);
+        char *sort = g_strdup_printf("%d%s", rank, nick);
+        char *key = real_jid ? g_strdup(real_jid)
+                             : g_strdup_printf("%s/%s", room, nick);
+        GdkPixbuf *pb = avatar_get_status(key, nick, 22, show);
+        if (!find_occ(c, nick, &it))
+            gtk_list_store_append(c->occ, &it);
+        gtk_list_store_set(c->occ, &it, O_ICON, pb, O_MARKUP, m, O_NICK, nick,
+                           O_SORT, sort, -1);
+        g_object_unref(pb);
+        g_free(esc); g_free(m); g_free(sort); g_free(key);
+    }
+    update_header(c);
+}
+
+void chat_muc_message(const char *room, const char *nick, const char *body,
+                      gint64 ts, const char *id, gboolean own, gboolean priv)
+{
+    Conv *c;
+    if (!history_add(app_account_jid(), room, *nick ? nick : NULL, own, ts,
+                     body, id))
+        return;
+    c = get_conv(room, FALSE);
+    if (!c) {
+        /* sin pestaña abierta: queda en el historial y el grupo se marca
+           en negrita en la lista, sin abrir pestañas solas */
+        if (!own) {
+            int n = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, room)) + 1;
+            g_hash_table_replace(W.closed_unread, g_strdup(room),
+                                 GINT_TO_POINTER(n));
+            buddy_set_unread(room, n);
+        }
+        return;
+    }
+    if (!*nick)
+        msgview_info(c->mv, body, MSG_INFO);   /* aviso de la sala */
+    else
+        show_msg(c, own, ts, nick, body, FALSE, priv);
+    if (!own)
+        count_unread(c);
+}
+
+void chat_muc_subject(const char *room, const char *nick, const char *subject)
+{
+    Conv *c = get_conv(room, FALSE);
+    groups_update(room);
+    if (!c)
+        return;
+    if (subject && *subject) {
+        char *t = nick && *nick
+            ? g_strdup_printf("%s cambió el tema: %s", nick, subject)
+            : g_strdup_printf("Tema: %s", subject);
+        msgview_info(c->mv, t, MSG_INFO);
+        g_free(t);
+    }
+    update_header(c);
+}

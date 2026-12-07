@@ -1,0 +1,117 @@
+/*
+ * RhinoChat - core_priv.h: estado y utilidades internas del núcleo XMPP,
+ * compartidas entre core.c, core_pep.c y core_muc.c. No usar desde la UI.
+ */
+#ifndef RHINO_CORE_PRIV_H
+#define RHINO_CORE_PRIV_H
+
+#include <strophe.h>
+#include "core.h"
+
+#define NS_ROSTER   "jabber:iq:roster"
+#define NS_PING     "urn:xmpp:ping"
+#define NS_DISCO    "http://jabber.org/protocol/disco#info"
+#define NS_CARBONS  "urn:xmpp:carbons:2"
+#define NS_FORWARD  "urn:xmpp:forward:0"
+#define NS_DELAY    "urn:xmpp:delay"
+#define NS_CLIENT   "jabber:client"
+#define NS_STANZAS  "urn:ietf:params:xml:ns:xmpp-stanzas"
+#define NS_CAPS     "http://jabber.org/protocol/caps"
+#define NS_VERSION  "jabber:iq:version"
+#define NS_VCARD    "vcard-temp"
+#define NS_VCARD_UPDATE "vcard-temp:x:update"
+#define NS_PUBSUB   "http://jabber.org/protocol/pubsub"
+#define NS_PUBSUB_EVENT "http://jabber.org/protocol/pubsub#event"
+#define NS_AVATAR_META "urn:xmpp:avatar:metadata"
+#define NS_AVATAR_DATA "urn:xmpp:avatar:data"
+#define NS_MUC      "http://jabber.org/protocol/muc"
+#define NS_MUC_USER "http://jabber.org/protocol/muc#user"
+#define NS_MUC_OWNER "http://jabber.org/protocol/muc#owner"
+#define NS_BOOKMARKS "urn:xmpp:bookmarks:1"
+#define NS_XDATA    "jabber:x:data"
+#define NS_SID      "urn:xmpp:sid:0"
+
+#define CAPS_NODE   "https://codeberg.org/sculptor-astro-soft/rhinochat"
+
+typedef struct {
+    PresenceShow show;
+    char *status;
+} ResPresence;
+
+typedef struct {
+    CoreCallbacks cb;
+    gboolean debug;
+
+    xmpp_ctx_t *ctx;
+    xmpp_conn_t *conn;
+    CoreState state;
+    guint tick_id;
+    guint reconnect_id;
+    guint idle_id;
+    int reconnect_delay;
+    gboolean in_run;
+    gboolean user_disconnect;
+    gboolean was_connected;   /* el intento actual llegó a conectar */
+    gboolean no_reconnect;    /* p.ej. conflicto de recurso */
+    gboolean auth_failed;
+    gboolean cert_reject;     /* cortar la conexión tras el handshake */
+
+    CoreAccount acc;
+    PresenceShow show;
+    char *status;
+    char *own_bare;
+    char *disconnect_reason;
+
+    /* certificado rechazado pendiente de decisión del usuario */
+    char *cert_sha256, *cert_subject, *cert_issuer, *cert_reason;
+
+    GHashTable *presences;    /* bare -> GHashTable(resource -> ResPresence) */
+    GHashTable *subs;         /* bare -> subscription ("none","to","from","both") */
+    char last_id[80];
+
+    /* agregados en 0.2 */
+    GPtrArray *pending;       /* pedidos IQ en curso (se liberan al desconectar) */
+    GHashTable *rooms;        /* room -> MucRoom* (core_muc.c) */
+    char *caps_ver;
+} CoreCtx;
+
+extern CoreCtx C;
+
+/* utilidades (core.c) */
+char *bare_of(const char *jid);
+const char *resource_of(const char *jid);
+xmpp_stanza_t *el(const char *name, const char *ns);
+void add_child_release(xmpp_stanza_t *parent, xmpp_stanza_t *child);
+void add_text_child(xmpp_stanza_t *parent, const char *name, const char *text);
+char *child_text(xmpp_stanza_t *st, const char *name);
+void send_release(xmpp_stanza_t *st);
+char *new_id(void);
+xmpp_stanza_t *iq_reply(xmpp_stanza_t *st, const char *type);
+xmpp_stanza_t *iq_error(xmpp_stanza_t *st, const char *etype, const char *cond);
+gint64 stanza_time(xmpp_stanza_t *st, xmpp_stanza_t *alt);
+char *stanza_error_text(xmpp_stanza_t *st);
+PresenceShow parse_show_str(const char *s);
+
+/* envía un IQ y llama a fn(conn, respuesta, data) al llegar; data se
+   libera con free_fn (también si nos desconectamos antes) */
+typedef int (*IqFn)(xmpp_stanza_t *reply, gpointer data);
+void send_iq(xmpp_stanza_t *iq, IqFn fn, gpointer data, GDestroyNotify free_fn);
+
+/* core_pep.c */
+void pep_add_caps(xmpp_stanza_t *presence);
+const char *const *pep_features(void);
+gboolean pep_handle_iq(xmpp_stanza_t *st);          /* TRUE si la atendió */
+gboolean pep_handle_event(xmpp_stanza_t *msg);      /* TRUE si era un evento PEP */
+void pep_handle_presence(const char *bare, xmpp_stanza_t *st);
+void pep_on_connected(void);
+
+/* core_muc.c */
+gboolean muc_handle_presence(xmpp_stanza_t *st);    /* TRUE si era de una sala */
+gboolean muc_handle_message(xmpp_stanza_t *st);
+void muc_on_connected(void);
+void muc_on_disconnected(void);
+void muc_init(void);
+void muc_free(void);
+void muc_bookmarks_event(xmpp_stanza_t *items);
+
+#endif

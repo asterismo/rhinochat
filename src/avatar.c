@@ -1,0 +1,456 @@
+/*
+ * RhinoChat - avatar.c: caché de avatares (XEP-0084 / XEP-0153) y avatares
+ * generados. Los datos que llegan por la red se verifican contra su SHA-1
+ * antes de guardarlos, y el nombre de archivo es siempre ese hash.
+ */
+#include <string.h>
+#include <math.h>
+#include <pango/pangocairo.h>
+#include "avatar.h"
+
+#define MAX_AVATAR_BYTES (1024 * 1024)
+
+static struct {
+    char *dir, *index_path;
+    GKeyFile *index;          /* [avatars] jid=sha1 */
+    GHashTable *orig;         /* sha1 -> GdkPixbuf original */
+    GHashTable *scaled;       /* "key|size|show" -> GdkPixbuf */
+    GHashTable *pep_seen;     /* jids que publican por PEP (prioridad) */
+    GHashTable *inflight;     /* "jid|hash" pedidos en curso */
+    GHashTable *asked;        /* jids ya consultados en esta sesión */
+    AvatarChangedFn changed;
+} A;
+
+static gboolean valid_hash(const char *h)
+{
+    int i;
+    if (!h || strlen(h) != 40)
+        return FALSE;
+    for (i = 0; i < 40; i++)
+        if (!g_ascii_isxdigit(h[i]))
+            return FALSE;
+    return TRUE;
+}
+
+void avatar_init(AvatarChangedFn changed)
+{
+    A.changed = changed;
+    A.dir = g_build_filename(g_get_user_cache_dir(), "rhinochat", "avatars", NULL);
+    g_mkdir_with_parents(A.dir, 0700);
+    A.index_path = g_build_filename(A.dir, "index.ini", NULL);
+    A.index = g_key_file_new();
+    g_key_file_load_from_file(A.index, A.index_path, 0, NULL);
+    A.orig = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                                   g_object_unref);
+    A.scaled = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                                     g_object_unref);
+    A.pep_seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    A.inflight = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    A.asked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+}
+
+void avatar_shutdown(void)
+{
+    g_hash_table_destroy(A.orig);
+    g_hash_table_destroy(A.scaled);
+    g_hash_table_destroy(A.pep_seen);
+    g_hash_table_destroy(A.inflight);
+    g_hash_table_destroy(A.asked);
+    g_key_file_free(A.index);
+    g_free(A.dir);
+    g_free(A.index_path);
+    memset(&A, 0, sizeof A);
+}
+
+static void index_save(void)
+{
+    gsize len;
+    char *data = g_key_file_to_data(A.index, &len, NULL);
+    g_file_set_contents(A.index_path, data, len, NULL);
+    g_free(data);
+}
+
+static char *hash_for(const char *key)
+{
+    char *h = g_key_file_get_string(A.index, "avatars", key, NULL);
+    if (h && !valid_hash(h)) {
+        g_free(h);
+        return NULL;
+    }
+    return h;
+}
+
+/* invalida las versiones escaladas de un jid y avisa a la UI */
+static void notify(const char *bare)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    char *prefix = g_strdup_printf("%s|", bare);
+    g_hash_table_iter_init(&it, A.scaled);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        if (g_str_has_prefix(k, prefix))
+            g_hash_table_iter_remove(&it);
+    g_free(prefix);
+    if (A.changed)
+        A.changed(bare);
+}
+
+static void set_mapping(const char *bare, const char *hash)
+{
+    char *cur = hash_for(bare);
+    if (!g_strcmp0(cur, hash)) {
+        g_free(cur);
+        return;
+    }
+    g_free(cur);
+    if (hash)
+        g_key_file_set_string(A.index, "avatars", bare, hash);
+    else
+        g_key_file_remove_key(A.index, "avatars", bare, NULL);
+    index_save();
+    notify(bare);
+}
+
+static char *file_for(const char *hash)
+{
+    return g_build_filename(A.dir, hash, NULL);
+}
+
+static GdkPixbuf *load_orig(const char *hash)
+{
+    GdkPixbuf *pb = g_hash_table_lookup(A.orig, hash);
+    if (!pb) {
+        char *f = file_for(hash);
+        pb = gdk_pixbuf_new_from_file_at_scale(f, 256, 256, TRUE, NULL);
+        g_free(f);
+        if (pb)
+            g_hash_table_insert(A.orig, g_strdup(hash), pb);
+    }
+    return pb;
+}
+
+gboolean avatar_has_image(const char *key)
+{
+    char *h = hash_for(key);
+    gboolean r = h && load_orig(h);
+    g_free(h);
+    return r;
+}
+
+/* ------------------------------------------------------------------ */
+/* dibujo                                                              */
+
+static void hsl_to_rgb(double h, double s, double l, double *r, double *g,
+                       double *b)
+{
+    double c = (1 - fabs(2 * l - 1)) * s;
+    double hp = h / 60.0, x = c * (1 - fabs(fmod(hp, 2) - 1)), m = l - c / 2;
+    double r1 = 0, g1 = 0, b1 = 0;
+    if (hp < 1)      { r1 = c; g1 = x; }
+    else if (hp < 2) { r1 = x; g1 = c; }
+    else if (hp < 3) { g1 = c; b1 = x; }
+    else if (hp < 4) { g1 = x; b1 = c; }
+    else if (hp < 5) { r1 = x; b1 = c; }
+    else             { r1 = c; b1 = x; }
+    *r = r1 + m; *g = g1 + m; *b = b1 + m;
+}
+
+static double key_hue(const char *key)
+{
+    /* hash propio (no g_str_hash) para que el color no cambie entre versiones */
+    guint32 h = 2166136261u;
+    const char *p;
+    for (p = key ? key : ""; *p; p++)
+        h = (h ^ (guchar)g_ascii_tolower(*p)) * 16777619u;
+    return h % 360;
+}
+
+void avatar_pastel(const char *key, double *r, double *g, double *b)
+{
+    hsl_to_rgb(key_hue(key), 0.55, 0.92, r, g, b);
+}
+
+char *avatar_color(const char *key, double lightness)
+{
+    double r, g, b;
+    hsl_to_rgb(key_hue(key), 0.55, lightness, &r, &g, &b);
+    return g_strdup_printf("#%02x%02x%02x", (int)(r * 255), (int)(g * 255),
+                           (int)(b * 255));
+}
+
+static GdkPixbuf *surface_to_pixbuf(cairo_surface_t *s, int size)
+{
+    GdkPixbuf *pb = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, size, size);
+    guchar *dst = gdk_pixbuf_get_pixels(pb);
+    int ds = gdk_pixbuf_get_rowstride(pb);
+    guchar *src;
+    int ss, x, y;
+    cairo_surface_flush(s);
+    src = cairo_image_surface_get_data(s);
+    ss = cairo_image_surface_get_stride(s);
+    for (y = 0; y < size; y++)
+        for (x = 0; x < size; x++) {
+            guint32 p = *(guint32 *)(src + y * ss + x * 4);
+            guchar a = p >> 24, *d = dst + y * ds + x * 4;
+            if (a) { /* cairo usa alfa premultiplicado */
+                d[0] = ((p >> 16) & 0xff) * 255 / a;
+                d[1] = ((p >> 8) & 0xff) * 255 / a;
+                d[2] = (p & 0xff) * 255 / a;
+            } else {
+                d[0] = d[1] = d[2] = 0;
+            }
+            d[3] = a;
+        }
+    return pb;
+}
+
+static GdkPixbuf *generated(const char *key, const char *label, int size)
+{
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
+                                                    size, size);
+    cairo_t *cr = cairo_create(s);
+    double r, g, b;
+    PangoLayout *lay;
+    PangoFontDescription *fd;
+    char initial[8] = "?";
+    const char *t = (label && *label) ? label : key;
+    int tw, th;
+    GdkPixbuf *pb;
+
+    /* primera letra (UTF-8), saltando signos como '#' o '@' */
+    while (t && *t && !g_unichar_isalnum(g_utf8_get_char(t)))
+        t = g_utf8_next_char(t);
+    if (t && *t) {
+        gunichar c = g_unichar_toupper(g_utf8_get_char(t));
+        initial[g_unichar_to_utf8(c, initial)] = 0;
+    }
+    hsl_to_rgb(key_hue(key), 0.50, 0.52, &r, &g, &b);
+    cairo_arc(cr, size / 2.0, size / 2.0, size / 2.0, 0, 2 * G_PI);
+    cairo_set_source_rgb(cr, r, g, b);
+    cairo_fill(cr);
+
+    lay = pango_cairo_create_layout(cr);
+    fd = pango_font_description_from_string("Sans Bold");
+    pango_font_description_set_absolute_size(fd, size * 0.48 * PANGO_SCALE);
+    pango_layout_set_font_description(lay, fd);
+    pango_layout_set_text(lay, initial, -1);
+    pango_layout_get_pixel_size(lay, &tw, &th);
+    cairo_move_to(cr, (size - tw) / 2.0, (size - th) / 2.0);
+    cairo_set_source_rgb(cr, 1, 1, 1);
+    pango_cairo_show_layout(cr, lay);
+    pango_font_description_free(fd);
+    g_object_unref(lay);
+    cairo_destroy(cr);
+    pb = surface_to_pixbuf(s, size);
+    cairo_surface_destroy(s);
+    return pb;
+}
+
+/* recorta al centro, escala y aplica una máscara circular suavizada */
+static GdkPixbuf *round_crop(GdkPixbuf *src, int size)
+{
+    int w = gdk_pixbuf_get_width(src), h = gdk_pixbuf_get_height(src);
+    int side = MIN(w, h), x, y;
+    GdkPixbuf *sq = gdk_pixbuf_new_subpixbuf(src, (w - side) / 2,
+                                             (h - side) / 2, side, side);
+    GdkPixbuf *sc = gdk_pixbuf_scale_simple(sq, size, size, GDK_INTERP_BILINEAR);
+    GdkPixbuf *out = gdk_pixbuf_add_alpha(sc, FALSE, 0, 0, 0);
+    guchar *px = gdk_pixbuf_get_pixels(out);
+    int rs = gdk_pixbuf_get_rowstride(out);
+    double c = size / 2.0;
+    for (y = 0; y < size; y++)
+        for (x = 0; x < size; x++) {
+            double d = hypot(x + 0.5 - c, y + 0.5 - c);
+            double a = CLAMP(c - d + 0.5, 0.0, 1.0);
+            guchar *p = px + y * rs + x * 4;
+            p[3] = (guchar)(p[3] * a);
+        }
+    g_object_unref(sq);
+    g_object_unref(sc);
+    return out;
+}
+
+GdkPixbuf *avatar_get(const char *key, const char *label, int size)
+{
+    char *ck = g_strdup_printf("%s|%d|-", key ? key : "", size);
+    GdkPixbuf *pb = g_hash_table_lookup(A.scaled, ck);
+    if (!pb) {
+        char *h = key ? hash_for(key) : NULL;
+        GdkPixbuf *o = h ? load_orig(h) : NULL;
+        pb = o ? round_crop(o, size) : generated(key, label, size);
+        g_hash_table_insert(A.scaled, ck, pb);
+        g_free(h);
+    } else {
+        g_free(ck);
+    }
+    return g_object_ref(pb);
+}
+
+static guint32 status_rgb(PresenceShow s)
+{
+    switch (s) {
+    case SHOW_DND:  return 0xcc2a2a;
+    case SHOW_XA:   return 0xe07b00;
+    case SHOW_AWAY: return 0xe8b100;
+    case SHOW_AVAILABLE:
+    case SHOW_CHAT: return 0x3fa33f;
+    default:        return 0x9a9a9a;
+    }
+}
+
+GdkPixbuf *avatar_get_status(const char *key, const char *label, int size,
+                             PresenceShow show)
+{
+    char *ck = g_strdup_printf("%s|%d|%d", key ? key : "", size, (int)show);
+    GdkPixbuf *pb = g_hash_table_lookup(A.scaled, ck);
+    if (!pb) {
+        GdkPixbuf *base = avatar_get(key, label, size);
+        guchar *px;
+        int rs, x, y;
+        double r = size * 0.17, cx = size - r - 0.5, cy = size - r - 0.5;
+        guint32 rgb = status_rgb(show);
+        pb = gdk_pixbuf_copy(base);
+        g_object_unref(base);
+        px = gdk_pixbuf_get_pixels(pb);
+        rs = gdk_pixbuf_get_rowstride(pb);
+        if (show == SHOW_OFFLINE) {
+            /* desconectado: avatar atenuado, sin punto */
+            for (y = 0; y < size; y++)
+                for (x = 0; x < size; x++)
+                    px[y * rs + x * 4 + 3] /= 2;
+        } else {
+            for (y = 0; y < size; y++)
+                for (x = 0; x < size; x++) {
+                    double d = hypot(x + 0.5 - cx, y + 0.5 - cy);
+                    guchar *p = px + y * rs + x * 4;
+                    double ring = CLAMP(r + 1.5 - d, 0.0, 1.0);
+                    double dot = CLAMP(r - d, 0.0, 1.0);
+                    int k;
+                    /* anillo blanco y punto de color encima */
+                    for (k = 0; k < 3; k++) {
+                        double v = p[k] * (1 - ring) + 255 * ring;
+                        int cc = (rgb >> (16 - 8 * k)) & 0xff;
+                        p[k] = (guchar)(v * (1 - dot) + cc * dot);
+                    }
+                    p[3] = (guchar)MAX(p[3], ring * 255);
+                }
+        }
+        g_hash_table_insert(A.scaled, ck, pb);
+    } else {
+        g_free(ck);
+    }
+    return g_object_ref(pb);
+}
+
+/* ------------------------------------------------------------------ */
+/* datos que llegan de la red                                          */
+
+static char *sha1_hex(const guchar *data, gsize len)
+{
+    return g_compute_checksum_for_data(G_CHECKSUM_SHA1, data, len);
+}
+
+static gboolean store_image(const char *bare, const char *hash,
+                            const guchar *data, gsize len)
+{
+    GdkPixbufLoader *ld;
+    GdkPixbuf *pb;
+    char *f;
+    if (len == 0 || len > MAX_AVATAR_BYTES || !valid_hash(hash))
+        return FALSE;
+    /* que sea una imagen de verdad antes de escribirla en disco */
+    ld = gdk_pixbuf_loader_new();
+    if (!gdk_pixbuf_loader_write(ld, data, len, NULL) ||
+        !gdk_pixbuf_loader_close(ld, NULL) ||
+        !(pb = gdk_pixbuf_loader_get_pixbuf(ld))) {
+        g_object_unref(ld);
+        return FALSE;
+    }
+    g_object_unref(ld);
+    f = file_for(hash);
+    g_file_set_contents(f, (const char *)data, len, NULL);
+    g_free(f);
+    g_hash_table_remove(A.orig, hash);
+    set_mapping(bare, hash);
+    return TRUE;
+}
+
+void avatar_on_hint(const char *bare, const char *hash, AvatarSource src)
+{
+    char *cur, *f, *key;
+    if (!bare)
+        return;
+    if (src == AVATAR_SRC_PEP)
+        g_hash_table_add(A.pep_seen, g_strdup(bare));
+    else if (g_hash_table_contains(A.pep_seen, bare))
+        return; /* si publica por PEP, ignoramos el vCard */
+
+    if (!hash || !*hash) {
+        set_mapping(bare, NULL);
+        return;
+    }
+    hash = g_ascii_strdown(hash, -1);
+    if (!valid_hash(hash)) {
+        g_free((char *)hash);
+        return;
+    }
+    cur = hash_for(bare);
+    f = file_for(hash);
+    if (g_file_test(f, G_FILE_TEST_EXISTS)) {
+        if (g_strcmp0(cur, hash))
+            set_mapping(bare, hash);
+    } else {
+        key = g_strdup_printf("%s|%s", bare, hash);
+        if (!g_hash_table_contains(A.inflight, key)) {
+            g_hash_table_add(A.inflight, key);
+            if (src == AVATAR_SRC_PEP)
+                core_fetch_avatar_pep(bare, hash);
+            else
+                core_fetch_vcard(bare);
+        } else {
+            g_free(key);
+        }
+    }
+    g_free(f);
+    g_free(cur);
+    g_free((char *)hash);
+}
+
+void avatar_on_data(const char *bare, const char *hash, const guchar *data,
+                    gsize len)
+{
+    char *real = sha1_hex(data, len);
+    char *key = g_strdup_printf("%s|%s", bare, hash);
+    g_hash_table_remove(A.inflight, key);
+    /* el hash anunciado tiene que coincidir con los datos */
+    if (hash && !g_ascii_strcasecmp(real, hash))
+        store_image(bare, real, data, len);
+    g_free(real);
+    g_free(key);
+}
+
+void avatar_on_vcard(const char *bare, const CoreVCard *v)
+{
+    char *real, *key;
+    gboolean expected;
+    if (!bare || !v || !v->photo || !v->photo_len)
+        return;
+    real = sha1_hex(v->photo, v->photo_len);
+    key = g_strdup_printf("%s|%s", bare, real);
+    /* lo guardamos si era el hash que esperábamos (por cualquier vía) o si
+       el contacto no publica avatar por PEP */
+    expected = g_hash_table_remove(A.inflight, key);
+    if (expected || !g_hash_table_contains(A.pep_seen, bare))
+        store_image(bare, real, v->photo, v->photo_len);
+    g_free(key);
+    g_free(real);
+}
+
+void avatar_maybe_fetch(const char *bare)
+{
+    if (!bare || g_hash_table_contains(A.asked, bare) ||
+        core_get_state() != CORE_CONNECTED)
+        return;
+    g_hash_table_add(A.asked, g_strdup(bare));
+    core_fetch_avatar_meta(bare);
+}

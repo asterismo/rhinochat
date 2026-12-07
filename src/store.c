@@ -1,0 +1,367 @@
+/*
+ * RhinoChat - store.c: configuración (GKeyFile) e historial local (SQLite).
+ *
+ * Configuración: ~/.config/rhinochat/rhinochat.conf  (permisos 0600)
+ * Historial:     ~/.local/share/rhinochat/history.db (permisos 0600)
+ */
+#include <string.h>
+#include <sys/stat.h>
+#include <glib/gstdio.h>
+#include <sqlite3.h>
+#include "store.h"
+
+static GKeyFile *kf;
+static char *conf_path;
+static sqlite3 *db;
+static sqlite3_stmt *st_insert, *st_exists, *st_last;
+
+#define GRP_ACC  "account"
+#define GRP_PREF "prefs"
+
+static void conf_save(void)
+{
+    gsize len;
+    char *data = g_key_file_to_data(kf, &len, NULL);
+    GError *err = NULL;
+    if (!g_file_set_contents_full(conf_path, data, len,
+                                  G_FILE_SET_CONTENTS_CONSISTENT, 0600, &err)) {
+        g_warning("no se pudo guardar %s: %s", conf_path, err->message);
+        g_error_free(err);
+    }
+    g_free(data);
+}
+
+/* RhinoChat se llamó Corvus en sus primeras versiones: si existen las
+   carpetas viejas y todavía no las nuevas, se renombran (config, historial
+   y avatares), así no se pierde nada al actualizar */
+static void migrate_from_corvus(void)
+{
+    const char *bases[] = { g_get_user_config_dir(), g_get_user_data_dir(),
+                            g_get_user_cache_dir(), NULL };
+    int i;
+    for (i = 0; bases[i]; i++) {
+        char *old = g_build_filename(bases[i], "corvus", NULL);
+        char *new = g_build_filename(bases[i], "rhinochat", NULL);
+        if (g_file_test(old, G_FILE_TEST_IS_DIR) &&
+            !g_file_test(new, G_FILE_TEST_EXISTS)) {
+            if (g_rename(old, new) == 0)
+                g_message("migrado %s -> %s", old, new);
+        }
+        g_free(old);
+        g_free(new);
+    }
+    {
+        char *oldc = g_build_filename(g_get_user_config_dir(), "rhinochat",
+                                      "corvus.conf", NULL);
+        char *newc = g_build_filename(g_get_user_config_dir(), "rhinochat",
+                                      "rhinochat.conf", NULL);
+        if (g_file_test(oldc, G_FILE_TEST_EXISTS) &&
+            !g_file_test(newc, G_FILE_TEST_EXISTS))
+            g_rename(oldc, newc);
+        g_free(oldc);
+        g_free(newc);
+    }
+}
+
+gboolean store_init(char **error)
+{
+    char *cdir = g_build_filename(g_get_user_config_dir(), "rhinochat", NULL);
+    char *ddir = g_build_filename(g_get_user_data_dir(), "rhinochat", NULL);
+    char *dbpath;
+    const char *schema =
+        "PRAGMA journal_mode=WAL;"
+        "CREATE TABLE IF NOT EXISTS messages ("
+        "  id INTEGER PRIMARY KEY,"
+        "  account TEXT NOT NULL,"
+        "  peer TEXT NOT NULL,"
+        "  outgoing INTEGER NOT NULL,"
+        "  ts INTEGER NOT NULL,"
+        "  body TEXT NOT NULL,"
+        "  stanza_id TEXT,"
+        "  encryption INTEGER NOT NULL DEFAULT 0,"
+        "  sender TEXT);"
+        "CREATE INDEX IF NOT EXISTS idx_msg_peer ON messages(account, peer, ts);"
+        "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);";
+    char *msg = NULL;
+
+    migrate_from_corvus();
+    g_mkdir_with_parents(cdir, 0700);
+    g_mkdir_with_parents(ddir, 0700);
+    conf_path = g_build_filename(cdir, "rhinochat.conf", NULL);
+    kf = g_key_file_new();
+    g_key_file_load_from_file(kf, conf_path, G_KEY_FILE_KEEP_COMMENTS, NULL);
+
+    dbpath = g_build_filename(ddir, "history.db", NULL);
+    if (sqlite3_open(dbpath, &db) != SQLITE_OK) {
+        *error = g_strdup_printf("No se pudo abrir %s: %s", dbpath,
+                                 sqlite3_errmsg(db));
+        goto fail;
+    }
+    g_chmod(dbpath, 0600);
+    if (sqlite3_exec(db, schema, NULL, NULL, &msg) != SQLITE_OK) {
+        *error = g_strdup_printf("Error en la base de historial: %s", msg);
+        sqlite3_free(msg);
+        goto fail;
+    }
+    /* migración desde 0.1: columna "sender" para los grupos */
+    {
+        sqlite3_stmt *pv;
+        int ver = 0;
+        sqlite3_prepare_v2(db, "PRAGMA user_version", -1, &pv, NULL);
+        if (sqlite3_step(pv) == SQLITE_ROW)
+            ver = sqlite3_column_int(pv, 0);
+        sqlite3_finalize(pv);
+        if (ver < 1) {
+            /* falla sin daño si la tabla ya es nueva */
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN sender TEXT",
+                         NULL, NULL, NULL);
+            sqlite3_exec(db, "PRAGMA user_version=1", NULL, NULL, NULL);
+        }
+    }
+    sqlite3_prepare_v2(db,
+        "INSERT INTO messages(account,peer,outgoing,ts,body,stanza_id,sender)"
+        " VALUES(?,?,?,?,?,?,?)", -1, &st_insert, NULL);
+    /* en grupos el mismo id puede volver como propio o ajeno (reflejo) */
+    sqlite3_prepare_v2(db,
+        "SELECT 1 FROM messages WHERE account=? AND peer=? AND stanza_id=?"
+        " AND (outgoing=? OR sender IS NOT NULL) LIMIT 1", -1, &st_exists, NULL);
+    sqlite3_prepare_v2(db,
+        "SELECT outgoing, ts, sender, body FROM ("
+        "  SELECT id, outgoing, ts, sender, body FROM messages"
+        "  WHERE account=? AND peer=? ORDER BY ts DESC, id DESC LIMIT ?)"
+        " ORDER BY ts ASC, id ASC", -1, &st_last, NULL);
+    g_free(cdir); g_free(ddir); g_free(dbpath);
+    return TRUE;
+fail:
+    if (db) {
+        sqlite3_close(db);
+        db = NULL;
+    }
+    g_free(cdir); g_free(ddir); g_free(dbpath);
+    return FALSE;
+}
+
+void store_close(void)
+{
+    if (db) {
+        sqlite3_finalize(st_insert);
+        sqlite3_finalize(st_exists);
+        sqlite3_finalize(st_last);
+        sqlite3_close(db);
+        db = NULL;
+    }
+    if (kf) {
+        g_key_file_free(kf);
+        kf = NULL;
+    }
+    g_free(conf_path);
+    conf_path = NULL;
+}
+
+/* ------------------------------------------------------------------ */
+
+static char *kget(const char *grp, const char *key)
+{
+    char *v = g_key_file_get_string(kf, grp, key, NULL);
+    if (v && !*v) {
+        g_free(v);
+        return NULL;
+    }
+    return v;
+}
+
+gboolean store_load_account(CoreAccount *acc, gboolean *remember_pw)
+{
+    memset(acc, 0, sizeof *acc);
+    acc->jid = kget(GRP_ACC, "jid");
+    if (!acc->jid)
+        return FALSE;
+    acc->password = kget(GRP_ACC, "password");
+    acc->resource = kget(GRP_ACC, "resource");
+    acc->host = kget(GRP_ACC, "host");
+    acc->port = (unsigned short)g_key_file_get_integer(kf, GRP_ACC, "port", NULL);
+    acc->pinned_cert = kget(GRP_ACC, "pinned_cert");
+    if (remember_pw)
+        *remember_pw = acc->password != NULL;
+    return TRUE;
+}
+
+void store_save_account(const CoreAccount *acc, gboolean remember_pw)
+{
+    char *old_jid = kget(GRP_ACC, "jid");
+    /* si cambió la cuenta, el certificado fijado ya no aplica */
+    if (old_jid && g_strcmp0(old_jid, acc->jid))
+        g_key_file_remove_key(kf, GRP_ACC, "pinned_cert", NULL);
+    g_free(old_jid);
+    g_key_file_set_string(kf, GRP_ACC, "jid", acc->jid ? acc->jid : "");
+    if (remember_pw && acc->password)
+        g_key_file_set_string(kf, GRP_ACC, "password", acc->password);
+    else
+        g_key_file_remove_key(kf, GRP_ACC, "password", NULL);
+    g_key_file_set_string(kf, GRP_ACC, "resource",
+                          acc->resource ? acc->resource : "");
+    g_key_file_set_string(kf, GRP_ACC, "host", acc->host ? acc->host : "");
+    g_key_file_set_integer(kf, GRP_ACC, "port", acc->port);
+    conf_save();
+}
+
+void store_set_pinned_cert(const char *sha256)
+{
+    if (sha256)
+        g_key_file_set_string(kf, GRP_ACC, "pinned_cert", sha256);
+    else
+        g_key_file_remove_key(kf, GRP_ACC, "pinned_cert", NULL);
+    conf_save();
+}
+
+void store_account_clear(CoreAccount *acc)
+{
+    g_free(acc->jid);
+    if (acc->password) {
+        memset(acc->password, 0, strlen(acc->password));
+        g_free(acc->password);
+    }
+    g_free(acc->resource);
+    g_free(acc->host);
+    g_free(acc->pinned_cert);
+    memset(acc, 0, sizeof *acc);
+}
+
+int store_get_int(const char *key, int def)
+{
+    GError *e = NULL;
+    int v = g_key_file_get_integer(kf, GRP_PREF, key, &e);
+    if (e) {
+        g_error_free(e);
+        return def;
+    }
+    return v;
+}
+
+void store_set_int(const char *key, int val)
+{
+    g_key_file_set_integer(kf, GRP_PREF, key, val);
+    conf_save();
+}
+
+char *store_get_str(const char *key)
+{
+    return kget(GRP_PREF, key);
+}
+
+void store_set_str(const char *key, const char *val)
+{
+    g_key_file_set_string(kf, GRP_PREF, key, val ? val : "");
+    conf_save();
+}
+
+/* ------------------------------------------------------------------ */
+
+gboolean history_add(const char *account, const char *peer,
+                     const char *sender, gboolean outgoing, gint64 ts,
+                     const char *body, const char *stanza_id)
+{
+    if (!db || !account || !peer || !body)
+        return TRUE;
+    if (stanza_id && *stanza_id) {
+        int found;
+        sqlite3_reset(st_exists);
+        sqlite3_bind_text(st_exists, 1, account, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st_exists, 2, peer, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_text(st_exists, 3, stanza_id, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int(st_exists, 4, outgoing ? 1 : 0);
+        found = sqlite3_step(st_exists) == SQLITE_ROW;
+        sqlite3_reset(st_exists);
+        if (found)
+            return FALSE;
+    }
+    sqlite3_reset(st_insert);
+    sqlite3_bind_text(st_insert, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st_insert, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st_insert, 3, outgoing ? 1 : 0);
+    sqlite3_bind_int64(st_insert, 4, ts);
+    sqlite3_bind_text(st_insert, 5, body, -1, SQLITE_TRANSIENT);
+    if (stanza_id && *stanza_id)
+        sqlite3_bind_text(st_insert, 6, stanza_id, -1, SQLITE_TRANSIENT);
+    else
+        sqlite3_bind_null(st_insert, 6);
+    if (sender)
+        sqlite3_bind_text(st_insert, 7, sender, -1, SQLITE_TRANSIENT);
+    else
+        sqlite3_bind_null(st_insert, 7);
+    if (sqlite3_step(st_insert) != SQLITE_DONE)
+        g_warning("historial: %s", sqlite3_errmsg(db));
+    sqlite3_reset(st_insert);
+    return TRUE;
+}
+
+void history_load_last(const char *account, const char *peer, int n,
+                       HistoryFn fn, gpointer ud)
+{
+    if (!db || !account || !peer)
+        return;
+    sqlite3_reset(st_last);
+    sqlite3_bind_text(st_last, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st_last, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st_last, 3, n);
+    while (sqlite3_step(st_last) == SQLITE_ROW)
+        fn(sqlite3_column_int(st_last, 0) != 0,
+           sqlite3_column_int64(st_last, 1),
+           (const char *)sqlite3_column_text(st_last, 2),
+           (const char *)sqlite3_column_text(st_last, 3), ud);
+    sqlite3_reset(st_last);
+}
+
+/* ------------------------------------------------------------------ */
+/* grupos locales: [room sala@conference.servidor] nick=… name=… autojoin=… */
+
+GList *store_rooms(void)
+{
+    gsize n, i;
+    char **groups = g_key_file_get_groups(kf, &n);
+    GList *out = NULL;
+    for (i = 0; i < n; i++) {
+        StoreRoom *r;
+        if (!g_str_has_prefix(groups[i], "room "))
+            continue;
+        r = g_new0(StoreRoom, 1);
+        r->room = g_strdup(groups[i] + 5);
+        r->nick = kget(groups[i], "nick");
+        r->name = kget(groups[i], "name");
+        r->autojoin = g_key_file_get_boolean(kf, groups[i], "autojoin", NULL);
+        out = g_list_prepend(out, r);
+    }
+    g_strfreev(groups);
+    return g_list_reverse(out);
+}
+
+static void store_room_free1(gpointer p)
+{
+    StoreRoom *r = p;
+    g_free(r->room); g_free(r->nick); g_free(r->name);
+    g_free(r);
+}
+
+void store_rooms_free(GList *l)
+{
+    g_list_free_full(l, store_room_free1);
+}
+
+void store_room_set(const char *room, const char *nick, const char *name,
+                    gboolean autojoin)
+{
+    char *g = g_strdup_printf("room %s", room);
+    g_key_file_set_string(kf, g, "nick", nick ? nick : "");
+    g_key_file_set_string(kf, g, "name", name ? name : "");
+    g_key_file_set_boolean(kf, g, "autojoin", autojoin);
+    conf_save();
+    g_free(g);
+}
+
+void store_room_remove(const char *room)
+{
+    char *g = g_strdup_printf("room %s", room);
+    g_key_file_remove_group(kf, g, NULL);
+    conf_save();
+    g_free(g);
+}

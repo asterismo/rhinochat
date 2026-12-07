@@ -1,0 +1,4 @@
+# compilación
+*.o
+/rhinochat
+rhinochat-*.tar.gz

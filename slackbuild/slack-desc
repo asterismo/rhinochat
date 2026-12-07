@@ -1,0 +1,19 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on otherwise blank lines.
+
+         |-----handy-ruler------------------------------------------------------|
+rhinochat: rhinochat (cliente XMPP liviano y tierno)
+rhinochat:
+rhinochat: RhinoChat es un cliente XMPP (Jabber) simple y rapido, con interfaz
+rhinochat: GTK2 estilo Pidgin con mensajes en globos, avatares, grupos (MUC),
+rhinochat: fondo configurable, historial en SQLite y certificados fijados.
+rhinochat: Escrito en C sobre libstrophe; funciona en 32 y 64 bits.
+rhinochat:
+rhinochat: Homepage: https://codeberg.org/sculptor-astro-soft/rhinochat
+rhinochat:
+rhinochat:
+rhinochat:

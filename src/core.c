@@ -1,0 +1,1003 @@
+/*
+ * RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
+ * core.c: conexión, roster, presencia y mensajes 1 a 1.
+ * Avatares/vCard/caps en core_pep.c; grupos (MUC) en core_muc.c.
+ *
+ * libstrophe no tiene hilo propio: lo "bombeamos" desde un temporizador
+ * de GLib con xmpp_run_once(). Todo corre en un solo hilo.
+ */
+#include <string.h>
+#include <errno.h>
+#include <strophe.h>
+#include "core_priv.h"
+
+#define TICK_MS 40
+
+CoreCtx C;
+
+/* ------------------------------------------------------------------ */
+/* utilidades                                                          */
+
+static void res_presence_free(gpointer p)
+{
+    ResPresence *r = p;
+    g_free(r->status);
+    g_free(r);
+}
+
+char *bare_of(const char *jid)
+{
+    const char *slash;
+    if (!jid)
+        return NULL;
+    slash = strchr(jid, '/');
+    return slash ? g_strndup(jid, slash - jid) : g_strdup(jid);
+}
+
+const char *resource_of(const char *jid)
+{
+    const char *slash = jid ? strchr(jid, '/') : NULL;
+    return slash ? slash + 1 : "";
+}
+
+xmpp_stanza_t *el(const char *name, const char *ns)
+{
+    xmpp_stanza_t *s = xmpp_stanza_new(C.ctx);
+    xmpp_stanza_set_name(s, name);
+    if (ns)
+        xmpp_stanza_set_ns(s, ns);
+    return s;
+}
+
+void add_child_release(xmpp_stanza_t *parent, xmpp_stanza_t *child)
+{
+    xmpp_stanza_add_child(parent, child);
+    xmpp_stanza_release(child);
+}
+
+void add_text_child(xmpp_stanza_t *parent, const char *name,
+                           const char *text)
+{
+    xmpp_stanza_t *c = el(name, NULL);
+    xmpp_stanza_t *t = xmpp_stanza_new(C.ctx);
+    xmpp_stanza_set_text(t, text);
+    add_child_release(c, t);
+    add_child_release(parent, c);
+}
+
+/* texto de un hijo, como string de GLib (g_free) */
+char *child_text(xmpp_stanza_t *st, const char *name)
+{
+    xmpp_stanza_t *c = xmpp_stanza_get_child_by_name(st, name);
+    char *t, *r;
+    if (!c)
+        return NULL;
+    t = xmpp_stanza_get_text(c);
+    if (!t)
+        return NULL;
+    r = g_strdup(t);
+    xmpp_free(C.ctx, t);
+    return r;
+}
+
+void send_release(xmpp_stanza_t *st)
+{
+    if (C.conn && C.state == CORE_CONNECTED)
+        xmpp_send(C.conn, st);
+    xmpp_stanza_release(st);
+}
+
+char *new_id(void)
+{
+    char *u = xmpp_uuid_gen(C.ctx);
+    char *r = g_strdup(u ? u : "rhinochat");
+    if (u)
+        xmpp_free(C.ctx, u);
+    return r;
+}
+
+static void set_state(CoreState st, const char *err)
+{
+    C.state = st;
+    if (C.cb.state_changed)
+        C.cb.state_changed(st, err);
+}
+
+const char *core_show_label(PresenceShow s)
+{
+    switch (s) {
+    case SHOW_CHAT:      return "Dispuesto a charlar";
+    case SHOW_AVAILABLE: return "Disponible";
+    case SHOW_AWAY:      return "Ausente";
+    case SHOW_XA:        return "No disponible";
+    case SHOW_DND:       return "No molestar";
+    default:             return "Desconectado";
+    }
+}
+
+static PresenceShow parse_show(const char *s)
+{
+    if (!s)              return SHOW_AVAILABLE;
+    if (!strcmp(s, "chat")) return SHOW_CHAT;
+    if (!strcmp(s, "away")) return SHOW_AWAY;
+    if (!strcmp(s, "xa"))   return SHOW_XA;
+    if (!strcmp(s, "dnd"))  return SHOW_DND;
+    return SHOW_AVAILABLE;
+}
+
+PresenceShow parse_show_str(const char *s) { return parse_show(s); }
+
+static const char *show_wire(PresenceShow s)
+{
+    switch (s) {
+    case SHOW_CHAT: return "chat";
+    case SHOW_AWAY: return "away";
+    case SHOW_XA:   return "xa";
+    case SHOW_DND:  return "dnd";
+    default:        return NULL;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* presencia                                                           */
+
+PresenceShow core_best_presence(const char *bare, const char **status)
+{
+    GHashTable *res;
+    GHashTableIter it;
+    gpointer k, v;
+    PresenceShow best = SHOW_OFFLINE;
+    const char *st = NULL;
+
+    if (status)
+        *status = NULL;
+    if (!C.presences || !bare)
+        return SHOW_OFFLINE;
+    res = g_hash_table_lookup(C.presences, bare);
+    if (!res)
+        return SHOW_OFFLINE;
+    g_hash_table_iter_init(&it, res);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        ResPresence *r = v;
+        if (r->show > best || (r->show == best && !st)) {
+            best = r->show;
+            st = r->status;
+        }
+    }
+    if (status)
+        *status = st;
+    return best;
+}
+
+static void clear_presences(void)
+{
+    GList *keys, *l;
+    if (!C.presences)
+        return;
+    keys = g_hash_table_get_keys(C.presences);
+    for (l = keys; l; l = l->next)
+        l->data = g_strdup(l->data);
+    g_hash_table_remove_all(C.presences);
+    for (l = keys; l; l = l->next) {
+        if (C.cb.presence_changed)
+            C.cb.presence_changed(l->data);
+        g_free(l->data);
+    }
+    g_list_free(keys);
+}
+
+static void send_own_presence(void)
+{
+    xmpp_stanza_t *p = xmpp_presence_new(C.ctx);
+    const char *sw = show_wire(C.show);
+    if (sw)
+        add_text_child(p, "show", sw);
+    if (C.status && *C.status)
+        add_text_child(p, "status", C.status);
+    pep_add_caps(p);
+    send_release(p);
+}
+
+void core_set_presence(PresenceShow show, const char *status)
+{
+    C.show = show;
+    g_free(C.status);
+    C.status = g_strdup(status);
+    if (C.state == CORE_CONNECTED)
+        send_own_presence();
+}
+
+static int presence_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
+{
+    const char *from = xmpp_stanza_get_from(st);
+    const char *type = xmpp_stanza_get_type(st);
+    char *bare;
+    (void)conn; (void)ud;
+
+    if (!from)
+        return 1;
+    if (muc_handle_presence(st))
+        return 1;
+    bare = bare_of(from);
+
+    if (type && !strcmp(type, "subscribe")) {
+        if (C.cb.subscribe_request)
+            C.cb.subscribe_request(bare);
+    } else if (!type || !strcmp(type, "unavailable")) {
+        GHashTable *res = g_hash_table_lookup(C.presences, bare);
+        if (!type) {
+            ResPresence *r = g_new0(ResPresence, 1);
+            char *show = child_text(st, "show");
+            r->show = parse_show(show);
+            r->status = child_text(st, "status");
+            g_free(show);
+            if (!res) {
+                res = g_hash_table_new_full(g_str_hash, g_str_equal,
+                                            g_free, res_presence_free);
+                g_hash_table_insert(C.presences, g_strdup(bare), res);
+            }
+            g_hash_table_replace(res, g_strdup(resource_of(from)), r);
+            pep_handle_presence(bare, st);
+        } else if (res) {
+            g_hash_table_remove(res, resource_of(from));
+            if (g_hash_table_size(res) == 0)
+                g_hash_table_remove(C.presences, bare);
+        }
+        if (C.cb.presence_changed)
+            C.cb.presence_changed(bare);
+    }
+    /* subscribed/unsubscribe/unsubscribed: el servidor actualiza el roster
+       con un "roster push", que es lo que realmente miramos. */
+    g_free(bare);
+    return 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* roster                                                              */
+
+static void handle_roster_query(xmpp_stanza_t *query)
+{
+    xmpp_stanza_t *item;
+    for (item = xmpp_stanza_get_children(query); item;
+         item = xmpp_stanza_get_next(item)) {
+        const char *name = xmpp_stanza_get_name(item);
+        const char *jid, *sub;
+        char *group;
+        if (!name || strcmp(name, "item"))
+            continue;
+        jid = xmpp_stanza_get_attribute(item, "jid");
+        if (!jid)
+            continue;
+        sub = xmpp_stanza_get_attribute(item, "subscription");
+        if (!sub)
+            sub = "none";
+        if (!strcmp(sub, "remove")) {
+            g_hash_table_remove(C.subs, jid);
+            if (C.cb.roster_removed)
+                C.cb.roster_removed(jid);
+            continue;
+        }
+        g_hash_table_replace(C.subs, g_strdup(jid), g_strdup(sub));
+        group = child_text(item, "group");
+        if (C.cb.roster_item)
+            C.cb.roster_item(jid, xmpp_stanza_get_attribute(item, "name"),
+                             group, sub);
+        g_free(group);
+    }
+}
+
+static void enable_carbons(void)
+{
+    char *id = new_id();
+    xmpp_stanza_t *iq = xmpp_iq_new(C.ctx, "set", id);
+    add_child_release(iq, el("enable", NS_CARBONS));
+    send_release(iq);
+    g_free(id);
+}
+
+static int roster_result(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
+{
+    const char *type = xmpp_stanza_get_type(st);
+    (void)conn; (void)ud;
+    if (type && !strcmp(type, "result")) {
+        xmpp_stanza_t *q = xmpp_stanza_get_child_by_ns(st, NS_ROSTER);
+        if (q)
+            handle_roster_query(q);
+    }
+    /* presencia inicial después del roster (RFC 6121 §2.2) */
+    send_own_presence();
+    enable_carbons();
+    pep_on_connected();
+    muc_on_connected();
+    return 0;
+}
+
+static void request_roster(void)
+{
+    xmpp_stanza_t *iq = xmpp_iq_new(C.ctx, "get", "roster1");
+    add_child_release(iq, el("query", NS_ROSTER));
+    xmpp_id_handler_add(C.conn, roster_result, "roster1", NULL);
+    send_release(iq);
+}
+
+void core_roster_add(const char *bare, const char *name, const char *group)
+{
+    char *id;
+    xmpp_stanza_t *iq, *q, *item, *p;
+    if (C.state != CORE_CONNECTED || !bare || !*bare)
+        return;
+    id = new_id();
+    iq = xmpp_iq_new(C.ctx, "set", id);
+    q = el("query", NS_ROSTER);
+    item = el("item", NULL);
+    xmpp_stanza_set_attribute(item, "jid", bare);
+    if (name && *name)
+        xmpp_stanza_set_attribute(item, "name", name);
+    if (group && *group)
+        add_text_child(item, "group", group);
+    add_child_release(q, item);
+    add_child_release(iq, q);
+    send_release(iq);
+    g_free(id);
+
+    p = xmpp_presence_new(C.ctx);
+    xmpp_stanza_set_type(p, "subscribe");
+    xmpp_stanza_set_to(p, bare);
+    send_release(p);
+}
+
+void core_roster_remove(const char *bare)
+{
+    char *id;
+    xmpp_stanza_t *iq, *q, *item;
+    if (C.state != CORE_CONNECTED || !bare)
+        return;
+    id = new_id();
+    iq = xmpp_iq_new(C.ctx, "set", id);
+    q = el("query", NS_ROSTER);
+    item = el("item", NULL);
+    xmpp_stanza_set_attribute(item, "jid", bare);
+    xmpp_stanza_set_attribute(item, "subscription", "remove");
+    add_child_release(q, item);
+    add_child_release(iq, q);
+    send_release(iq);
+    g_free(id);
+}
+
+void core_subscription_answer(const char *bare, gboolean accept)
+{
+    xmpp_stanza_t *p;
+    const char *sub;
+    if (C.state != CORE_CONNECTED || !bare)
+        return;
+    p = xmpp_presence_new(C.ctx);
+    xmpp_stanza_set_type(p, accept ? "subscribed" : "unsubscribed");
+    xmpp_stanza_set_to(p, bare);
+    send_release(p);
+
+    /* si aceptamos y todavía no vemos su presencia, pedimos suscripción
+       recíproca (lo mismo que hace Pidgin al "agregar a la lista") */
+    sub = g_hash_table_lookup(C.subs, bare);
+    if (accept && (!sub || !strcmp(sub, "none") || !strcmp(sub, "from"))) {
+        p = xmpp_presence_new(C.ctx);
+        xmpp_stanza_set_type(p, "subscribe");
+        xmpp_stanza_set_to(p, bare);
+        send_release(p);
+    }
+}
+
+/* respuesta a un IQ. No usamos xmpp_stanza_reply(): devuelve NULL si la
+   stanza no trae "from" (caso normal en los roster push del servidor). */
+xmpp_stanza_t *iq_reply(xmpp_stanza_t *st, const char *type)
+{
+    const char *id = xmpp_stanza_get_id(st), *from = xmpp_stanza_get_from(st);
+    xmpp_stanza_t *r = xmpp_iq_new(C.ctx, type, id ? id : "");
+    if (from)
+        xmpp_stanza_set_to(r, from);
+    return r;
+}
+
+xmpp_stanza_t *iq_error(xmpp_stanza_t *st, const char *etype,
+                               const char *cond)
+{
+    xmpp_stanza_t *r = iq_reply(st, "error"), *e = el("error", NULL);
+    xmpp_stanza_set_attribute(e, "type", etype);
+    add_child_release(e, el(cond, NS_STANZAS));
+    add_child_release(r, e);
+    return r;
+}
+
+/* ------------------------------------------------------------------ */
+/* IQ: ping, disco, roster push, y error para lo que no entendemos      */
+
+static int iq_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
+{
+    const char *type = xmpp_stanza_get_type(st);
+    const char *from = xmpp_stanza_get_from(st);
+    xmpp_stanza_t *reply;
+    (void)conn; (void)ud;
+
+    if (!type || (strcmp(type, "get") && strcmp(type, "set")))
+        return 1; /* result/error: los manejan los id handlers */
+    if (pep_handle_iq(st))
+        return 1;
+
+    if (!strcmp(type, "get") && xmpp_stanza_get_child_by_ns(st, NS_PING)) {
+        send_release(iq_reply(st, "result"));
+        return 1;
+    }
+
+    if (!strcmp(type, "get") && xmpp_stanza_get_child_by_ns(st, NS_DISCO)) {
+        const char *const *features = pep_features();
+        xmpp_stanza_t *q = el("query", NS_DISCO), *idn;
+        const char *node;
+        int i;
+        node = xmpp_stanza_get_attribute(
+            xmpp_stanza_get_child_by_ns(st, NS_DISCO), "node");
+        if (node)
+            xmpp_stanza_set_attribute(q, "node", node);
+        idn = el("identity", NULL);
+        xmpp_stanza_set_attribute(idn, "category", "client");
+        xmpp_stanza_set_attribute(idn, "type", "pc");
+        xmpp_stanza_set_attribute(idn, "name", "RhinoChat");
+        add_child_release(q, idn);
+        for (i = 0; features[i]; i++) {
+            xmpp_stanza_t *f = el("feature", NULL);
+            xmpp_stanza_set_attribute(f, "var", features[i]);
+            add_child_release(q, f);
+        }
+        reply = iq_reply(st, "result");
+        add_child_release(reply, q);
+        send_release(reply);
+        return 1;
+    }
+
+    if (!strcmp(type, "set")) {
+        xmpp_stanza_t *q = xmpp_stanza_get_child_by_ns(st, NS_ROSTER);
+        if (q) {
+            /* sólo aceptamos roster push de nuestro propio servidor/cuenta */
+            char *fb = bare_of(from);
+            if (!from || (C.own_bare && !strcmp(fb, C.own_bare))) {
+                handle_roster_query(q);
+                send_release(iq_reply(st, "result"));
+            } else {
+                send_release(iq_error(st, "cancel", "forbidden"));
+            }
+            g_free(fb);
+            return 1;
+        }
+    }
+
+    send_release(iq_error(st, "cancel", "service-unavailable"));
+    return 1;
+}
+
+/* ------------------------------------------------------------------ */
+/* mensajes                                                            */
+
+gint64 stanza_time(xmpp_stanza_t *st, xmpp_stanza_t *alt)
+{
+    xmpp_stanza_t *d = xmpp_stanza_get_child_by_ns(st, NS_DELAY);
+    if (!d && alt)
+        d = xmpp_stanza_get_child_by_ns(alt, NS_DELAY);
+    if (d) {
+        const char *stamp = xmpp_stanza_get_attribute(d, "stamp");
+        if (stamp) {
+            GDateTime *dt = g_date_time_new_from_iso8601(stamp, NULL);
+            if (dt) {
+                gint64 t = g_date_time_to_unix(dt);
+                g_date_time_unref(dt);
+                return t;
+            }
+        }
+    }
+    return g_get_real_time() / G_USEC_PER_SEC;
+}
+
+char *stanza_error_text(xmpp_stanza_t *st)
+{
+    xmpp_stanza_t *err = xmpp_stanza_get_child_by_name(st, "error"), *c;
+    char *text = NULL;
+    const char *cond = NULL;
+    if (!err)
+        return g_strdup("error desconocido");
+    for (c = xmpp_stanza_get_children(err); c; c = xmpp_stanza_get_next(c)) {
+        const char *n = xmpp_stanza_get_name(c);
+        if (!n)
+            continue;
+        if (!strcmp(n, "text")) {
+            char *t = xmpp_stanza_get_text(c);
+            if (t) {
+                text = g_strdup(t);
+                xmpp_free(C.ctx, t);
+            }
+        } else if (!cond) {
+            cond = n;
+        }
+    }
+    if (text) {
+        char *r = g_strdup_printf("%s (%s)", text, cond ? cond : "?");
+        g_free(text);
+        return r;
+    }
+    return g_strdup(cond ? cond : "error desconocido");
+}
+
+static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                    gboolean outgoing)
+{
+    const char *peer_full = outgoing ? xmpp_stanza_get_to(msg)
+                                     : xmpp_stanza_get_from(msg);
+    const char *type = xmpp_stanza_get_type(msg);
+    char *body, *peer;
+
+    if (type && (!strcmp(type, "groupchat") || !strcmp(type, "headline")))
+        return; /* MUC: más adelante */
+    body = xmpp_message_get_body(msg);
+    if (!body)
+        return; /* chat states, recibos, etc. */
+    peer = peer_full ? bare_of(peer_full)
+                     : g_strdup(C.own_bare ? strchr(C.own_bare, '@') + 1 : "");
+    if (C.cb.message)
+        C.cb.message(peer, resource_of(peer_full), body, outgoing,
+                     stanza_time(msg, wrapper),
+                     xmpp_stanza_get_id(msg));
+    xmpp_free(C.ctx, body);
+    g_free(peer);
+}
+
+static int message_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
+{
+    const char *type = xmpp_stanza_get_type(st);
+    const char *from = xmpp_stanza_get_from(st);
+    xmpp_stanza_t *carbon;
+    (void)conn; (void)ud;
+
+    if (type && !strcmp(type, "error")) {
+        char *bare = bare_of(from), *txt = stanza_error_text(st);
+        if (C.cb.message_error)
+            C.cb.message_error(bare, txt);
+        g_free(bare);
+        g_free(txt);
+        return 1;
+    }
+
+    if (pep_handle_event(st) || muc_handle_message(st))
+        return 1;
+
+    carbon = xmpp_stanza_get_child_by_name_and_ns(st, "received", NS_CARBONS);
+    if (!carbon)
+        carbon = xmpp_stanza_get_child_by_name_and_ns(st, "sent", NS_CARBONS);
+    if (carbon) {
+        /* XEP-0280 §11: un carbon sólo es válido si viene de nuestra
+           propia cuenta; si no, alguien intenta falsificar mensajes */
+        char *fb = bare_of(from);
+        gboolean ok = from && C.own_bare && !strcmp(fb, C.own_bare);
+        g_free(fb);
+        if (ok) {
+            xmpp_stanza_t *fwd = xmpp_stanza_get_child_by_name_and_ns(
+                carbon, "forwarded", NS_FORWARD);
+            xmpp_stanza_t *inner = fwd ? xmpp_stanza_get_child_by_name(
+                                             fwd, "message") : NULL;
+            if (inner)
+                deliver(inner, fwd,
+                        !strcmp(xmpp_stanza_get_name(carbon), "sent"));
+        }
+        return 1;
+    }
+
+    deliver(st, NULL, FALSE);
+    return 1;
+}
+
+const char *core_send_message(const char *to_bare, const char *body)
+{
+    char *id;
+    xmpp_stanza_t *m;
+    if (C.state != CORE_CONNECTED || !to_bare || !body)
+        return NULL;
+    id = new_id();
+    m = xmpp_message_new(C.ctx, "chat", to_bare, id);
+    xmpp_message_set_body(m, body);
+    send_release(m);
+    g_strlcpy(C.last_id, id, sizeof C.last_id);
+    g_free(id);
+    return C.last_id;
+}
+
+/* ------------------------------------------------------------------ */
+/* IQ con respuesta asíncrona                                          */
+
+typedef struct {
+    char *id;
+    IqFn fn;
+    gpointer data;
+    GDestroyNotify free_fn;
+} IqReq;
+
+static void iq_req_free(gpointer p)
+{
+    IqReq *r = p;
+    if (r->free_fn && r->data)
+        r->free_fn(r->data);
+    g_free(r->id);
+    g_free(r);
+}
+
+static int iq_req_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
+{
+    IqReq *r = ud;
+    (void)conn;
+    if (r->fn)
+        r->fn(st, r->data);
+    g_ptr_array_remove(C.pending, r); /* libera r y sus datos */
+    return 0;
+}
+
+void send_iq(xmpp_stanza_t *iq, IqFn fn, gpointer data, GDestroyNotify free_fn)
+{
+    IqReq *r;
+    const char *id;
+    if (!C.conn || C.state != CORE_CONNECTED) {
+        if (free_fn && data)
+            free_fn(data);
+        xmpp_stanza_release(iq);
+        return;
+    }
+    id = xmpp_stanza_get_id(iq);
+    if (!id) {
+        char *nid = new_id();
+        xmpp_stanza_set_id(iq, nid);
+        g_free(nid);
+        id = xmpp_stanza_get_id(iq);
+    }
+    r = g_new0(IqReq, 1);
+    r->id = g_strdup(id);
+    r->fn = fn;
+    r->data = data;
+    r->free_fn = free_fn;
+    g_ptr_array_add(C.pending, r);
+    xmpp_id_handler_add(C.conn, iq_req_handler, r->id, r);
+    send_release(iq);
+}
+
+const char *core_subscription(const char *bare)
+{
+    return bare && C.subs ? g_hash_table_lookup(C.subs, bare) : NULL;
+}
+
+GList *core_resources(const char *bare)
+{
+    GHashTable *res = bare && C.presences
+        ? g_hash_table_lookup(C.presences, bare) : NULL;
+    GList *keys, *l, *out = NULL;
+    if (!res)
+        return NULL;
+    keys = g_hash_table_get_keys(res);
+    for (l = keys; l; l = l->next)
+        out = g_list_prepend(out, g_strdup(l->data));
+    g_list_free(keys);
+    return g_list_sort(out, (GCompareFunc)g_strcmp0);
+}
+
+PresenceShow core_resource_presence(const char *bare, const char *resource,
+                                    const char **status)
+{
+    GHashTable *res = bare && C.presences
+        ? g_hash_table_lookup(C.presences, bare) : NULL;
+    ResPresence *r = res ? g_hash_table_lookup(res, resource) : NULL;
+    if (status)
+        *status = r ? r->status : NULL;
+    return r ? r->show : SHOW_OFFLINE;
+}
+
+/* ------------------------------------------------------------------ */
+/* conexión                                                            */
+
+static gboolean tick(gpointer ud)
+{
+    (void)ud;
+    if (!C.ctx)
+        return G_SOURCE_CONTINUE;
+    if (C.in_run)
+        return G_SOURCE_CONTINUE; /* evita reentrar si la UI anida un loop */
+    C.in_run = TRUE;
+    xmpp_run_once(C.ctx, 1);
+    C.in_run = FALSE;
+    if (C.cert_reject && C.conn) {
+        C.cert_reject = FALSE;
+        xmpp_disconnect(C.conn);
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+static void teardown(void)
+{
+    if (C.tick_id) {
+        g_source_remove(C.tick_id);
+        C.tick_id = 0;
+    }
+    if (C.conn) {
+        xmpp_conn_release(C.conn);
+        C.conn = NULL;
+    }
+    if (C.pending)
+        g_ptr_array_set_size(C.pending, 0);
+    if (C.ctx) {
+        xmpp_ctx_free(C.ctx);
+        C.ctx = NULL;
+    }
+}
+
+static void clear_cert(void)
+{
+    g_clear_pointer(&C.cert_sha256, g_free);
+    g_clear_pointer(&C.cert_subject, g_free);
+    g_clear_pointer(&C.cert_issuer, g_free);
+    g_clear_pointer(&C.cert_reason, g_free);
+}
+
+static gboolean reconnect_cb(gpointer ud);
+
+static gboolean after_disconnect(gpointer ud)
+{
+    char *reason = C.disconnect_reason;
+    (void)ud;
+    C.idle_id = 0;
+    C.disconnect_reason = NULL;
+    teardown();
+    clear_presences();
+    muc_on_disconnected();
+    g_clear_pointer(&C.own_bare, g_free);
+    set_state(CORE_DISCONNECTED, reason);
+
+    if (C.cert_sha256) {
+        if (C.cb.cert_failed)
+            C.cb.cert_failed(C.cert_sha256, C.cert_subject, C.cert_issuer,
+                             C.cert_reason);
+        clear_cert();
+    } else if (!C.user_disconnect && C.was_connected && !C.no_reconnect &&
+               !C.reconnect_id) {
+        C.reconnect_id = g_timeout_add_seconds(C.reconnect_delay,
+                                               reconnect_cb, NULL);
+        C.reconnect_delay = MIN(C.reconnect_delay * 2, 120);
+    }
+    g_free(reason);
+    return G_SOURCE_REMOVE;
+}
+
+static const char *stream_error_desc(xmpp_stream_error_t *se)
+{
+    switch (se->type) {
+    case XMPP_SE_CONFLICT:       return "Sesión reemplazada por otra conexión con el mismo recurso";
+    case XMPP_SE_NOT_AUTHORIZED: return "No autorizado";
+    case XMPP_SE_HOST_UNKNOWN:   return "El servidor no atiende ese dominio";
+    case XMPP_SE_SYSTEM_SHUTDOWN:return "El servidor se está apagando";
+    case XMPP_SE_POLICY_VIOLATION: return "Violación de política del servidor";
+    case XMPP_SE_CONN_TIMEOUT:   return "Tiempo de espera agotado";
+    default:                     return "Error de flujo XMPP";
+    }
+}
+
+static void conn_handler(xmpp_conn_t *conn, xmpp_conn_event_t ev, int error,
+                         xmpp_stream_error_t *se, void *ud)
+{
+    (void)ud;
+    if (ev == XMPP_CONN_CONNECT && C.cert_sha256) {
+        xmpp_disconnect(conn); /* nunca debería pasar: no mandamos contraseña */
+        return;
+    }
+    if (ev == XMPP_CONN_CONNECT) {
+        const char *bound = xmpp_conn_get_bound_jid(conn);
+        C.was_connected = TRUE;
+        C.reconnect_delay = 5;
+        g_free(C.own_bare);
+        C.own_bare = bare_of(bound ? bound : C.acc.jid);
+        xmpp_handler_add(conn, message_handler, NULL, "message", NULL, NULL);
+        xmpp_handler_add(conn, presence_handler, NULL, "presence", NULL, NULL);
+        xmpp_handler_add(conn, iq_handler, NULL, "iq", NULL, NULL);
+        set_state(CORE_CONNECTED, NULL);
+        request_roster();
+        return;
+    }
+
+    /* XMPP_CONN_DISCONNECT o XMPP_CONN_FAIL */
+    g_free(C.disconnect_reason);
+    if (C.cert_sha256) {
+        C.disconnect_reason = g_strdup("Certificado del servidor no confiable");
+    } else if (se) {
+        if (se->type == XMPP_SE_CONFLICT)
+            C.no_reconnect = TRUE;
+        C.disconnect_reason = se->text
+            ? g_strdup_printf("%s: %s", stream_error_desc(se), se->text)
+            : g_strdup(stream_error_desc(se));
+    } else if (error < 0) {
+        /* errores internos de libstrophe (p.ej. no se pudo resolver o
+           conectar): un mensaje entendible en lugar de "Unknown error" */
+        C.disconnect_reason = g_strdup("No se pudo conectar con el servidor "
+                                       "(¿está apagado o no hay red?)");
+    } else if (error) {
+        C.disconnect_reason = g_strdup(g_strerror(error));
+    } else if (!C.was_connected && !C.user_disconnect) {
+        C.auth_failed = TRUE;
+        C.disconnect_reason =
+            g_strdup("No se pudo iniciar sesión (¿usuario o contraseña incorrectos?)");
+    } else {
+        C.disconnect_reason = NULL;
+    }
+    /* no liberamos el contexto dentro de un callback de libstrophe */
+    if (!C.idle_id)
+        C.idle_id = g_idle_add(after_disconnect, NULL);
+}
+
+/*
+ * Certificado no verificable.
+ *
+ * Lo "correcto" sería devolver 0, pero libstrophe 0.13.0 tiene un bug que
+ * provoca un segfault en ese camino (se reproduce con un programa mínimo,
+ * con o sin este manejador). Para no depender de la versión instalada:
+ * aceptamos el handshake, pero ANTES de que libstrophe autentique le
+ * borramos la contraseña a la conexión, de modo que nunca viaja por un
+ * canal no verificado, y cortamos la conexión al volver de xmpp_run_once().
+ * Después la UI muestra la huella y el usuario decide.
+ */
+static int certfail_handler(const xmpp_tlscert_t *cert, const char *const errmsg)
+{
+    const char *fp = xmpp_tlscert_get_string(cert, XMPP_CERT_FINGERPRINT_SHA256);
+    if (fp && C.acc.pinned_cert && !g_ascii_strcasecmp(fp, C.acc.pinned_cert))
+        return 1; /* el usuario ya aceptó exactamente este certificado */
+    clear_cert();
+    C.cert_sha256 = g_strdup(fp ? fp : "?");
+    C.cert_subject = g_strdup(xmpp_tlscert_get_string(cert, XMPP_CERT_SUBJECT));
+    C.cert_issuer = g_strdup(xmpp_tlscert_get_string(cert, XMPP_CERT_ISSUER));
+    C.cert_reason = g_strdup(errmsg);
+    if (C.conn)
+        xmpp_conn_set_pass(C.conn, "");
+    C.cert_reject = TRUE;
+    return 1;
+}
+
+static void account_free_fields(CoreAccount *a)
+{
+    g_free(a->jid);
+    if (a->password) {
+        memset(a->password, 0, strlen(a->password));
+        g_free(a->password);
+    }
+    g_free(a->resource);
+    g_free(a->host);
+    g_free(a->pinned_cert);
+    memset(a, 0, sizeof *a);
+}
+
+static gboolean start_connection(void)
+{
+    char *full;
+    teardown();
+    clear_cert();
+    C.ctx = xmpp_ctx_new(NULL, C.debug
+                         ? xmpp_get_default_logger(XMPP_LEVEL_DEBUG) : NULL);
+    C.conn = xmpp_conn_new(C.ctx);
+    xmpp_conn_set_flags(C.conn, XMPP_CONN_FLAG_MANDATORY_TLS);
+    full = (C.acc.resource && *C.acc.resource)
+        ? g_strdup_printf("%s/%s", C.acc.jid, C.acc.resource)
+        : g_strdup(C.acc.jid);
+    xmpp_conn_set_jid(C.conn, full);
+    g_free(full);
+    xmpp_conn_set_pass(C.conn, C.acc.password ? C.acc.password : "");
+    xmpp_conn_set_certfail_handler(C.conn, certfail_handler);
+    xmpp_conn_set_sockopt_callback(C.conn, xmpp_sockopt_cb_keepalive);
+
+    C.was_connected = FALSE;
+    C.no_reconnect = FALSE;
+    C.auth_failed = FALSE;
+    C.cert_reject = FALSE;
+    C.user_disconnect = FALSE;
+    if (xmpp_connect_client(C.conn,
+                            (C.acc.host && *C.acc.host) ? C.acc.host : NULL,
+                            C.acc.port, conn_handler, NULL) != XMPP_EOK) {
+        teardown();
+        set_state(CORE_DISCONNECTED, "No se pudo iniciar la conexión");
+        return FALSE;
+    }
+    C.tick_id = g_timeout_add(TICK_MS, tick, NULL);
+    set_state(CORE_CONNECTING, NULL);
+    return TRUE;
+}
+
+static gboolean reconnect_cb(gpointer ud)
+{
+    (void)ud;
+    C.reconnect_id = 0;
+    if (C.state == CORE_DISCONNECTED && C.acc.jid)
+        start_connection();
+    return G_SOURCE_REMOVE;
+}
+
+gboolean core_connect(const CoreAccount *acc, PresenceShow show,
+                      const char *status)
+{
+    if (!acc || !acc->jid || !strchr(acc->jid, '@'))
+        return FALSE;
+    if (C.reconnect_id) {
+        g_source_remove(C.reconnect_id);
+        C.reconnect_id = 0;
+    }
+    account_free_fields(&C.acc);
+    C.acc.jid = g_strdup(acc->jid);
+    C.acc.password = g_strdup(acc->password);
+    C.acc.resource = g_strdup(acc->resource);
+    C.acc.host = g_strdup(acc->host);
+    C.acc.port = acc->port;
+    C.acc.pinned_cert = g_strdup(acc->pinned_cert);
+    C.reconnect_delay = 5;
+    C.show = show == SHOW_OFFLINE ? SHOW_AVAILABLE : show;
+    g_free(C.status);
+    C.status = g_strdup(status);
+    return start_connection();
+}
+
+void core_disconnect(void)
+{
+    C.user_disconnect = TRUE;
+    if (C.reconnect_id) {
+        g_source_remove(C.reconnect_id);
+        C.reconnect_id = 0;
+    }
+    if (C.conn && C.state != CORE_DISCONNECTED) {
+        if (C.state == CORE_CONNECTED) {
+            xmpp_stanza_t *p = xmpp_presence_new(C.ctx);
+            xmpp_stanza_set_type(p, "unavailable");
+            xmpp_send(C.conn, p);
+            xmpp_stanza_release(p);
+        }
+        xmpp_disconnect(C.conn);
+    }
+}
+
+CoreState core_get_state(void) { return C.state; }
+gboolean core_auth_failed(void) { return C.auth_failed; }
+const char *core_own_bare(void) { return C.own_bare; }
+
+void core_init(const CoreCallbacks *cb, gboolean debug)
+{
+    memset(&C, 0, sizeof C);
+    C.cb = *cb;
+    C.debug = debug;
+    C.reconnect_delay = 5;
+    C.presences = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
+                                        (GDestroyNotify)g_hash_table_destroy);
+    C.subs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+    C.pending = g_ptr_array_new_with_free_func(iq_req_free);
+    muc_init();
+    xmpp_initialize();
+}
+
+void core_shutdown(void)
+{
+    int i;
+    memset(&C.cb, 0, sizeof C.cb); /* la UI ya se está destruyendo */
+    if (C.reconnect_id)
+        g_source_remove(C.reconnect_id);
+    if (C.conn && C.state != CORE_DISCONNECTED) {
+        /* despedida prolija: presencia unavailable y cierre de flujo */
+        core_disconnect();
+        for (i = 0; i < 10 && C.ctx; i++)
+            xmpp_run_once(C.ctx, 20);
+    }
+    if (C.idle_id)
+        g_source_remove(C.idle_id);
+    teardown();
+    account_free_fields(&C.acc);
+    g_free(C.status);
+    g_free(C.own_bare);
+    g_free(C.disconnect_reason);
+    clear_cert();
+    g_hash_table_destroy(C.presences);
+    g_hash_table_destroy(C.subs);
+    g_ptr_array_free(C.pending, TRUE);
+    muc_free();
+    g_free(C.caps_ver);
+    memset(&C, 0, sizeof C);
+    xmpp_shutdown();
+}

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- RhinoChat: logo original (Sculptor Astro Soft), CC BY-SA 4.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>RhinoChat</title>
+  <!-- globito de chat -->
+  <g>
+    <path d="M30 18 h70 a24 24 0 0 1 24 24 v6 a24 24 0 0 1 -24 24 h-30 l-18 16 l3 -16 h-25 a24 24 0 0 1 -24 -24 v-6 a24 24 0 0 1 24 -24 z"
+          fill="#d6e8f7" stroke="#7d9bbf" stroke-width="4" stroke-linejoin="round"/>
+    <circle cx="44" cy="45" r="6" fill="#6f8db3"/>
+    <circle cx="65" cy="45" r="6" fill="#6f8db3"/>
+    <circle cx="86" cy="45" r="6" fill="#6f8db3"/>
+  </g>
+
+  <!-- oreja de atrás -->
+  <ellipse cx="96" cy="98" rx="17" ry="27" transform="rotate(-12 96 98)"
+           fill="#8f9cb3" stroke="#5f6b82" stroke-width="5"/>
+
+  <!-- cabeza -->
+  <ellipse cx="116" cy="160" rx="88" ry="76" fill="#a3afc4" stroke="#5f6b82" stroke-width="6"/>
+
+  <!-- oreja de adelante -->
+  <ellipse cx="64" cy="102" rx="19" ry="30" transform="rotate(-30 64 102)"
+           fill="#a3afc4" stroke="#5f6b82" stroke-width="6"/>
+  <ellipse cx="65" cy="104" rx="9" ry="18" transform="rotate(-30 65 104)" fill="#f4b8c6"/>
+
+  <!-- cuerno chico -->
+  <path d="M150 112 Q160 88 176 78 Q176 102 170 118 Z"
+        fill="#f6ebd3" stroke="#a8946c" stroke-width="5" stroke-linejoin="round"/>
+
+  <!-- hocico -->
+  <ellipse cx="174" cy="180" rx="62" ry="48" fill="#c7d0de" stroke="#5f6b82" stroke-width="6"/>
+
+  <!-- cuerno grande -->
+  <path d="M176 138 Q196 98 232 70 Q226 112 216 146 Q196 150 176 138 Z"
+        fill="#f6ebd3" stroke="#a8946c" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- fosas nasales -->
+  <ellipse cx="200" cy="176" rx="5" ry="8" transform="rotate(15 200 176)" fill="#5f6b82"/>
+  <ellipse cx="222" cy="182" rx="5" ry="8" transform="rotate(15 222 182)" fill="#5f6b82"/>
+
+  <!-- sonrisa -->
+  <path d="M168 204 Q186 216 206 204" fill="none" stroke="#5f6b82" stroke-width="5"
+        stroke-linecap="round"/>
+
+  <!-- ojo con brillo -->
+  <ellipse cx="128" cy="146" rx="11" ry="13" fill="#2f3646"/>
+  <circle cx="132" cy="141" r="4.5" fill="#ffffff"/>
+  <circle cx="125" cy="151" r="2" fill="#ffffff" opacity="0.8"/>
+
+  <!-- mejilla -->
+  <ellipse cx="128" cy="182" rx="16" ry="9" fill="#f4a3b6" opacity="0.75"/>
+</svg>

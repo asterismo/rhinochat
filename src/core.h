@@ -1,0 +1,143 @@
+/*
+ * RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
+ * core.h: núcleo XMPP, sin dependencias de GTK (solo GLib).
+ */
+#ifndef RHINO_CORE_H
+#define RHINO_CORE_H
+
+#include <glib.h>
+
+#define RHINO_CORE_VERSION "0.2.0"
+
+typedef enum {
+    SHOW_OFFLINE = 0,
+    SHOW_DND,
+    SHOW_XA,
+    SHOW_AWAY,
+    SHOW_AVAILABLE,
+    SHOW_CHAT
+} PresenceShow;
+
+typedef enum {
+    CORE_DISCONNECTED = 0,
+    CORE_CONNECTING,
+    CORE_CONNECTED
+} CoreState;
+
+typedef struct {
+    char *jid;
+    char *password;
+    char *resource;
+    char *host;          /* opcional: servidor alternativo (NULL = SRV) */
+    unsigned short port; /* 0 = por defecto */
+    char *pinned_cert;   /* huella SHA-256 aceptada manualmente, o NULL */
+} CoreAccount;
+
+/* información pública de un contacto (vcard-temp, XEP-0054) */
+typedef struct {
+    char *fn, *nickname, *email, *url, *bday, *desc, *org, *tel,
+         *locality, *country;
+    guchar *photo;
+    gsize photo_len;
+} CoreVCard;
+
+typedef enum { AVATAR_SRC_PEP, AVATAR_SRC_VCARD } AvatarSource;
+
+typedef struct {
+    void (*state_changed)(CoreState st, const char *error);
+    /* item del roster agregado o modificado */
+    void (*roster_item)(const char *bare, const char *name,
+                        const char *group, const char *subscription);
+    void (*roster_removed)(const char *bare);
+    /* cambió la presencia agregada de un contacto (consultar con core_best_presence) */
+    void (*presence_changed)(const char *bare);
+    /* mensaje entrante o saliente (outgoing=TRUE si lo enviamos nosotros,
+       incluyendo copias de carbons enviadas desde otro dispositivo) */
+    void (*message)(const char *peer_bare, const char *resource,
+                    const char *body, gboolean outgoing, gint64 ts,
+                    const char *id);
+    void (*message_error)(const char *peer_bare, const char *text);
+    void (*subscribe_request)(const char *bare);
+    /* certificado no válido: la UI puede preguntar y llamar a core_connect
+       con pinned_cert = sha256 */
+    void (*cert_failed)(const char *sha256, const char *subject,
+                        const char *issuer, const char *reason);
+
+    /* --- avatares e información pública --- */
+    /* el contacto anunció su avatar: hash SHA-1 en hex, "" = no tiene */
+    void (*avatar_hint)(const char *bare, const char *hash, AvatarSource src);
+    void (*avatar_data)(const char *bare, const char *hash,
+                        const guchar *data, gsize len);
+    void (*vcard)(const char *bare, const CoreVCard *v); /* v NULL = error */
+    void (*version)(const char *full, const char *name, const char *ver);
+
+    /* --- grupos (MUC, XEP-0045) --- */
+    void (*muc_state)(const char *room, gboolean joined, const char *error);
+    void (*muc_occupant)(const char *room, const char *nick, PresenceShow show,
+                         const char *role, const char *affiliation,
+                         const char *real_jid, gboolean gone);
+    void (*muc_message)(const char *room, const char *nick, const char *body,
+                        gint64 ts, const char *id, gboolean own,
+                        gboolean priv);
+    void (*muc_subject)(const char *room, const char *nick,
+                        const char *subject);
+    /* marcadores (XEP-0402): lista de grupos guardada en el servidor */
+    void (*bookmark)(const char *room, const char *name, const char *nick,
+                     gboolean autojoin, gboolean removed);
+} CoreCallbacks;
+
+void core_init(const CoreCallbacks *cb, gboolean debug);
+void core_shutdown(void);
+
+gboolean core_connect(const CoreAccount *acc, PresenceShow show,
+                      const char *status);
+void core_disconnect(void);
+CoreState core_get_state(void);
+/* TRUE si el último intento falló al autenticar (contraseña incorrecta) */
+gboolean core_auth_failed(void);
+const char *core_own_bare(void);
+
+void core_set_presence(PresenceShow show, const char *status);
+/* devuelve el id del mensaje (string interna válida hasta el próximo envío) */
+const char *core_send_message(const char *to_bare, const char *body);
+
+void core_roster_add(const char *bare, const char *name, const char *group);
+void core_roster_remove(const char *bare);
+void core_subscription_answer(const char *bare, gboolean accept);
+
+PresenceShow core_best_presence(const char *bare, const char **status);
+
+const char *core_show_label(PresenceShow s);
+
+/* roster y presencia */
+const char *core_subscription(const char *bare); /* NULL = no es contacto */
+GList *core_resources(const char *bare);          /* g_list_free_full(g_free) */
+PresenceShow core_resource_presence(const char *bare, const char *resource,
+                                    const char **status);
+
+/* información pública y avatares */
+void core_fetch_vcard(const char *bare);          /* NULL = la propia */
+void core_fetch_avatar_meta(const char *bare);
+void core_fetch_avatar_pep(const char *bare, const char *hash);
+void core_fetch_version(const char *full_jid);
+void core_vcard_free(CoreVCard *v);
+
+/* grupos */
+void core_muc_join(const char *room, const char *nick, const char *password);
+void core_muc_leave(const char *room);
+void core_muc_forget(const char *room);           /* salir y olvidar */
+const char *core_muc_send(const char *room, const char *body);
+gboolean core_muc_joined(const char *room);
+gboolean core_is_room(const char *bare);
+const char *core_muc_nick(const char *room);
+const char *core_muc_subject(const char *room);
+int core_muc_count(const char *room);
+const char *core_muc_real_jid(const char *room, const char *nick);
+typedef void (*MucOccFn)(const char *nick, PresenceShow show, const char *role,
+                         const char *affil, const char *real_jid, gpointer ud);
+void core_muc_foreach(const char *room, MucOccFn fn, gpointer ud);
+void core_bookmark_set(const char *room, const char *name, const char *nick,
+                       gboolean autojoin);
+void core_bookmark_remove(const char *room);
+
+#endif

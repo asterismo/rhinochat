@@ -1,0 +1,267 @@
+/*
+ * RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
+ * main.c: arranque y puente entre el núcleo XMPP y la interfaz.
+ *
+ * Copyright (C) 2026 Sculptor Astro Soft
+ * Licencia: GPL-3.0-or-later
+ */
+#include <string.h>
+#include <locale.h>
+#include <signal.h>
+#include <glib-unix.h>
+#include "ui.h"
+#include "store.h"
+#include "avatar.h"
+
+static char *session_password; /* contraseña no guardada en disco */
+static char *account_jid;
+static gboolean reconnect_pending;
+
+const char *app_account_jid(void) { return account_jid; }
+
+void app_set_session_password(const char *pw)
+{
+    if (session_password) {
+        memset(session_password, 0, strlen(session_password));
+        g_free(session_password);
+    }
+    session_password = g_strdup(pw);
+}
+
+static void refresh_account_jid(void)
+{
+    CoreAccount acc;
+    g_free(account_jid);
+    account_jid = store_load_account(&acc, NULL) ? g_strdup(acc.jid) : NULL;
+    store_account_clear(&acc);
+}
+
+/* se llama después de guardar la cuenta en el diálogo */
+void app_account_saved(const char *old_jid)
+{
+    refresh_account_jid();
+    if (g_strcmp0(old_jid, account_jid))
+        buddy_clear();
+    if (core_get_state() != CORE_DISCONNECTED) {
+        /* reconectamos con los datos nuevos al terminar la desconexión */
+        reconnect_pending = TRUE;
+        core_disconnect();
+    }
+}
+
+void app_connect(void)
+{
+    CoreAccount acc;
+    gboolean remember;
+    char *status;
+
+    if (core_get_state() != CORE_DISCONNECTED)
+        return;
+    if (!store_load_account(&acc, &remember)) {
+        dialog_account(TRUE);
+        return;
+    }
+    if (!acc.password) {
+        if (!session_password) {
+            store_account_clear(&acc);
+            dialog_password();
+            return;
+        }
+        acc.password = g_strdup(session_password);
+    }
+    status = store_get_str("status_message");
+    if (!core_connect(&acc, store_get_int("show", SHOW_AVAILABLE), status))
+        dialog_error(buddy_window(), "La cuenta configurada no es válida.");
+    g_free(status);
+    store_account_clear(&acc);
+}
+
+/* El logo sale del tema de íconos si está instalado; si no, de la carpeta
+   de datos o de "data/icons" junto al ejecutable (para probar sin instalar) */
+static char *exe_dir;
+
+GdkPixbuf *app_logo(int size)
+{
+    GtkIconTheme *th = gtk_icon_theme_get_default();
+    GdkPixbuf *pb = NULL;
+    int sizes[] = { 256, 128, 64, 48, 32, 24, 16 }, best = 256;
+    guint i;
+    char *f;
+    if (gtk_icon_theme_has_icon(th, "rhinochat"))
+        pb = gtk_icon_theme_load_icon(th, "rhinochat", size, 0, NULL);
+    if (pb)
+        return pb;
+    for (i = 0; i < G_N_ELEMENTS(sizes); i++)
+        if (sizes[i] >= size)
+            best = sizes[i];
+    f = g_strdup_printf("%s/icons/hicolor/%dx%d/apps/rhinochat.png",
+                        RHINO_DATADIR, best, best);
+    if (!g_file_test(f, G_FILE_TEST_EXISTS) && exe_dir) {
+        g_free(f);
+        f = g_strdup_printf("%s/data/icons/rhinochat-%d.png", exe_dir, best);
+    }
+    pb = gdk_pixbuf_new_from_file_at_size(f, size, size, NULL);
+    g_free(f);
+    return pb;
+}
+
+static void set_window_icons(void)
+{
+    int sizes[] = { 16, 24, 32, 48, 64, 128 };
+    GList *list = NULL;
+    guint i;
+    if (gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), "rhinochat")) {
+        gtk_window_set_default_icon_name("rhinochat");
+        return;
+    }
+    for (i = 0; i < G_N_ELEMENTS(sizes); i++) {
+        GdkPixbuf *pb = app_logo(sizes[i]);
+        if (pb)
+            list = g_list_append(list, pb);
+    }
+    if (list)
+        gtk_window_set_default_icon_list(list);
+    else
+        gtk_window_set_default_icon_name("internet-group-chat");
+    g_list_free_full(list, g_object_unref);
+}
+
+void app_quit(void)
+{
+    buddy_save_geometry();
+    gtk_main_quit();
+}
+
+/* SIGTERM/SIGINT (p.ej. al cerrar la sesión de X): salida prolija */
+static gboolean on_signal(gpointer ud)
+{
+    (void)ud;
+    app_quit();
+    return G_SOURCE_REMOVE;
+}
+
+/* ------------------------------------------------------------------ */
+/* callbacks del núcleo                                                */
+
+static void on_state(CoreState st, const char *error)
+{
+    if (st == CORE_CONNECTED)
+        buddy_clear(); /* el roster completo llega enseguida */
+    if (st == CORE_DISCONNECTED && core_auth_failed())
+        app_set_session_password(NULL); /* que la pida de nuevo */
+    buddy_state_changed(st, error);
+    if (st == CORE_DISCONNECTED && reconnect_pending) {
+        reconnect_pending = FALSE;
+        app_connect();
+    }
+}
+
+static void on_message(const char *peer, const char *resource,
+                       const char *body, gboolean outgoing, gint64 ts,
+                       const char *id)
+{
+    chat_incoming(peer, resource, body, outgoing, ts, id);
+}
+
+static void on_vcard(const char *bare, const CoreVCard *v)
+{
+    avatar_on_vcard(bare, v);
+    profile_on_vcard(bare, v);
+}
+
+static void on_avatar_changed(const char *bare)
+{
+    buddy_avatar_changed(bare);
+    chat_avatar_changed(bare);
+    profile_avatar_changed(bare);
+}
+
+int main(int argc, char **argv)
+{
+    static gboolean debug, version;
+    static GOptionEntry entries[] = {
+        { "debug", 'd', 0, G_OPTION_ARG_NONE, &debug,
+          "Mostrar el tráfico XMPP en la terminal", NULL },
+        { "version", 'v', 0, G_OPTION_ARG_NONE, &version,
+          "Mostrar la versión", NULL },
+        { NULL, 0, 0, 0, NULL, NULL, NULL }
+    };
+    CoreCallbacks cb;
+    GError *err = NULL;
+    char *serr = NULL;
+
+    setlocale(LC_ALL, "");
+    /* --version sin necesidad de pantalla gráfica */
+    {
+        int i;
+        for (i = 1; i < argc; i++)
+            if (!strcmp(argv[i], "--version") || !strcmp(argv[i], "-v")) {
+                g_print("%s %s\n", RHINO_NAME, RHINO_VERSION);
+                return 0;
+            }
+    }
+    if (!gtk_init_with_args(&argc, &argv, "- cliente XMPP", entries, NULL, &err)) {
+        g_printerr("%s\n", err ? err->message : "no se pudo iniciar GTK");
+        return 1;
+    }
+    if (version) {
+        g_print("%s %s\n", RHINO_NAME, RHINO_VERSION);
+        return 0;
+    }
+    g_set_application_name(RHINO_NAME);
+    {
+        char *self = g_file_read_link("/proc/self/exe", NULL);
+        exe_dir = self ? g_path_get_dirname(self) : NULL;
+        g_free(self);
+    }
+    set_window_icons();
+
+    if (!store_init(&serr)) {
+        GtkWidget *d = gtk_message_dialog_new(NULL, 0, GTK_MESSAGE_ERROR,
+                                              GTK_BUTTONS_CLOSE, "%s", serr);
+        gtk_dialog_run(GTK_DIALOG(d));
+        return 1;
+    }
+    refresh_account_jid();
+    avatar_init(on_avatar_changed);
+
+    memset(&cb, 0, sizeof cb);
+    cb.state_changed = on_state;
+    cb.roster_item = buddy_roster_item;
+    cb.roster_removed = buddy_roster_removed;
+    cb.presence_changed = buddy_presence_changed;
+    cb.message = on_message;
+    cb.message_error = chat_error;
+    cb.subscribe_request = dialog_subscribe_request;
+    cb.cert_failed = dialog_cert_failed;
+    cb.avatar_hint = avatar_on_hint;
+    cb.avatar_data = avatar_on_data;
+    cb.vcard = on_vcard;
+    cb.version = profile_on_version;
+    cb.muc_state = chat_muc_state;
+    cb.muc_occupant = chat_muc_occupant;
+    cb.muc_message = chat_muc_message;
+    cb.muc_subject = chat_muc_subject;
+    cb.bookmark = groups_bookmark;
+    core_init(&cb, debug);
+
+    g_unix_signal_add(SIGTERM, on_signal, NULL);
+    g_unix_signal_add(SIGINT, on_signal, NULL);
+    buddy_window_create();
+    groups_load_local();
+    if (account_jid) {
+        if (store_get_int("show", SHOW_AVAILABLE) != SHOW_OFFLINE)
+            app_connect();
+    } else {
+        dialog_account(TRUE);
+    }
+
+    gtk_main();
+
+    core_shutdown();
+    avatar_shutdown();
+    store_close();
+    app_set_session_password(NULL);
+    g_free(account_jid);
+    return 0;
+}

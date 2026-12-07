@@ -1,0 +1,607 @@
+/*
+ * RhinoChat - msgview.c: mensajes en globos sobre un fondo configurable.
+ *
+ * Cada mensaje es una fila (GtkHBox) con el avatar y un "globo": un
+ * GtkAlignment sin ventana propia cuyo fondo redondeado pintamos con cairo
+ * en su expose-event, antes de que GTK dibuje las etiquetas de adentro.
+ * El fondo de la conversación se pinta en la ventana del GtkViewport y
+ * queda fijo al desplazarse (como en Delta Chat o Conversations).
+ */
+#include <string.h>
+#include <math.h>
+#include "msgview.h"
+#include "avatar.h"
+#include "store.h"
+
+#define AVATAR_SIZE 32
+#define MAX_ROWS 500
+#define GROUP_SECS 300
+
+struct _MsgView {
+    GtkWidget *sw, *vp, *box;
+    MsgAvatarFn avatar_fn;
+    gpointer avatar_ud;
+    char *last_key;
+    gint64 last_ts;
+    int last_day;
+    gboolean last_out;
+    gboolean stick;          /* seguir el final al llegar mensajes */
+    int width;
+    /* fondo */
+    int bg_mode;             /* 0 por defecto, 1 color, 2 imagen */
+    gboolean bg_tile;
+    double bg_r, bg_g, bg_b;
+    GdkPixbuf *bg_src, *bg_scaled;
+    int bg_w, bg_h;
+    double out_r, out_g, out_b;
+    gboolean show_avatars;
+    gboolean pastel;         /* globos ajenos en pastel por persona */
+};
+
+/* ------------------------------------------------------------------ */
+
+static void parse_color(const char *s, const char *def, double *r, double *g,
+                        double *b)
+{
+    GdkColor c;
+    if (!s || !gdk_color_parse(s, &c))
+        gdk_color_parse(def, &c);
+    *r = c.red / 65535.0;
+    *g = c.green / 65535.0;
+    *b = c.blue / 65535.0;
+}
+
+static void rounded(cairo_t *cr, double x, double y, double w, double h,
+                    double r)
+{
+    r = MIN(r, MIN(w, h) / 2);
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, x + w - r, y + r, r, -G_PI / 2, 0);
+    cairo_arc(cr, x + w - r, y + h - r, r, 0, G_PI / 2);
+    cairo_arc(cr, x + r, y + h - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, x + r, y + r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+}
+
+/* globo: data "kind" = 0 entrante, 1 saliente, 2 aviso centrado, 3 error */
+static gboolean bubble_expose(GtkWidget *w, GdkEventExpose *ev, MsgView *mv)
+{
+    int kind = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "kind"));
+    GtkAllocation a;
+    cairo_t *cr = gdk_cairo_create(gtk_widget_get_window(w));
+    gtk_widget_get_allocation(w, &a);
+    gdk_cairo_region(cr, ev->region);
+    cairo_clip(cr);
+
+    /* sombra suave */
+    rounded(cr, a.x + 0.5, a.y + 1.5, a.width - 1, a.height - 1, 10);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.10);
+    cairo_fill(cr);
+
+    rounded(cr, a.x + 0.5, a.y + 0.5, a.width - 1, a.height - 1,
+            kind >= 2 ? 9 : 10);
+    switch (kind) {
+    case 0: {
+        double *c = g_object_get_data(G_OBJECT(w), "rgb");
+        if (mv->pastel && c)
+            cairo_set_source_rgb(cr, c[0], c[1], c[2]);
+        else
+            cairo_set_source_rgb(cr, 1, 1, 1);
+        break;
+    }
+    case 1:  cairo_set_source_rgb(cr, mv->out_r, mv->out_g, mv->out_b); break;
+    case 2:  cairo_set_source_rgba(cr, 1, 1, 1, 0.80); break;
+    case 3:  cairo_set_source_rgba(cr, 1, 0.92, 0.92, 0.95); break;
+    default: cairo_set_source_rgb(cr, 1, 1, 1); break;
+    }
+    cairo_fill(cr);
+    cairo_destroy(cr);
+    return FALSE; /* después GTK dibuja las etiquetas */
+}
+
+/* fondo fijo pintado en la ventana interna del viewport */
+static gboolean vp_expose(GtkWidget *vp, GdkEventExpose *ev, MsgView *mv)
+{
+    GdkWindow *bin = gtk_viewport_get_bin_window(GTK_VIEWPORT(vp));
+    GtkAdjustment *va;
+    double off;
+    cairo_t *cr;
+    if (ev->window != bin)
+        return FALSE;
+    va = gtk_viewport_get_vadjustment(GTK_VIEWPORT(vp));
+    off = gtk_adjustment_get_value(va);
+    cr = gdk_cairo_create(bin);
+    gdk_cairo_region(cr, ev->region);
+    cairo_clip(cr);
+    if (mv->bg_mode == 0) {
+        /* el mismo fondo del tema que el resto de la ventana, apenas más
+           gris para que los globos se despeguen */
+        GdkColor c = gtk_widget_get_style(vp)->bg[GTK_STATE_NORMAL];
+        double gr = (c.red + c.green + c.blue) / 3.0 / 65535.0;
+        mv->bg_r = (c.red / 65535.0 * 0.7 + gr * 0.3) * 0.95;
+        mv->bg_g = (c.green / 65535.0 * 0.7 + gr * 0.3) * 0.95;
+        mv->bg_b = (c.blue / 65535.0 * 0.7 + gr * 0.3) * 0.95;
+    }
+    cairo_set_source_rgb(cr, mv->bg_r, mv->bg_g, mv->bg_b);
+    cairo_paint(cr);
+    if (mv->bg_mode == 2 && mv->bg_scaled) {
+        if (mv->bg_tile) {
+            cairo_pattern_t *p;
+            gdk_cairo_set_source_pixbuf(cr, mv->bg_scaled, 0, 0);
+            p = cairo_get_source(cr);
+            cairo_pattern_set_extend(p, CAIRO_EXTEND_REPEAT);
+            {
+                cairo_matrix_t m;
+                cairo_matrix_init_translate(&m, 0, -off);
+                cairo_pattern_set_matrix(p, &m);
+            }
+        } else {
+            gdk_cairo_set_source_pixbuf(cr, mv->bg_scaled, 0, off);
+        }
+        cairo_paint(cr);
+    }
+    cairo_destroy(cr);
+    gtk_container_propagate_expose(GTK_CONTAINER(vp),
+                                   gtk_bin_get_child(GTK_BIN(vp)), ev);
+    return TRUE;
+}
+
+/* escala la imagen para cubrir el área visible ("cover") */
+static void rescale_bg(MsgView *mv)
+{
+    GtkAllocation a;
+    int w, h, sw, sh;
+    double s;
+    if (mv->bg_scaled) {
+        g_object_unref(mv->bg_scaled);
+        mv->bg_scaled = NULL;
+    }
+    if (mv->bg_mode != 2 || !mv->bg_src)
+        return;
+    if (mv->bg_tile) {
+        mv->bg_scaled = g_object_ref(mv->bg_src);
+        return;
+    }
+    gtk_widget_get_allocation(mv->vp, &a);
+    w = MAX(a.width, 1);
+    h = MAX(a.height, 1);
+    sw = gdk_pixbuf_get_width(mv->bg_src);
+    sh = gdk_pixbuf_get_height(mv->bg_src);
+    s = MAX((double)w / sw, (double)h / sh);
+    {
+        GdkPixbuf *big = gdk_pixbuf_scale_simple(mv->bg_src,
+            MAX(1, (int)ceil(sw * s)), MAX(1, (int)ceil(sh * s)),
+            GDK_INTERP_BILINEAR);
+        int bw = gdk_pixbuf_get_width(big), bh = gdk_pixbuf_get_height(big);
+        mv->bg_scaled = gdk_pixbuf_new_subpixbuf(big, (bw - w) / 2,
+                                                 (bh - h) / 2, w, h);
+        g_object_unref(big);
+    }
+    mv->bg_w = w;
+    mv->bg_h = h;
+}
+
+/* ------------------------------------------------------------------ */
+/* ancho de los globos                                                 */
+
+static int max_bubble_width(MsgView *mv)
+{
+    int avail = mv->width - AVATAR_SIZE - 60;
+    return MAX(140, (int)(avail * 0.80));
+}
+
+static void fit_label(MsgView *mv, GtkWidget *label)
+{
+    int natw = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(label), "natw"));
+    gtk_widget_set_size_request(label, MIN(natw + 2, max_bubble_width(mv)), -1);
+}
+
+static void on_vp_size(GtkWidget *w, GtkAllocation *a, MsgView *mv)
+{
+    GList *rows, *l;
+    (void)w;
+    if (a->width != mv->width) {
+        mv->width = a->width;
+        rows = gtk_container_get_children(GTK_CONTAINER(mv->box));
+        for (l = rows; l; l = l->next) {
+            GtkWidget *lbl = g_object_get_data(G_OBJECT(l->data), "body");
+            if (lbl)
+                fit_label(mv, lbl);
+        }
+        g_list_free(rows);
+    }
+    if (mv->bg_mode == 2 && !mv->bg_tile &&
+        (a->width != mv->bg_w || a->height != mv->bg_h)) {
+        rescale_bg(mv);
+        gtk_widget_queue_draw(mv->vp);
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* desplazamiento: quedarse abajo si el usuario estaba abajo           */
+
+static void on_adj_changed(GtkAdjustment *a, MsgView *mv)
+{
+    if (mv->stick)
+        gtk_adjustment_set_value(a, gtk_adjustment_get_upper(a) -
+                                    gtk_adjustment_get_page_size(a));
+}
+
+static void on_adj_value(GtkAdjustment *a, MsgView *mv)
+{
+    mv->stick = gtk_adjustment_get_value(a) + gtk_adjustment_get_page_size(a)
+                >= gtk_adjustment_get_upper(a) - 24;
+    /* el fondo es fijo: hay que repintar todo al desplazarse */
+    if (mv->bg_mode == 2)
+        gtk_widget_queue_draw(mv->vp);
+}
+
+void msgview_scroll_end(MsgView *mv)
+{
+    GtkAdjustment *a = gtk_viewport_get_vadjustment(GTK_VIEWPORT(mv->vp));
+    mv->stick = TRUE;
+    on_adj_changed(a, mv);
+}
+
+/* ------------------------------------------------------------------ */
+/* enlaces                                                             */
+
+static gboolean on_link(GtkLabel *l, const char *uri, gpointer ud)
+{
+    const char *browser = g_getenv("BROWSER");
+    char *argv[] = { (char *)(browser && *browser ? browser : "xdg-open"),
+                     (char *)uri, NULL };
+    (void)l; (void)ud;
+    g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL,
+                  NULL);
+    return TRUE;
+}
+
+static char *linkify(const char *text)
+{
+    GString *s = g_string_new(NULL);
+    const char *p = text;
+    while (*p) {
+        const char *u = strstr(p, "http://"), *u2 = strstr(p, "https://"), *e;
+        char *chunk, *esc;
+        if (!u || (u2 && u2 < u))
+            u = u2;
+        if (!u) {
+            esc = g_markup_escape_text(p, -1);
+            g_string_append(s, esc);
+            g_free(esc);
+            break;
+        }
+        esc = g_markup_escape_text(p, u - p);
+        g_string_append(s, esc);
+        g_free(esc);
+        for (e = u; *e && !g_ascii_isspace(*e) && *e != '<' && *e != '>' &&
+                    *e != '"'; e++)
+            ;
+        while (e > u && strchr(".,;:!?)]'", e[-1]))
+            e--;
+        chunk = g_strndup(u, e - u);
+        esc = g_markup_escape_text(chunk, -1);
+        g_string_append_printf(s, "<a href=\"%s\">%s</a>", esc, esc);
+        g_free(esc);
+        g_free(chunk);
+        p = e;
+    }
+    return g_string_free(s, FALSE);
+}
+
+/* ------------------------------------------------------------------ */
+/* filas                                                               */
+
+static void trim_rows(MsgView *mv)
+{
+    GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box));
+    int n = g_list_length(rows);
+    GList *l = rows;
+    while (n-- > MAX_ROWS && l) {
+        gtk_widget_destroy(l->data);
+        l = l->next;
+    }
+    g_list_free(rows);
+}
+
+static void append_row(MsgView *mv, GtkWidget *row, int top)
+{
+    GtkWidget *al = gtk_alignment_new(0, 0, 1, 1);
+    gtk_alignment_set_padding(GTK_ALIGNMENT(al), top, 0, 10, 10);
+    gtk_container_add(GTK_CONTAINER(al), row);
+    /* los datos de la fila viven en el contenedor exterior */
+    g_object_set_data(G_OBJECT(al), "body", g_object_get_data(G_OBJECT(row), "body"));
+    g_object_set_data(G_OBJECT(al), "aimg", g_object_get_data(G_OBJECT(row), "aimg"));
+    gtk_widget_show_all(al);
+    gtk_box_pack_start(GTK_BOX(mv->box), al, FALSE, FALSE, 0);
+    trim_rows(mv);
+}
+
+static GtkWidget *bubble_new(MsgView *mv, int kind)
+{
+    GtkWidget *b = gtk_alignment_new(0, 0, 1, 1);
+    if (kind >= 2)
+        gtk_alignment_set_padding(GTK_ALIGNMENT(b), 3, 3, 10, 10);
+    else
+        gtk_alignment_set_padding(GTK_ALIGNMENT(b), 6, 5, 10, 10);
+    g_object_set_data(G_OBJECT(b), "kind", GINT_TO_POINTER(kind));
+    g_signal_connect(b, "expose-event", G_CALLBACK(bubble_expose), mv);
+    return b;
+}
+
+void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind)
+{
+    GtkWidget *row = gtk_hbox_new(FALSE, 0);
+    GtkWidget *b = bubble_new(mv, kind == MSG_ERROR ? 3 : 2);
+    GtkWidget *l = gtk_label_new(NULL);
+    char *esc = g_markup_escape_text(text, -1);
+    char *m = g_strdup_printf("<small><span foreground=\"%s\">%s</span></small>",
+                              kind == MSG_ERROR ? "#b00000" : "#555555", esc);
+    gtk_label_set_markup(GTK_LABEL(l), m);
+    gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
+    gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER);
+    gtk_container_add(GTK_CONTAINER(b), l);
+    gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
+    append_row(mv, row, 8);
+    g_free(esc);
+    g_free(m);
+    g_free(mv->last_key);
+    mv->last_key = NULL; /* corta el agrupamiento */
+}
+
+static gboolean on_avatar_click(GtkWidget *w, GdkEventButton *ev, MsgView *mv)
+{
+    (void)ev;
+    if (mv->avatar_fn)
+        mv->avatar_fn(g_object_get_data(G_OBJECT(w), "akey"), mv->avatar_ud);
+    return TRUE;
+}
+
+void msgview_add(MsgView *mv, const MsgItem *m)
+{
+    GDateTime *dt = g_date_time_new_from_unix_local(m->ts);
+    int day = g_date_time_get_year(dt) * 400 + g_date_time_get_day_of_year(dt);
+    gboolean grouped;
+    GtkWidget *row, *b, *vb, *body, *tl;
+    char *markup, *t, *tm;
+    PangoLayout *lay;
+    int natw, h;
+
+    if (day != mv->last_day) {
+        GDateTime *now = g_date_time_new_now_local();
+        int today = g_date_time_get_year(now) * 400 +
+                    g_date_time_get_day_of_year(now);
+        char *d = day == today ? g_strdup("Hoy")
+                : day == today - 1 ? g_strdup("Ayer")
+                : g_date_time_format(dt, "%A %d/%m/%Y");
+        msgview_info(mv, d, MSG_INFO);
+        g_free(d);
+        g_date_time_unref(now);
+        mv->last_day = day;
+    }
+    grouped = mv->last_key && !g_strcmp0(mv->last_key, m->key) &&
+              mv->last_out == m->outgoing && m->ts - mv->last_ts < GROUP_SECS;
+
+    row = gtk_hbox_new(FALSE, 6);
+    b = bubble_new(mv, m->outgoing ? 1 : 0);
+    if (!m->outgoing) {
+        double *c = g_new(double, 3);
+        avatar_pastel(m->key, &c[0], &c[1], &c[2]);
+        g_object_set_data_full(G_OBJECT(b), "rgb", c, g_free);
+    }
+    vb = gtk_vbox_new(FALSE, 1);
+    gtk_container_add(GTK_CONTAINER(b), vb);
+
+    if (!m->outgoing && m->show_name && !grouped) {
+        GtkWidget *nl = gtk_label_new(NULL);
+        char *col = avatar_color(m->key, 0.35);
+        char *esc = g_markup_escape_text(m->name ? m->name : "", -1);
+        char *nm = g_strdup_printf("<small><b><span foreground=\"%s\">%s%s</span></b></small>",
+                                   col, esc, m->priv ? " (privado)" : "");
+        gtk_label_set_markup(GTK_LABEL(nl), nm);
+        gtk_misc_set_alignment(GTK_MISC(nl), 0, 0.5);
+        gtk_box_pack_start(GTK_BOX(vb), nl, FALSE, FALSE, 0);
+        g_free(col); g_free(esc); g_free(nm);
+    }
+
+    /* /me acción */
+    if (!strncmp(m->body, "/me ", 4)) {
+        char *esc = g_markup_escape_text(m->body + 4, -1);
+        char *nesc = g_markup_escape_text(m->name ? m->name : "", -1);
+        markup = g_strdup_printf("<i>* %s %s</i>", nesc, esc);
+        g_free(esc);
+        g_free(nesc);
+    } else {
+        markup = linkify(m->body);
+    }
+    body = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(body), markup);
+    gtk_label_set_line_wrap(GTK_LABEL(body), TRUE);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(body), PANGO_WRAP_WORD_CHAR);
+    gtk_label_set_selectable(GTK_LABEL(body), TRUE);
+    gtk_widget_set_can_focus(body, FALSE);
+    gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
+    g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
+    /* ancho natural medido sobre el texto visible: Pango no entiende los
+       <a href> (los interpreta GtkLabel) y daría ancho 0 */
+    lay = gtk_widget_create_pango_layout(body, NULL);
+    if (!strncmp(m->body, "/me ", 4)) {
+        char *vis = g_strdup_printf("* %s %s", m->name ? m->name : "", m->body + 4);
+        pango_layout_set_text(lay, vis, -1);
+        g_free(vis);
+    } else {
+        pango_layout_set_text(lay, m->body, -1);
+    }
+    pango_layout_get_pixel_size(lay, &natw, &h);
+    g_object_unref(lay);
+    g_object_set_data(G_OBJECT(body), "natw", GINT_TO_POINTER(natw));
+    fit_label(mv, body);
+    gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);
+    g_free(markup);
+
+    tm = g_date_time_format(dt, "%H:%M");
+    t = g_strdup_printf("<span size=\"x-small\" foreground=\"#8a8a8a\">%s</span>", tm);
+    tl = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(tl), t);
+    gtk_misc_set_alignment(GTK_MISC(tl), 1, 0.5);
+    gtk_box_pack_start(GTK_BOX(vb), tl, FALSE, FALSE, 0);
+    g_free(t);
+    g_free(tm);
+
+    if (m->outgoing) {
+        gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+    } else {
+        if (mv->show_avatars) {
+            GtkWidget *slot = gtk_vbox_new(FALSE, 0);
+            gtk_widget_set_size_request(slot, AVATAR_SIZE, -1);
+            if (!grouped) {
+                GtkWidget *eb = gtk_event_box_new();
+                GdkPixbuf *pb = avatar_get(m->key, m->name, AVATAR_SIZE);
+                GtkWidget *img = gtk_image_new_from_pixbuf(pb);
+                g_object_unref(pb);
+                gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), FALSE);
+                gtk_container_add(GTK_CONTAINER(eb), img);
+                g_object_set_data_full(G_OBJECT(eb), "akey", g_strdup(m->key),
+                                       g_free);
+                g_object_set_data_full(G_OBJECT(img), "akey", g_strdup(m->key),
+                                       g_free);
+                g_object_set_data_full(G_OBJECT(img), "aname",
+                                       g_strdup(m->name), g_free);
+                gtk_widget_set_tooltip_text(eb, "Ver información");
+                g_signal_connect(eb, "button-press-event",
+                                 G_CALLBACK(on_avatar_click), mv);
+                gtk_box_pack_start(GTK_BOX(slot), eb, FALSE, FALSE, 0);
+                g_object_set_data(G_OBJECT(row), "aimg", img);
+            }
+            gtk_box_pack_start(GTK_BOX(row), slot, FALSE, FALSE, 0);
+        }
+        gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
+    }
+    g_object_set_data(G_OBJECT(row), "body", body);
+    append_row(mv, row, grouped ? 2 : 6);
+
+    g_free(mv->last_key);
+    mv->last_key = g_strdup(m->key);
+    mv->last_out = m->outgoing;
+    mv->last_ts = m->ts;
+    g_date_time_unref(dt);
+    if (m->outgoing)
+        mv->stick = TRUE;
+}
+
+void msgview_avatar_changed(MsgView *mv, const char *key)
+{
+    GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box)), *l;
+    for (l = rows; l; l = l->next) {
+        GtkWidget *img = g_object_get_data(G_OBJECT(l->data), "aimg");
+        const char *k = img ? g_object_get_data(G_OBJECT(img), "akey") : NULL;
+        if (k && !g_strcmp0(k, key)) {
+            GdkPixbuf *pb = avatar_get(k, g_object_get_data(G_OBJECT(img),
+                                                            "aname"),
+                                       AVATAR_SIZE);
+            gtk_image_set_from_pixbuf(GTK_IMAGE(img), pb);
+            g_object_unref(pb);
+        }
+    }
+    g_list_free(rows);
+}
+
+/* ------------------------------------------------------------------ */
+
+static GdkPixbuf *shared_bg;      /* la imagen de fondo se carga una vez */
+static char *shared_bg_path;
+
+void msgview_apply_style(MsgView *mv)
+{
+    char *col = store_get_str("bg_color");
+    char *img = store_get_str("bg_image");
+    char *out = store_get_str("bubble_out");
+    mv->bg_mode = store_get_int("bg_mode", 0);
+    mv->bg_tile = store_get_int("bg_tile", 0);
+    mv->show_avatars = store_get_int("show_avatars", 1);
+    mv->pastel = store_get_int("pastel", 1);
+    parse_color(mv->bg_mode == 0 ? NULL : col, MSGVIEW_DEFAULT_BG,
+                &mv->bg_r, &mv->bg_g, &mv->bg_b);
+    parse_color(out, MSGVIEW_DEFAULT_OUT, &mv->out_r, &mv->out_g, &mv->out_b);
+    if (mv->bg_src) {
+        g_object_unref(mv->bg_src);
+        mv->bg_src = NULL;
+    }
+    if (mv->bg_mode == 2 && img) {
+        if (g_strcmp0(img, shared_bg_path)) {
+            if (shared_bg)
+                g_object_unref(shared_bg);
+            /* limitamos el tamaño: la PC puede tener poca memoria */
+            shared_bg = gdk_pixbuf_new_from_file_at_scale(img, 1920, 1920,
+                                                          TRUE, NULL);
+            g_free(shared_bg_path);
+            shared_bg_path = g_strdup(img);
+        }
+        if (shared_bg)
+            mv->bg_src = g_object_ref(shared_bg);
+    }
+    mv->bg_w = mv->bg_h = 0;
+    rescale_bg(mv);
+    gtk_widget_queue_draw(mv->vp);
+    g_free(col);
+    g_free(img);
+    g_free(out);
+}
+
+static void mv_free(gpointer p)
+{
+    MsgView *mv = p;
+    g_free(mv->last_key);
+    if (mv->bg_src)
+        g_object_unref(mv->bg_src);
+    if (mv->bg_scaled)
+        g_object_unref(mv->bg_scaled);
+    g_free(mv);
+}
+
+MsgView *msgview_new(void)
+{
+    MsgView *mv = g_new0(MsgView, 1);
+    GtkAdjustment *va;
+    mv->last_day = -1;
+    mv->stick = TRUE;
+    mv->sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(mv->sw),
+                                   GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(mv->sw),
+                                        GTK_SHADOW_IN);
+    mv->vp = gtk_viewport_new(NULL, NULL);
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(mv->vp), GTK_SHADOW_NONE);
+    gtk_container_add(GTK_CONTAINER(mv->sw), mv->vp);
+    mv->box = gtk_vbox_new(FALSE, 0);
+    gtk_container_set_border_width(GTK_CONTAINER(mv->box), 0);
+    /* margen inferior para que el último globo no quede pegado */
+    {
+        GtkWidget *al = gtk_alignment_new(0, 0, 1, 0);
+        gtk_alignment_set_padding(GTK_ALIGNMENT(al), 0, 10, 0, 0);
+        gtk_container_add(GTK_CONTAINER(al), mv->box);
+        gtk_container_add(GTK_CONTAINER(mv->vp), al);
+    }
+    g_signal_connect(mv->vp, "expose-event", G_CALLBACK(vp_expose), mv);
+    g_signal_connect(mv->vp, "size-allocate", G_CALLBACK(on_vp_size), mv);
+    va = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(mv->sw));
+    g_signal_connect(va, "changed", G_CALLBACK(on_adj_changed), mv);
+    g_signal_connect(va, "value-changed", G_CALLBACK(on_adj_value), mv);
+    g_object_set_data_full(G_OBJECT(mv->sw), "msgview", mv, mv_free);
+    msgview_apply_style(mv);
+    gtk_widget_show_all(mv->sw);
+    return mv;
+}
+
+GtkWidget *msgview_widget(MsgView *mv) { return mv->sw; }
+
+void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud)
+{
+    mv->avatar_fn = fn;
+    mv->avatar_ud = ud;
+}

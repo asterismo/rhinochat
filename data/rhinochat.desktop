@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=RhinoChat
+GenericName=Cliente XMPP
+Comment=Mensajería XMPP (Jabber) liviana
+Exec=rhinochat
+Icon=rhinochat
+Terminal=false
+Categories=Network;InstantMessaging;GTK;

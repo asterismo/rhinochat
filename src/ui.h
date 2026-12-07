@@ -1,0 +1,94 @@
+/*
+ * RhinoChat - ui.h: interfaz GTK2. Una sola ventana fija:
+ * a la izquierda Contactos/Grupos, a la derecha las conversaciones.
+ */
+#ifndef RHINO_UI_H
+#define RHINO_UI_H
+
+#include <gtk/gtk.h>
+#include <gdk/gdkkeysyms.h>
+#include "core.h"
+
+#define RHINO_NAME    "RhinoChat"
+#define RHINO_VERSION RHINO_CORE_VERSION
+
+#define LIST_AVATAR 32
+#define HEAD_AVATAR 40
+
+/* ---- main.c ---- */
+void app_connect(void);
+void app_quit(void);
+const char *app_account_jid(void);
+char *app_default_nick(void);          /* parte local del JID (g_free) */
+GdkPixbuf *app_logo(int size);         /* el rinoceronte (nueva referencia o NULL) */
+void app_set_session_password(const char *pw);
+void app_account_saved(const char *old_jid);
+
+/* ---- ui_buddy.c: ventana, contactos y grupos ---- */
+GtkWidget *buddy_window_create(void);
+GtkWidget *buddy_window(void);
+void buddy_save_geometry(void);
+void buddy_roster_item(const char *bare, const char *name,
+                       const char *group, const char *sub);
+void buddy_roster_removed(const char *bare);
+void buddy_presence_changed(const char *bare);
+void buddy_state_changed(CoreState st, const char *error);
+void buddy_clear(void);
+void buddy_avatar_changed(const char *bare);
+void buddy_set_unread(const char *bare, int n);
+const char *buddy_display_name(const char *bare);
+gboolean buddy_is_contact(const char *bare);
+GdkPixbuf *status_icon(PresenceShow s);
+
+/* grupos */
+void groups_load_local(void);
+void groups_add(const char *room, const char *name, const char *nick,
+                gboolean autojoin, gboolean save);
+void groups_forget(const char *room);
+void groups_update(const char *room);
+void groups_bookmark(const char *room, const char *name, const char *nick,
+                     gboolean autojoin, gboolean removed);
+gboolean groups_has(const char *room);
+const char *groups_name(const char *room);
+
+/* ---- ui_chat.c: conversaciones ---- */
+GtkWidget *chat_panel_create(GtkWidget *toplevel);
+void chat_open(const char *bare, gboolean focus);
+void chat_close(const char *bare);
+void chat_incoming(const char *bare, const char *resource, const char *body,
+                   gboolean outgoing, gint64 ts, const char *id);
+void chat_error(const char *bare, const char *text);
+void chat_presence_changed(const char *bare);
+void chat_state_changed(CoreState st);
+void chat_avatar_changed(const char *bare);
+void chat_apply_style(void);
+void chat_muc_state(const char *room, gboolean joined, const char *error);
+void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
+                       const char *role, const char *affil,
+                       const char *real_jid, gboolean gone);
+void chat_muc_message(const char *room, const char *nick, const char *body,
+                      gint64 ts, const char *id, gboolean own, gboolean priv);
+void chat_muc_subject(const char *room, const char *nick, const char *subject);
+
+/* ---- ui_dialogs.c ---- */
+void dialog_account(gboolean connect_after);
+void dialog_password(void);
+void dialog_add_contact(const char *prefill_jid);
+void dialog_new_message(void);
+void dialog_join_group(const char *prefill_room);
+void dialog_prefs(void);
+void dialog_subscribe_request(const char *bare);
+void dialog_cert_failed(const char *sha256, const char *subject,
+                        const char *issuer, const char *reason);
+void dialog_about(void);
+void dialog_error(GtkWidget *parent, const char *fmt, ...) G_GNUC_PRINTF(2, 3);
+
+/* ---- ui_profile.c: ficha pública de un contacto o grupo ---- */
+void profile_show(const char *jid, const char *nick_hint);
+void profile_show_room(const char *room);
+void profile_on_vcard(const char *bare, const CoreVCard *v);
+void profile_on_version(const char *full, const char *name, const char *ver);
+void profile_avatar_changed(const char *bare);
+void profile_presence_changed(const char *bare);
+
+#endif
