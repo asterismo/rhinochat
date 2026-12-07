@@ -34,6 +34,8 @@ typedef struct {
     char *edit_id;            /* corrigiendo este mensaje (NULL: no) */
     GtkWidget *edit_bar;
     GtkWidget *uploads;       /* filas de archivos subiéndose */
+    GtkWidget *entry_sw;
+    int entry_w;              /* ancho con el que se midió la entrada */
 } Conv;
 
 static struct {
@@ -864,6 +866,59 @@ static void on_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y,
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* entrada que crece: 1 línea, hasta ENTRY_LINES, y después scroll      */
+
+#define ENTRY_LINES 4
+
+static void entry_fit(Conv *c)
+{
+    GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+    GtkTextIter s0, e0;
+    GtkAllocation a;
+    PangoLayout *lay;
+    char *text;
+    int lines, lh, w, h;
+
+    gtk_text_buffer_get_bounds(b, &s0, &e0);
+    text = gtk_text_buffer_get_text(b, &s0, &e0, FALSE);
+    /* alto de una línea con la letra de la entrada */
+    lay = gtk_widget_create_pango_layout(c->entry, "Ág");
+    pango_layout_get_pixel_size(lay, NULL, &lh);
+    gtk_widget_get_allocation(c->entry, &a);
+    w = a.width - gtk_text_view_get_left_margin(GTK_TEXT_VIEW(c->entry))
+                - gtk_text_view_get_right_margin(GTK_TEXT_VIEW(c->entry)) - 2;
+    pango_layout_set_text(lay, *text ? text : " ", -1);
+    if (w > 20) {
+        pango_layout_set_width(lay, w * PANGO_SCALE);
+        pango_layout_set_wrap(lay, PANGO_WRAP_WORD_CHAR);
+    }
+    lines = CLAMP(pango_layout_get_line_count(lay), 1, ENTRY_LINES);
+    g_object_unref(lay);
+    g_free(text);
+    /* líneas + bordes de la ventana del texto (3+3) + marco (2+2) */
+    h = lines * lh + 6 + 2 * gtk_widget_get_style(c->entry_sw)->ythickness;
+    /* ancho fijo chico: si no, la caja de texto pide tanto ancho como su
+       línea más larga y la ventana se agranda mientras escribís */
+    gtk_widget_set_size_request(c->entry_sw, 120, h);
+}
+
+static void on_entry_changed(GtkTextBuffer *b, gpointer ud)
+{
+    (void)b;
+    entry_fit(ud);
+}
+
+static void on_entry_alloc(GtkWidget *w, GtkAllocation *a, gpointer ud)
+{
+    Conv *c = ud;
+    (void)w;
+    if (a->width != c->entry_w) {   /* al cambiar el ancho cambia el corte */
+        c->entry_w = a->width;
+        entry_fit(c);
+    }
+}
+
 static gboolean on_room_options(GtkWidget *w, GdkEventButton *ev, gpointer ud)
 {
     Conv *c = ud;
@@ -917,12 +972,12 @@ static Conv *conv_new(const char *bare)
     }
     gtk_box_pack_start(GTK_BOX(vbox), head, FALSE, FALSE, 0);
 
-    /* mensajes arriba, entrada abajo */
-    main_vb = gtk_vpaned_new();
+    /* mensajes arriba, entrada abajo (la entrada crece sola) */
+    main_vb = gtk_vbox_new(FALSE, 4);
     c->mv = msgview_new();
     msgview_set_group(c->mv, c->room);
     msgview_set_avatar_cb(c->mv, on_bubble_avatar, c);
-    gtk_paned_pack1(GTK_PANED(main_vb), msgview_widget(c->mv), TRUE, FALSE);
+    gtk_box_pack_start(GTK_BOX(main_vb), msgview_widget(c->mv), TRUE, TRUE, 0);
 
     entry_row = gtk_hbox_new(FALSE, 4);
     c->entry = gtk_text_view_new();
@@ -934,8 +989,17 @@ static Conv *conv_new(const char *bare)
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
                                    GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
     gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
-    gtk_widget_set_size_request(sw, -1, 56);
+    /* un poco de aire arriba y abajo del texto */
+    gtk_text_view_set_border_window_size(GTK_TEXT_VIEW(c->entry),
+                                         GTK_TEXT_WINDOW_TOP, 3);
+    gtk_text_view_set_border_window_size(GTK_TEXT_VIEW(c->entry),
+                                         GTK_TEXT_WINDOW_BOTTOM, 3);
     gtk_container_add(GTK_CONTAINER(sw), c->entry);
+    c->entry_sw = sw;
+    g_signal_connect(gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry)),
+                     "changed", G_CALLBACK(on_entry_changed), c);
+    g_signal_connect(c->entry, "size-allocate", G_CALLBACK(on_entry_alloc), c);
+    entry_fit(c);
     gtk_box_pack_start(GTK_BOX(entry_row), sw, TRUE, TRUE, 0);
     {
         /* adjuntar: imágenes, audios o cualquier archivo (XEP-0363) */
@@ -981,7 +1045,7 @@ static Conv *conv_new(const char *bare)
         gtk_widget_show_all(c->edit_bar);
         gtk_widget_hide(c->edit_bar);
         gtk_widget_set_no_show_all(c->edit_bar, TRUE);
-        gtk_paned_pack2(GTK_PANED(main_vb), col, FALSE, FALSE);
+        gtk_box_pack_start(GTK_BOX(main_vb), col, FALSE, FALSE, 0);
     }
 
     if (c->room) {
@@ -1322,6 +1386,13 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
         remember_out(c, msg_id, body);
     if (!own)
         count_unread(c);
+}
+
+void chat_contact_known(const char *bare)
+{
+    Conv *c = get_conv(bare, FALSE);
+    if (c && !c->room)
+        msgview_load_media(c->mv);
 }
 
 void chat_muc_notice(const char *room, const char *text)

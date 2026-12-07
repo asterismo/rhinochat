@@ -289,6 +289,7 @@ void buddy_roster_item(const char *bare, const char *name,
     update_row(c);
     refilter();
     chat_presence_changed(bare);
+    chat_contact_known(bare);
     buddy_recent_changed();
 }
 

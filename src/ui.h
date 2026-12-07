@@ -75,6 +75,8 @@ void chat_receipt(const char *bare, const char *id, int level,
                   gboolean outgoing);
 void chat_error(const char *bare, const char *text);
 void chat_presence_changed(const char *bare);
+/* bare está en la lista de contactos: sus adjuntos ya se pueden bajar */
+void chat_contact_known(const char *bare);
 void chat_state_changed(CoreState st);
 void chat_avatar_changed(const char *bare);
 void chat_apply_style(void);

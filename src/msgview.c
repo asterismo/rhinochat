@@ -659,6 +659,11 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         mv->stick = TRUE;
 }
 
+void msgview_load_media(MsgView *mv)
+{
+    media_load_pending(mv->box);
+}
+
 void msgview_avatar_changed(MsgView *mv, const char *key)
 {
     GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box)), *l;

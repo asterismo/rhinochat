@@ -483,6 +483,7 @@ static GtkWidget *image_widget(const char *url, gboolean autoload)
                           card("image-x-generic", name,
                                "Imagen de alguien que no está en tus contactos."
                                " Clic para verla", NULL));
+        g_object_set_data(G_OBJECT(eb), "media-wait", GINT_TO_POINTER(MEDIA_IMAGE));
     }
     g_free(name);
     return eb;
@@ -809,6 +810,7 @@ static GtkWidget *audio_widget(const char *url, gboolean autoload)
         http_fetch(url, AUTO_AUDIO_MAX, G_OBJECT(eb), audio_ready, eb);
     } else {
         gtk_widget_set_sensitive(a->scale, FALSE);
+        g_object_set_data(G_OBJECT(eb), "media-wait", GINT_TO_POINTER(MEDIA_AUDIO));
     }
     audio_label(a, 0);
     g_free(name);
@@ -892,6 +894,37 @@ static GtkWidget *file_widget(const char *url, MediaKind k)
 }
 
 /* ------------------------------------------------------------------ */
+
+static void load_pending(GtkWidget *w, gpointer ud)
+{
+    int kind = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "media-wait"));
+    (void)ud;
+    if (kind == MEDIA_IMAGE) {
+        g_object_set_data(G_OBJECT(w), "media-wait", NULL);
+        if (!g_object_get_data(G_OBJECT(w), "loading")) {
+            g_object_set_data(G_OBJECT(w), "loading", GINT_TO_POINTER(1));
+            http_fetch(w_url(w), AUTO_IMAGE_MAX, G_OBJECT(w), image_loaded, w);
+        }
+        return;
+    }
+    if (kind == MEDIA_AUDIO) {
+        Audio *a = g_object_get_data(G_OBJECT(w), "audio");
+        g_object_set_data(G_OBJECT(w), "media-wait", NULL);
+        if (a && !a->uri && !a->loading) {
+            a->loading = TRUE;
+            audio_label(a, 0);
+            http_fetch(a->url, AUTO_AUDIO_MAX, G_OBJECT(w), audio_ready, w);
+        }
+        return;
+    }
+    if (GTK_IS_CONTAINER(w))
+        gtk_container_foreach(GTK_CONTAINER(w), load_pending, NULL);
+}
+
+void media_load_pending(GtkWidget *root)
+{
+    load_pending(root, NULL);
+}
 
 GtkWidget *media_widget(const char *url, MediaKind kind, gboolean autoload)
 {

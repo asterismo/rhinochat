@@ -44,6 +44,8 @@ void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind);
 void msgview_avatar_changed(MsgView *mv, const char *key);
 void msgview_apply_style(MsgView *mv);   /* relee el fondo de las preferencias */
 void msgview_scroll_end(MsgView *mv);
+/* bajar los adjuntos que esperaban un clic (el remitente ahora es contacto) */
+void msgview_load_media(MsgView *mv);
 
 /* fondo por defecto (también lo usa el diálogo de preferencias) */
 #define MSGVIEW_DEFAULT_BG  "#e2e2e2"   /* sólo para el selector de color */

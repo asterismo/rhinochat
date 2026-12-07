@@ -30,6 +30,10 @@ char *media_preview(const char *body);
    muestra un botón "Descargar"). */
 GtkWidget *media_widget(const char *url, MediaKind kind, gboolean autoload);
 
+/* baja los adjuntos que esperaban un clic dentro de root (p.ej. cuando
+   alguien pasa a ser contacto) */
+void media_load_pending(GtkWidget *root);
+
 /* abrir un archivo local con la aplicación del sistema */
 void media_open_path(const char *path);
 
