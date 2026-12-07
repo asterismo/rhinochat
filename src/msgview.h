@@ -26,6 +26,7 @@ typedef void (*MsgAvatarFn)(const char *key, gpointer ud);
 
 MsgView *msgview_new(void);
 GtkWidget *msgview_widget(MsgView *mv);  /* se destruye con el widget */
+void msgview_set_group(MsgView *mv, gboolean group); /* fondo más claro */
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud);
 void msgview_add(MsgView *mv, const MsgItem *m);
 void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind);

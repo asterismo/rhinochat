@@ -533,6 +533,7 @@ static Conv *conv_new(const char *bare)
     /* mensajes arriba, entrada abajo */
     main_vb = gtk_vpaned_new();
     c->mv = msgview_new();
+    msgview_set_group(c->mv, c->room);
     msgview_set_avatar_cb(c->mv, on_bubble_avatar, c);
     gtk_paned_pack1(GTK_PANED(main_vb), msgview_widget(c->mv), TRUE, FALSE);
 

@@ -36,6 +36,8 @@ struct _MsgView {
     double out_r, out_g, out_b;
     gboolean show_avatars;
     gboolean pastel;         /* globos ajenos en pastel por persona */
+    gboolean group;          /* chat de grupo: fondo más clarito */
+    int box_w, box_h;
 };
 
 /* ------------------------------------------------------------------ */
@@ -118,9 +120,16 @@ static gboolean vp_expose(GtkWidget *vp, GdkEventExpose *ev, MsgView *mv)
            gris para que los globos se despeguen */
         GdkColor c = gtk_widget_get_style(vp)->bg[GTK_STATE_NORMAL];
         double gr = (c.red + c.green + c.blue) / 3.0 / 65535.0;
-        mv->bg_r = (c.red / 65535.0 * 0.7 + gr * 0.3) * 0.95;
-        mv->bg_g = (c.green / 65535.0 * 0.7 + gr * 0.3) * 0.95;
-        mv->bg_b = (c.blue / 65535.0 * 0.7 + gr * 0.3) * 0.95;
+        double k = mv->group ? 1.0 : 0.95;
+        mv->bg_r = (c.red / 65535.0 * 0.7 + gr * 0.3) * k;
+        mv->bg_g = (c.green / 65535.0 * 0.7 + gr * 0.3) * k;
+        mv->bg_b = (c.blue / 65535.0 * 0.7 + gr * 0.3) * k;
+        if (mv->group) {
+            /* en los grupos, a mitad de camino hacia el blanco */
+            mv->bg_r += (1.0 - mv->bg_r) * 0.55;
+            mv->bg_g += (1.0 - mv->bg_g) * 0.55;
+            mv->bg_b += (1.0 - mv->bg_b) * 0.55;
+        }
     }
     cairo_set_source_rgb(cr, mv->bg_r, mv->bg_g, mv->bg_b);
     cairo_paint(cr);
@@ -194,6 +203,20 @@ static void fit_label(MsgView *mv, GtkWidget *label)
 {
     int natw = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(label), "natw"));
     gtk_widget_set_size_request(label, MIN(natw + 2, max_bubble_width(mv)), -1);
+}
+
+/* Cuando se agrega un mensaje, GTK2 primero dibuja el globo con un tamaño
+   provisorio y, al acomodarse, sólo repinta las etiquetas: el fondo
+   redondeado quedaba sin dibujar hasta que la ventana se repintaba entera.
+   Al cambiar el tamaño del contenido repintamos toda el área visible. */
+static void on_box_size(GtkWidget *w, GtkAllocation *a, MsgView *mv)
+{
+    (void)w;
+    if (a->height != mv->box_h || a->width != mv->box_w) {
+        mv->box_h = a->height;
+        mv->box_w = a->width;
+        gtk_widget_queue_draw(mv->vp);
+    }
 }
 
 static void on_vp_size(GtkWidget *w, GtkAllocation *a, MsgView *mv)
@@ -589,6 +612,7 @@ MsgView *msgview_new(void)
     }
     g_signal_connect(mv->vp, "expose-event", G_CALLBACK(vp_expose), mv);
     g_signal_connect(mv->vp, "size-allocate", G_CALLBACK(on_vp_size), mv);
+    g_signal_connect(mv->box, "size-allocate", G_CALLBACK(on_box_size), mv);
     va = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(mv->sw));
     g_signal_connect(va, "changed", G_CALLBACK(on_adj_changed), mv);
     g_signal_connect(va, "value-changed", G_CALLBACK(on_adj_value), mv);
@@ -599,6 +623,12 @@ MsgView *msgview_new(void)
 }
 
 GtkWidget *msgview_widget(MsgView *mv) { return mv->sw; }
+
+void msgview_set_group(MsgView *mv, gboolean group)
+{
+    mv->group = group;
+    gtk_widget_queue_draw(mv->vp);
+}
 
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud)
 {
