@@ -31,6 +31,15 @@ poca memoria.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Correcciones y avisos de lectura**
+- **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo
+  original y queda marcado "editado", también en el historial. Con la
+  entrada vacía, **↑** carga tu último mensaje para corregirlo (Enter
+  envía, Esc cancela). Funciona en chats y en grupos.
+- **Ticks**: ✓ cuando el mensaje llegó al dispositivo del contacto
+  (XEP-0184) y ✓✓ azul cuando lo leyó (XEP-0333). RhinoChat también avisa
+  cuando vos leíste, pero sólo a tus contactos, nunca a desconocidos.
+
 **Avatares y ficha pública**
 - **Avatares** por PEP (XEP-0084) y por vCard (XEP-0153). Antes de
   guardarlos se verifica su SHA-1. Si alguien no tiene avatar, se genera un
@@ -101,6 +110,7 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 ```
 
 - Enter envía y Shift+Enter agrega una línea.
+- ↑ con la entrada vacía corrige el último mensaje; Esc cancela.
 - Ctrl+W cierra la pestaña.
 - Ctrl+M abre una conversación nueva, Ctrl+B agrega un contacto,
   Ctrl+G une o crea un grupo y Ctrl+P abre las preferencias.
@@ -138,7 +148,7 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
 2. **Adjuntos** (HTTP Upload, XEP-0363):
    - imágenes en el chat y GIF animados que se mueven solos, como stickers;
    - audios que se escuchan dentro del globo (GStreamer) y notas de voz;
-   - retractar (XEP-0424) y corregir (XEP-0308) mensajes;
+   - retractar mensajes (XEP-0424);
    - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus
    contactos (disco#items).

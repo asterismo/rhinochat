@@ -38,6 +38,7 @@ struct _MsgView {
     gboolean pastel;         /* globos ajenos en pastel por persona */
     gboolean group;          /* chat de grupo: fondo más clarito */
     int box_w, box_h;
+    GHashTable *refs;        /* ref -> fila (no propia) */
 };
 
 /* ------------------------------------------------------------------ */
@@ -352,7 +353,7 @@ static void trim_rows(MsgView *mv)
     g_list_free(rows);
 }
 
-static void append_row(MsgView *mv, GtkWidget *row, int top)
+static GtkWidget *append_row(MsgView *mv, GtkWidget *row, int top)
 {
     GtkWidget *al = gtk_alignment_new(0, 0, 1, 1);
     gtk_alignment_set_padding(GTK_ALIGNMENT(al), top, 0, 10, 10);
@@ -363,6 +364,17 @@ static void append_row(MsgView *mv, GtkWidget *row, int top)
     gtk_widget_show_all(al);
     gtk_box_pack_start(GTK_BOX(mv->box), al, FALSE, FALSE, 0);
     trim_rows(mv);
+    return al;
+}
+
+/* si un globo cambia de tamaño (corrección, tick de leído) GTK sólo
+   repinta las etiquetas y queda el borde viejo: repintamos la vista */
+static void on_bubble_size(GtkWidget *w, GtkAllocation *a, MsgView *mv)
+{
+    int old = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "w"));
+    if (old && old != a->width)
+        gtk_widget_queue_draw(mv->vp);
+    g_object_set_data(G_OBJECT(w), "w", GINT_TO_POINTER(a->width));
 }
 
 static GtkWidget *bubble_new(MsgView *mv, int kind)
@@ -374,6 +386,7 @@ static GtkWidget *bubble_new(MsgView *mv, int kind)
         gtk_alignment_set_padding(GTK_ALIGNMENT(b), 6, 5, 10, 10);
     g_object_set_data(G_OBJECT(b), "kind", GINT_TO_POINTER(kind));
     g_signal_connect(b, "expose-event", G_CALLBACK(bubble_expose), mv);
+    g_signal_connect(b, "size-allocate", G_CALLBACK(on_bubble_size), mv);
     return b;
 }
 
@@ -407,15 +420,128 @@ static gboolean on_avatar_click(GtkWidget *w, GdkEventButton *ev, MsgView *mv)
     return TRUE;
 }
 
+/* texto del globo; el ancho natural se mide sobre el texto visible:
+   Pango no entiende los <a href> (los interpreta GtkLabel) y daría 0 */
+static void set_body(MsgView *mv, GtkWidget *body, const char *text,
+                     const char *name)
+{
+    char *markup, *vis;
+    PangoLayout *lay;
+    int natw, h;
+    if (!strncmp(text, "/me ", 4)) {
+        char *esc = g_markup_escape_text(text + 4, -1);
+        char *nesc = g_markup_escape_text(name ? name : "", -1);
+        markup = g_strdup_printf("<i>* %s %s</i>", nesc, esc);
+        vis = g_strdup_printf("* %s %s", name ? name : "", text + 4);
+        g_free(esc);
+        g_free(nesc);
+    } else {
+        markup = linkify(text);
+        vis = g_strdup(text);
+    }
+    gtk_label_set_markup(GTK_LABEL(body), markup);
+    lay = gtk_widget_create_pango_layout(body, NULL);
+    pango_layout_set_text(lay, vis, -1);
+    pango_layout_get_pixel_size(lay, &natw, &h);
+    g_object_unref(lay);
+    g_object_set_data(G_OBJECT(body), "natw", GINT_TO_POINTER(natw));
+    fit_label(mv, body);
+    g_free(markup);
+    g_free(vis);
+}
+
+/* línea chica de abajo: "editado · 16:23 ✓✓" */
+static void update_meta(GtkWidget *al)
+{
+    GtkWidget *tl = g_object_get_data(G_OBJECT(al), "tl");
+    const char *tm = g_object_get_data(G_OBJECT(al), "tm");
+    gboolean edited = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "edited"));
+    int status = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "status"));
+    gboolean out = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out"));
+    const char *tick = "";
+    char *t;
+    if (!tl)
+        return;
+    if (out && status == 1)
+        tick = "  <span foreground=\"#7a8a99\">\342\234\223</span>";
+    else if (out && status >= 2)
+        tick = "  <span foreground=\"#2f80d0\" weight=\"bold\">\342\234\223\342\234\223</span>";
+    t = g_strdup_printf("<span size=\"x-small\" foreground=\"#8a8a8a\">%s%s%s</span>",
+                        edited ? "<i>editado</i> \302\267 " : "", tm ? tm : "",
+                        tick);
+    gtk_label_set_markup(GTK_LABEL(tl), t);
+    gtk_widget_set_tooltip_text(tl, !out ? NULL : status >= 2 ? "Leído"
+                                : status == 1 ? "Recibido" : "Enviado");
+    g_free(t);
+}
+
+static gboolean drop_row_ref(gpointer k, gpointer v, gpointer row)
+{
+    (void)k;
+    return v == row;
+}
+
+static void on_row_destroy(GtkWidget *al, MsgView *mv)
+{
+    if (mv->refs)
+        g_hash_table_foreach_remove(mv->refs, drop_row_ref, al);
+}
+
+gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
+                         const char *body)
+{
+    GtkWidget *al = ref ? g_hash_table_lookup(mv->refs, ref) : NULL;
+    GtkWidget *lbl;
+    if (!al)
+        return FALSE;
+    lbl = g_object_get_data(G_OBJECT(al), "body");
+    if (lbl)
+        set_body(mv, lbl, body, g_object_get_data(G_OBJECT(al), "name"));
+    g_object_set_data(G_OBJECT(al), "edited", GINT_TO_POINTER(TRUE));
+    update_meta(al);
+    /* algunos clientes encadenan: la siguiente corrección apunta a esta */
+    if (new_ref && *new_ref)
+        g_hash_table_replace(mv->refs, g_strdup(new_ref), al);
+    gtk_widget_queue_draw(mv->vp);
+    return TRUE;
+}
+
+static void set_row_status(GtkWidget *al, int status)
+{
+    if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out")) &&
+        GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "status")) < status) {
+        g_object_set_data(G_OBJECT(al), "status", GINT_TO_POINTER(status));
+        update_meta(al);
+    }
+}
+
+void msgview_set_status(MsgView *mv, const char *ref, int status,
+                        gboolean upto)
+{
+    GtkWidget *al = ref ? g_hash_table_lookup(mv->refs, ref) : NULL;
+    GList *rows, *l;
+    if (!al)
+        return;
+    if (!upto) {
+        set_row_status(al, status);
+        return;
+    }
+    rows = gtk_container_get_children(GTK_CONTAINER(mv->box));
+    for (l = rows; l; l = l->next) {
+        set_row_status(l->data, status);
+        if (l->data == al)
+            break;
+    }
+    g_list_free(rows);
+}
+
 void msgview_add(MsgView *mv, const MsgItem *m)
 {
     GDateTime *dt = g_date_time_new_from_unix_local(m->ts);
     int day = g_date_time_get_year(dt) * 400 + g_date_time_get_day_of_year(dt);
     gboolean grouped;
-    GtkWidget *row, *b, *vb, *body, *tl;
-    char *markup, *t, *tm;
-    PangoLayout *lay;
-    int natw, h;
+    GtkWidget *row, *b, *vb, *body, *tl, *al;
+    char *tm;
 
     if (day != mv->last_day) {
         GDateTime *now = g_date_time_new_now_local();
@@ -454,49 +580,20 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         g_free(col); g_free(esc); g_free(nm);
     }
 
-    /* /me acción */
-    if (!strncmp(m->body, "/me ", 4)) {
-        char *esc = g_markup_escape_text(m->body + 4, -1);
-        char *nesc = g_markup_escape_text(m->name ? m->name : "", -1);
-        markup = g_strdup_printf("<i>* %s %s</i>", nesc, esc);
-        g_free(esc);
-        g_free(nesc);
-    } else {
-        markup = linkify(m->body);
-    }
     body = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(body), markup);
     gtk_label_set_line_wrap(GTK_LABEL(body), TRUE);
     gtk_label_set_line_wrap_mode(GTK_LABEL(body), PANGO_WRAP_WORD_CHAR);
     gtk_label_set_selectable(GTK_LABEL(body), TRUE);
     gtk_widget_set_can_focus(body, FALSE);
     gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
     g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
-    /* ancho natural medido sobre el texto visible: Pango no entiende los
-       <a href> (los interpreta GtkLabel) y daría ancho 0 */
-    lay = gtk_widget_create_pango_layout(body, NULL);
-    if (!strncmp(m->body, "/me ", 4)) {
-        char *vis = g_strdup_printf("* %s %s", m->name ? m->name : "", m->body + 4);
-        pango_layout_set_text(lay, vis, -1);
-        g_free(vis);
-    } else {
-        pango_layout_set_text(lay, m->body, -1);
-    }
-    pango_layout_get_pixel_size(lay, &natw, &h);
-    g_object_unref(lay);
-    g_object_set_data(G_OBJECT(body), "natw", GINT_TO_POINTER(natw));
-    fit_label(mv, body);
+    set_body(mv, body, m->body, m->name);
     gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);
-    g_free(markup);
 
     tm = g_date_time_format(dt, "%H:%M");
-    t = g_strdup_printf("<span size=\"x-small\" foreground=\"#8a8a8a\">%s</span>", tm);
     tl = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(tl), t);
     gtk_misc_set_alignment(GTK_MISC(tl), 1, 0.5);
     gtk_box_pack_start(GTK_BOX(vb), tl, FALSE, FALSE, 0);
-    g_free(t);
-    g_free(tm);
 
     if (m->outgoing) {
         gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
@@ -530,7 +627,18 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
     }
     g_object_set_data(G_OBJECT(row), "body", body);
-    append_row(mv, row, grouped ? 2 : 6);
+    al = append_row(mv, row, grouped ? 2 : 6);
+    g_object_set_data(G_OBJECT(al), "tl", tl);
+    g_object_set_data_full(G_OBJECT(al), "tm", tm, g_free);
+    g_object_set_data_full(G_OBJECT(al), "name", g_strdup(m->name), g_free);
+    g_object_set_data(G_OBJECT(al), "out", GINT_TO_POINTER(m->outgoing));
+    g_object_set_data(G_OBJECT(al), "status", GINT_TO_POINTER(m->status));
+    g_object_set_data(G_OBJECT(al), "edited", GINT_TO_POINTER(m->edited));
+    update_meta(al);
+    if (m->ref && *m->ref) {
+        g_hash_table_replace(mv->refs, g_strdup(m->ref), al);
+        g_signal_connect(al, "destroy", G_CALLBACK(on_row_destroy), mv);
+    }
 
     g_free(mv->last_key);
     mv->last_key = g_strdup(m->key);
@@ -604,6 +712,9 @@ static void mv_free(gpointer p)
 {
     MsgView *mv = p;
     g_free(mv->last_key);
+    if (mv->refs)
+        g_hash_table_destroy(mv->refs);
+    mv->refs = NULL;
     if (mv->bg_src)
         g_object_unref(mv->bg_src);
     if (mv->bg_scaled)
@@ -617,6 +728,7 @@ MsgView *msgview_new(void)
     GtkAdjustment *va;
     mv->last_day = -1;
     mv->stick = TRUE;
+    mv->refs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     mv->sw = gtk_scrolled_window_new(NULL, NULL);
     /* Que el ancho pedido por los globos no se vuelva el ancho mínimo de la
        ventana: si no, después de maximizar ya no se podía achicar (los

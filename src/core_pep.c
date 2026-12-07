@@ -14,7 +14,10 @@ static const char *const features[] = {
     "jabber:iq:version",
     "urn:xmpp:avatar:metadata+notify",
     "urn:xmpp:bookmarks:1+notify",
+    "urn:xmpp:chat-markers:0",
+    "urn:xmpp:message-correct:0",
     "urn:xmpp:ping",
+    "urn:xmpp:receipts",
     NULL
 };
 

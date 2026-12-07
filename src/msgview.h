@@ -18,6 +18,9 @@ typedef struct {
     gboolean show_name;   /* en grupos: nombre arriba del globo */
     gboolean history;     /* cargado del historial */
     gboolean priv;        /* mensaje privado dentro de un grupo */
+    const char *ref;      /* identifica el mensaje (correcciones, recibos) */
+    int status;           /* enviados: 0 enviado, 1 recibido, 2 leído */
+    gboolean edited;      /* corregido (XEP-0308) */
 } MsgItem;
 
 typedef enum { MSG_INFO, MSG_ERROR } MsgInfoKind;
@@ -29,6 +32,13 @@ GtkWidget *msgview_widget(MsgView *mv);  /* se destruye con el widget */
 void msgview_set_group(MsgView *mv, gboolean group); /* fondo más claro */
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud);
 void msgview_add(MsgView *mv, const MsgItem *m);
+/* corrige el texto del mensaje ref; new_ref (opcional) pasa a apuntar al
+   mismo globo. FALSE si el mensaje no está en la vista. */
+gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
+                         const char *body);
+/* marca recibido/leído; upto: también los enviados anteriores */
+void msgview_set_status(MsgView *mv, const char *ref, int status,
+                        gboolean upto);
 void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind);
 void msgview_avatar_changed(MsgView *mv, const char *key);
 void msgview_apply_style(MsgView *mv);   /* relee el fondo de las preferencias */

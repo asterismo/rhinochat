@@ -43,6 +43,18 @@ typedef struct {
 
 typedef enum { AVATAR_SRC_PEP, AVATAR_SRC_VCARD } AvatarSource;
 
+/* mensaje 1 a 1 entrante o saliente */
+typedef struct {
+    const char *peer;        /* jid sin recurso del otro */
+    const char *resource;
+    const char *body;
+    const char *id;          /* id del mensaje */
+    const char *replace_id;  /* != NULL: corrige ese mensaje (XEP-0308) */
+    gboolean outgoing;       /* enviado por nosotros (incluye carbons) */
+    gboolean markable;       /* pide aviso de leído (XEP-0333) */
+    gint64 ts;
+} CoreMsg;
+
 typedef struct {
     void (*state_changed)(CoreState st, const char *error);
     /* item del roster agregado o modificado */
@@ -53,9 +65,13 @@ typedef struct {
     void (*presence_changed)(const char *bare);
     /* mensaje entrante o saliente (outgoing=TRUE si lo enviamos nosotros,
        incluyendo copias de carbons enviadas desde otro dispositivo) */
-    void (*message)(const char *peer_bare, const char *resource,
-                    const char *body, gboolean outgoing, gint64 ts,
-                    const char *id);
+    void (*message)(const CoreMsg *m);
+    /* el contacto recibió (level 1, XEP-0184/0333) o leyó (level 2,
+       XEP-0333) nuestro mensaje "id" y, en el caso de leído, los
+       anteriores. outgoing=TRUE: lo marcamos nosotros desde otro
+       dispositivo (copia por carbons) */
+    void (*receipt)(const char *peer_bare, const char *id, int level,
+                    gboolean outgoing);
     void (*message_error)(const char *peer_bare, const char *text);
     void (*subscribe_request)(const char *bare);
     /* certificado no válido: la UI puede preguntar y llamar a core_connect
@@ -76,8 +92,12 @@ typedef struct {
     void (*muc_occupant)(const char *room, const char *nick, PresenceShow show,
                          const char *role, const char *affiliation,
                          const char *real_jid, gboolean gone);
+    /* id: estable de la sala (XEP-0359) para no duplicar;
+       msg_id: el id que puso quien lo envió (al que apuntan las
+       correcciones); replace_id: si es una corrección (XEP-0308) */
     void (*muc_message)(const char *room, const char *nick, const char *body,
-                        gint64 ts, const char *id, gboolean own,
+                        gint64 ts, const char *id, const char *msg_id,
+                        const char *replace_id, gboolean own,
                         gboolean priv);
     void (*muc_subject)(const char *room, const char *nick,
                         const char *subject);
@@ -98,8 +118,12 @@ gboolean core_auth_failed(void);
 const char *core_own_bare(void);
 
 void core_set_presence(PresenceShow show, const char *status);
-/* devuelve el id del mensaje (string interna válida hasta el próximo envío) */
-const char *core_send_message(const char *to_bare, const char *body);
+/* devuelve el id del mensaje (string interna válida hasta el próximo envío).
+   replace_id != NULL: corrige ese mensaje anterior (XEP-0308) */
+const char *core_send_message(const char *to_bare, const char *body,
+                              const char *replace_id);
+/* avisa al contacto que leímos hasta su mensaje "id" (XEP-0333) */
+void core_send_displayed(const char *to_bare, const char *id);
 
 void core_roster_add(const char *bare, const char *name, const char *group);
 void core_roster_remove(const char *bare);
@@ -126,7 +150,8 @@ void core_vcard_free(CoreVCard *v);
 void core_muc_join(const char *room, const char *nick, const char *password);
 void core_muc_leave(const char *room);
 void core_muc_forget(const char *room);           /* salir y olvidar */
-const char *core_muc_send(const char *room, const char *body);
+const char *core_muc_send(const char *room, const char *body,
+                          const char *replace_id);
 gboolean core_muc_joined(const char *room);
 gboolean core_is_room(const char *bare);
 const char *core_muc_nick(const char *room);

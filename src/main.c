@@ -165,13 +165,6 @@ static void on_state(CoreState st, const char *error)
     }
 }
 
-static void on_message(const char *peer, const char *resource,
-                       const char *body, gboolean outgoing, gint64 ts,
-                       const char *id)
-{
-    chat_incoming(peer, resource, body, outgoing, ts, id);
-}
-
 static void on_vcard(const char *bare, const CoreVCard *v)
 {
     avatar_on_vcard(bare, v);
@@ -239,7 +232,8 @@ int main(int argc, char **argv)
     cb.roster_item = buddy_roster_item;
     cb.roster_removed = buddy_roster_removed;
     cb.presence_changed = buddy_presence_changed;
-    cb.message = on_message;
+    cb.message = chat_incoming;
+    cb.receipt = chat_receipt;
     cb.message_error = chat_error;
     cb.subscribe_request = dialog_subscribe_request;
     cb.cert_failed = dialog_cert_failed;

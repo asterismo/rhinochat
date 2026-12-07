@@ -148,16 +148,22 @@ void core_muc_forget(const char *room)
     g_hash_table_remove(C.rooms, r->room);
 }
 
-const char *core_muc_send(const char *room, const char *body)
+const char *core_muc_send(const char *room, const char *body,
+                          const char *replace_id)
 {
     MucRoom *r = room_get(room);
-    xmpp_stanza_t *m;
+    xmpp_stanza_t *m, *x;
     char *id;
     if (!r || !r->joined || C.state != CORE_CONNECTED || !body)
         return NULL;
     id = new_id();
     m = xmpp_message_new(C.ctx, "groupchat", r->room, id);
     xmpp_message_set_body(m, body);
+    if (replace_id) {
+        x = el("replace", NS_CORRECT);
+        xmpp_stanza_set_attribute(x, "id", replace_id);
+        add_child_release(m, x);
+    }
     send_release(m);
     g_strlcpy(C.last_id, id, sizeof C.last_id);
     g_free(id);
@@ -381,6 +387,7 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         }
         if (C.cb.muc_message)
             C.cb.muc_message(r->room, nick, body, stanza_time(st, NULL), id,
+                             xmpp_stanza_get_id(st), replace_id_of(st),
                              r->nick && !strcmp(nick, r->nick), FALSE);
         xmpp_free(C.ctx, body);
         return TRUE;
@@ -391,7 +398,8 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
     if (body && *nick) {
         if (C.cb.muc_message)
             C.cb.muc_message(r->room, nick, body, stanza_time(st, NULL),
-                             xmpp_stanza_get_id(st), FALSE, TRUE);
+                             xmpp_stanza_get_id(st), xmpp_stanza_get_id(st),
+                             replace_id_of(st), FALSE, TRUE);
     }
     if (body)
         xmpp_free(C.ctx, body);

@@ -24,13 +24,35 @@ char *store_get_str(const char *key);           /* g_free */
 void store_set_str(const char *key, const char *val);
 
 /* historial */
-/* sender: apodo en grupos, NULL en chats 1 a 1 */
-typedef void (*HistoryFn)(gboolean outgoing, gint64 ts, const char *sender,
-                          const char *body, gpointer ud);
-/* devuelve FALSE si el mensaje ya estaba (mismo stanza_id) */
+/* estado de un mensaje enviado */
+enum { MSG_SENT = 0, MSG_RECEIVED = 1, MSG_READ = 2 };
+
+typedef struct {
+    gboolean outgoing;
+    gint64 ts;
+    const char *sender;   /* apodo en grupos, NULL en chats 1 a 1 */
+    const char *body;
+    const char *msg_id;   /* id que puso quien lo envió */
+    int status;           /* MSG_SENT/RECEIVED/READ (sólo enviados) */
+    gboolean edited;
+} HistoryRow;
+typedef void (*HistoryFn)(const HistoryRow *r, gpointer ud);
+
+/* stanza_id: id para no duplicar (en grupos, el de la sala);
+   msg_id: el id del mensaje.
+   Devuelve FALSE si el mensaje ya estaba (mismo stanza_id). */
 gboolean history_add(const char *account, const char *peer,
                      const char *sender, gboolean outgoing, gint64 ts,
-                     const char *body, const char *stanza_id);
+                     const char *body, const char *stanza_id,
+                     const char *msg_id);
+/* corrección (XEP-0308): reemplaza el texto del mensaje msg_id del mismo
+   remitente. FALSE si no se encontró. */
+gboolean history_correct(const char *account, const char *peer,
+                         const char *sender, gboolean outgoing,
+                         const char *msg_id, const char *body);
+/* recibido/leído; upto: también todos los enviados anteriores */
+void history_set_status(const char *account, const char *peer,
+                        const char *msg_id, int status, gboolean upto);
 
 /* grupos guardados localmente (además de los marcadores del servidor) */
 typedef struct {

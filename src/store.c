@@ -79,7 +79,10 @@ gboolean store_init(char **error)
         "  body TEXT NOT NULL,"
         "  stanza_id TEXT,"
         "  encryption INTEGER NOT NULL DEFAULT 0,"
-        "  sender TEXT);"
+        "  sender TEXT,"
+        "  msg_id TEXT,"
+        "  status INTEGER NOT NULL DEFAULT 0,"
+        "  edited INTEGER NOT NULL DEFAULT 0);"
         "CREATE INDEX IF NOT EXISTS idx_msg_peer ON messages(account, peer, ts);"
         "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);";
     char *msg = NULL;
@@ -117,17 +120,34 @@ gboolean store_init(char **error)
                          NULL, NULL, NULL);
             sqlite3_exec(db, "PRAGMA user_version=1", NULL, NULL, NULL);
         }
+        if (ver < 2) {
+            /* 0.3: correcciones, recibido y leído */
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN msg_id TEXT",
+                         NULL, NULL, NULL);
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN status INTEGER"
+                         " NOT NULL DEFAULT 0", NULL, NULL, NULL);
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN edited INTEGER"
+                         " NOT NULL DEFAULT 0", NULL, NULL, NULL);
+            /* en los chats 1 a 1 el stanza_id guardado ya era el id */
+            sqlite3_exec(db, "UPDATE messages SET msg_id=stanza_id"
+                         " WHERE sender IS NULL AND msg_id IS NULL",
+                         NULL, NULL, NULL);
+            sqlite3_exec(db, "PRAGMA user_version=2", NULL, NULL, NULL);
+        }
+        sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_msg_mid"
+                     " ON messages(account, peer, msg_id)", NULL, NULL, NULL);
     }
     sqlite3_prepare_v2(db,
-        "INSERT INTO messages(account,peer,outgoing,ts,body,stanza_id,sender)"
-        " VALUES(?,?,?,?,?,?,?)", -1, &st_insert, NULL);
+        "INSERT INTO messages(account,peer,outgoing,ts,body,stanza_id,sender,"
+        "msg_id) VALUES(?,?,?,?,?,?,?,?)", -1, &st_insert, NULL);
     /* en grupos el mismo id puede volver como propio o ajeno (reflejo) */
     sqlite3_prepare_v2(db,
         "SELECT 1 FROM messages WHERE account=? AND peer=? AND stanza_id=?"
         " AND (outgoing=? OR sender IS NOT NULL) LIMIT 1", -1, &st_exists, NULL);
     sqlite3_prepare_v2(db,
-        "SELECT outgoing, ts, sender, body FROM ("
-        "  SELECT id, outgoing, ts, sender, body FROM messages"
+        "SELECT outgoing, ts, sender, body, msg_id, status, edited FROM ("
+        "  SELECT id, outgoing, ts, sender, body, msg_id, status, edited"
+        "  FROM messages"
         "  WHERE account=? AND peer=? ORDER BY ts DESC, id DESC LIMIT ?)"
         " ORDER BY ts ASC, id ASC", -1, &st_last, NULL);
     g_free(cdir); g_free(ddir); g_free(dbpath);
@@ -259,7 +279,8 @@ void store_set_str(const char *key, const char *val)
 
 gboolean history_add(const char *account, const char *peer,
                      const char *sender, gboolean outgoing, gint64 ts,
-                     const char *body, const char *stanza_id)
+                     const char *body, const char *stanza_id,
+                     const char *msg_id)
 {
     if (!db || !account || !peer || !body)
         return TRUE;
@@ -289,6 +310,10 @@ gboolean history_add(const char *account, const char *peer,
         sqlite3_bind_text(st_insert, 7, sender, -1, SQLITE_TRANSIENT);
     else
         sqlite3_bind_null(st_insert, 7);
+    if (msg_id && *msg_id)
+        sqlite3_bind_text(st_insert, 8, msg_id, -1, SQLITE_TRANSIENT);
+    else
+        sqlite3_bind_null(st_insert, 8);
     if (sqlite3_step(st_insert) != SQLITE_DONE)
         g_warning("historial: %s", sqlite3_errmsg(db));
     sqlite3_reset(st_insert);
@@ -304,12 +329,65 @@ void history_load_last(const char *account, const char *peer, int n,
     sqlite3_bind_text(st_last, 1, account, -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st_last, 2, peer, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(st_last, 3, n);
-    while (sqlite3_step(st_last) == SQLITE_ROW)
-        fn(sqlite3_column_int(st_last, 0) != 0,
-           sqlite3_column_int64(st_last, 1),
-           (const char *)sqlite3_column_text(st_last, 2),
-           (const char *)sqlite3_column_text(st_last, 3), ud);
+    while (sqlite3_step(st_last) == SQLITE_ROW) {
+        HistoryRow r;
+        r.outgoing = sqlite3_column_int(st_last, 0) != 0;
+        r.ts = sqlite3_column_int64(st_last, 1);
+        r.sender = (const char *)sqlite3_column_text(st_last, 2);
+        r.body = (const char *)sqlite3_column_text(st_last, 3);
+        r.msg_id = (const char *)sqlite3_column_text(st_last, 4);
+        r.status = sqlite3_column_int(st_last, 5);
+        r.edited = sqlite3_column_int(st_last, 6) != 0;
+        fn(&r, ud);
+    }
     sqlite3_reset(st_last);
+}
+
+gboolean history_correct(const char *account, const char *peer,
+                         const char *sender, gboolean outgoing,
+                         const char *msg_id, const char *body)
+{
+    sqlite3_stmt *st;
+    gboolean ok;
+    if (!db || !account || !peer || !msg_id || !body)
+        return FALSE;
+    /* "sender IS ?" compara también NULL (chats 1 a 1) */
+    sqlite3_prepare_v2(db,
+        "UPDATE messages SET body=?, edited=1 WHERE account=? AND peer=?"
+        " AND outgoing=? AND sender IS ? AND msg_id=?", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, body, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st, 4, outgoing ? 1 : 0);
+    if (sender)
+        sqlite3_bind_text(st, 5, sender, -1, SQLITE_TRANSIENT);
+    else
+        sqlite3_bind_null(st, 5);
+    sqlite3_bind_text(st, 6, msg_id, -1, SQLITE_TRANSIENT);
+    ok = sqlite3_step(st) == SQLITE_DONE && sqlite3_changes(db) > 0;
+    sqlite3_finalize(st);
+    return ok;
+}
+
+void history_set_status(const char *account, const char *peer,
+                        const char *msg_id, int status, gboolean upto)
+{
+    sqlite3_stmt *st;
+    if (!db || !account || !peer || !msg_id)
+        return;
+    sqlite3_prepare_v2(db, upto
+        ? "UPDATE messages SET status=MAX(status,?1) WHERE account=?2"
+          " AND peer=?3 AND outgoing=1 AND sender IS NULL AND id<=("
+          "  SELECT id FROM messages WHERE account=?2 AND peer=?3"
+          "  AND outgoing=1 AND msg_id=?4 ORDER BY id DESC LIMIT 1)"
+        : "UPDATE messages SET status=MAX(status,?1) WHERE account=?2"
+          " AND peer=?3 AND outgoing=1 AND msg_id=?4", -1, &st, NULL);
+    sqlite3_bind_int(st, 1, status);
+    sqlite3_bind_text(st, 2, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 4, msg_id, -1, SQLITE_TRANSIENT);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
 }
 
 /* ------------------------------------------------------------------ */

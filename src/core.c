@@ -523,6 +523,55 @@ char *stanza_error_text(xmpp_stanza_t *st)
     return g_strdup(cond ? cond : "error desconocido");
 }
 
+const char *replace_id_of(xmpp_stanza_t *msg)
+{
+    xmpp_stanza_t *r = xmpp_stanza_get_child_by_name_and_ns(msg, "replace",
+                                                            NS_CORRECT);
+    const char *id = r ? xmpp_stanza_get_attribute(r, "id") : NULL;
+    return id && *id ? id : NULL;
+}
+
+/* recibos (XEP-0184) y marcadores (XEP-0333): sólo a contactos de la
+   lista, para no confirmarle a desconocidos que estamos conectados */
+static gboolean may_confirm(const char *bare)
+{
+    const char *sub = core_subscription(bare);
+    return sub && (!strcmp(sub, "from") || !strcmp(sub, "both") ||
+                   !strcmp(sub, "to"));
+}
+
+static void send_receipt(const char *to_full, const char *id)
+{
+    xmpp_stanza_t *m, *r;
+    char *mid = new_id();
+    m = xmpp_message_new(C.ctx, "chat", to_full, mid);
+    r = el("received", NS_RECEIPTS);
+    xmpp_stanza_set_attribute(r, "id", id);
+    add_child_release(m, r);
+    send_release(m);
+    g_free(mid);
+}
+
+/* recibos y marcadores que nos llegan */
+static void handle_marks(xmpp_stanza_t *msg, const char *peer,
+                         gboolean outgoing)
+{
+    xmpp_stanza_t *c;
+    if (!C.cb.receipt)
+        return;
+    for (c = xmpp_stanza_get_children(msg); c; c = xmpp_stanza_get_next(c)) {
+        const char *n = xmpp_stanza_get_name(c), *ns = xmpp_stanza_get_ns(c);
+        const char *id = xmpp_stanza_get_attribute(c, "id");
+        if (!n || !ns || !id || !*id)
+            continue;
+        if (!strcmp(n, "received") &&
+            (!strcmp(ns, NS_RECEIPTS) || !strcmp(ns, NS_MARKERS)))
+            C.cb.receipt(peer, id, 1, outgoing);
+        else if (!strcmp(n, "displayed") && !strcmp(ns, NS_MARKERS))
+            C.cb.receipt(peer, id, 2, outgoing);
+    }
+}
+
 static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
                     gboolean outgoing)
 {
@@ -530,18 +579,37 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
                                      : xmpp_stanza_get_from(msg);
     const char *type = xmpp_stanza_get_type(msg);
     char *body, *peer;
+    CoreMsg m;
 
     if (type && (!strcmp(type, "groupchat") || !strcmp(type, "headline")))
         return; /* MUC: más adelante */
-    body = xmpp_message_get_body(msg);
-    if (!body)
-        return; /* chat states, recibos, etc. */
     peer = peer_full ? bare_of(peer_full)
                      : g_strdup(C.own_bare ? strchr(C.own_bare, '@') + 1 : "");
+    handle_marks(msg, peer, outgoing);
+    body = xmpp_message_get_body(msg);
+    if (!body) {
+        g_free(peer);
+        return; /* chat states, recibos, etc. */
+    }
+    memset(&m, 0, sizeof m);
+    m.peer = peer;
+    m.resource = resource_of(peer_full);
+    m.body = body;
+    m.id = xmpp_stanza_get_id(msg);
+    m.replace_id = replace_id_of(msg);
+    m.outgoing = outgoing;
+    m.markable = xmpp_stanza_get_child_by_name_and_ns(msg, "markable",
+                                                      NS_MARKERS) != NULL;
+    m.ts = stanza_time(msg, wrapper);
+
+    /* XEP-0184: confirmar la recepción si lo piden (no a copias nuestras) */
+    if (!outgoing && m.id && *m.id && peer_full && strchr(peer_full, '/') &&
+        xmpp_stanza_get_child_by_name_and_ns(msg, "request", NS_RECEIPTS) &&
+        may_confirm(peer) && C.state == CORE_CONNECTED)
+        send_receipt(peer_full, m.id);
+
     if (C.cb.message)
-        C.cb.message(peer, resource_of(peer_full), body, outgoing,
-                     stanza_time(msg, wrapper),
-                     xmpp_stanza_get_id(msg));
+        C.cb.message(&m);
     xmpp_free(C.ctx, body);
     g_free(peer);
 }
@@ -590,19 +658,45 @@ static int message_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     return 1;
 }
 
-const char *core_send_message(const char *to_bare, const char *body)
+const char *core_send_message(const char *to_bare, const char *body,
+                              const char *replace_id)
 {
     char *id;
-    xmpp_stanza_t *m;
+    xmpp_stanza_t *m, *x;
     if (C.state != CORE_CONNECTED || !to_bare || !body)
         return NULL;
     id = new_id();
     m = xmpp_message_new(C.ctx, "chat", to_bare, id);
     xmpp_message_set_body(m, body);
+    add_child_release(m, el("request", NS_RECEIPTS));
+    add_child_release(m, el("markable", NS_MARKERS));
+    if (replace_id) {
+        x = el("replace", NS_CORRECT);
+        xmpp_stanza_set_attribute(x, "id", replace_id);
+        add_child_release(m, x);
+    }
     send_release(m);
     g_strlcpy(C.last_id, id, sizeof C.last_id);
     g_free(id);
     return C.last_id;
+}
+
+void core_send_displayed(const char *to_bare, const char *id)
+{
+    xmpp_stanza_t *m, *d;
+    char *mid;
+    if (C.state != CORE_CONNECTED || !to_bare || !id || !*id ||
+        !may_confirm(to_bare))
+        return;
+    mid = new_id();
+    m = xmpp_message_new(C.ctx, "chat", to_bare, mid);
+    d = el("displayed", NS_MARKERS);
+    xmpp_stanza_set_attribute(d, "id", id);
+    add_child_release(m, d);
+    /* que el servidor lo guarde si el contacto está desconectado */
+    add_child_release(m, el("store", NS_HINTS));
+    send_release(m);
+    g_free(mid);
 }
 
 /* ------------------------------------------------------------------ */

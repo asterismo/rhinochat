@@ -26,6 +26,10 @@ typedef struct {
     MsgView *mv;
     int unread;
     gboolean joined_shown;
+    char *last_markable;      /* último mensaje recibido que pide "leído" */
+    char *last_out_id, *last_out_body; /* para corregirlo con ↑ */
+    char *edit_id;            /* corrigiendo este mensaje (NULL: no) */
+    GtkWidget *edit_bar;
 } Conv;
 
 static struct {
@@ -43,6 +47,10 @@ static void conv_free(gpointer p)
 {
     Conv *c = p;
     g_free(c->bare);
+    g_free(c->last_markable);
+    g_free(c->last_out_id);
+    g_free(c->last_out_body);
+    g_free(c->edit_id);
     if (c->occ)
         g_object_unref(c->occ);
     g_free(c);
@@ -154,21 +162,62 @@ static void set_unread(Conv *c, int n)
     buddy_set_unread(c->bare, n);
 }
 
+/* XEP-0333: avisarle al contacto que ya vimos sus mensajes */
+static void send_displayed(Conv *c)
+{
+    if (!c || c->room || !c->last_markable)
+        return;
+    if (core_get_state() != CORE_CONNECTED)
+        return; /* queda pendiente para cuando volvamos a mirar */
+    core_send_displayed(c->bare, c->last_markable);
+    g_free(c->last_markable);
+    c->last_markable = NULL;
+}
+
 static void mark_read(Conv *c)
 {
-    if (c && c->unread)
+    if (!c)
+        return;
+    if (c->unread)
         set_unread(c, 0);
+    send_displayed(c);
+}
+
+/* referencia de un mensaje en la vista: quién lo mandó + su id.
+   Así una corrección sólo puede cambiar mensajes del mismo remitente. */
+static char *msg_ref(Conv *c, gboolean outgoing, const char *nick,
+                     const char *id)
+{
+    if (!id || !*id)
+        return NULL;
+    if (c->room)
+        return g_strdup_printf("%s\n%s", nick ? nick : "", id);
+    return g_strdup_printf("%c\n%s", outgoing ? 'o' : 'i', id);
+}
+
+static void remember_out(Conv *c, const char *id, const char *body)
+{
+    if (!id || !*id)
+        return;
+    g_free(c->last_out_id);
+    g_free(c->last_out_body);
+    c->last_out_id = g_strdup(id);
+    c->last_out_body = g_strdup(body);
 }
 
 /* ------------------------------------------------------------------ */
 /* mensajes                                                            */
 
 static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
-                     const char *body, gboolean history, gboolean priv)
+                     const char *body, gboolean history, gboolean priv,
+                     const char *id, int status, gboolean edited)
 {
     MsgItem m;
-    char *key = NULL;
+    char *key = NULL, *ref = msg_ref(c, outgoing, nick, id);
     memset(&m, 0, sizeof m);
+    m.ref = ref;
+    m.status = status;
+    m.edited = edited;
     m.outgoing = outgoing;
     m.ts = ts;
     m.body = body;
@@ -187,12 +236,49 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
     m.key = key;
     msgview_add(c->mv, &m);
     g_free(key);
+    g_free(ref);
 }
 
-static void history_cb(gboolean outgoing, gint64 ts, const char *sender,
-                       const char *body, gpointer ud)
+static void history_cb(const HistoryRow *r, gpointer ud)
 {
-    show_msg(ud, outgoing, ts, sender, body, TRUE, FALSE);
+    Conv *c = ud;
+    show_msg(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
+             r->msg_id, r->status, r->edited);
+    if (r->outgoing)
+        remember_out(c, r->msg_id, r->body);
+}
+
+/* ------------------------------------------------------------------ */
+/* corregir el último mensaje propio (↑ con la entrada vacía)          */
+
+static void edit_stop(Conv *c)
+{
+    g_free(c->edit_id);
+    c->edit_id = NULL;
+    if (c->edit_bar)
+        gtk_widget_hide(c->edit_bar);
+}
+
+static void edit_start(Conv *c)
+{
+    GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+    GtkTextIter end;
+    g_free(c->edit_id);
+    c->edit_id = g_strdup(c->last_out_id);
+    gtk_text_buffer_set_text(eb, c->last_out_body, -1);
+    gtk_text_buffer_get_end_iter(eb, &end);
+    gtk_text_buffer_place_cursor(eb, &end);
+    gtk_widget_show(c->edit_bar);
+}
+
+static void on_edit_cancel(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    (void)b;
+    edit_stop(c);
+    gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry)),
+                             "", -1);
+    gtk_widget_grab_focus(c->entry);
 }
 
 static void send_current(Conv *c)
@@ -214,6 +300,14 @@ static void send_current(Conv *c)
         g_free(text);
         return;
     }
+    if (c->edit_id && !g_strcmp0(text, c->last_out_body) &&
+        !g_strcmp0(c->edit_id, c->last_out_id)) {
+        /* sin cambios: no hay nada que corregir */
+        edit_stop(c);
+        gtk_text_buffer_set_text(eb, "", -1);
+        g_free(text);
+        return;
+    }
     if (c->room) {
         if (!core_muc_joined(c->bare)) {
             msgview_info(c->mv, "No estás dentro del grupo: el mensaje no se envió.",
@@ -221,17 +315,35 @@ static void send_current(Conv *c)
             g_free(text);
             return;
         }
-        /* el grupo nos devuelve el mensaje: se muestra cuando vuelve */
-        if (core_muc_send(c->bare, text))
+        /* el grupo nos devuelve el mensaje (o la corrección): se muestra
+           cuando vuelve */
+        if (core_muc_send(c->bare, text, c->edit_id)) {
             gtk_text_buffer_set_text(eb, "", -1);
+            edit_stop(c);
+        }
     } else {
-        id = core_send_message(c->bare, text);
-        if (id) {
+        char *orig = g_strdup(c->edit_id);
+        id = core_send_message(c->bare, text, orig);
+        if (id && orig) {
+            char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, id);
+            history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
+            msgview_correct(c->mv, r1, r2, text);
+            remember_out(c, orig, text);
+            g_free(r1);
+            g_free(r2);
+            gtk_text_buffer_set_text(eb, "", -1);
+            edit_stop(c);
+        } else if (id) {
             gint64 now = g_get_real_time() / G_USEC_PER_SEC;
-            history_add(app_account_jid(), c->bare, NULL, TRUE, now, text, id);
-            show_msg(c, TRUE, now, NULL, text, FALSE, FALSE);
+            char *mid = g_strdup(id);
+            history_add(app_account_jid(), c->bare, NULL, TRUE, now, text,
+                        mid, mid);
+            show_msg(c, TRUE, now, NULL, text, FALSE, FALSE, mid, 0, FALSE);
+            remember_out(c, mid, text);
+            g_free(mid);
             gtk_text_buffer_set_text(eb, "", -1);
         }
+        g_free(orig);
     }
     msgview_scroll_end(c->mv);
     g_free(text);
@@ -257,6 +369,19 @@ static gboolean on_entry_key(GtkWidget *w, GdkEventKey *ev, gpointer ud)
     if ((ev->keyval == GDK_Return || ev->keyval == GDK_KP_Enter) &&
         !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK))) {
         send_current(c);
+        return TRUE;
+    }
+    /* ↑ con la entrada vacía: corregir el último mensaje enviado */
+    if ((ev->keyval == GDK_Up || ev->keyval == GDK_KP_Up) &&
+        !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK | GDK_MOD1_MASK)) &&
+        c->last_out_id && !c->edit_id &&
+        gtk_text_buffer_get_char_count(
+            gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry))) == 0) {
+        edit_start(c);
+        return TRUE;
+    }
+    if (ev->keyval == GDK_Escape && c->edit_id) {
+        on_edit_cancel(NULL, c);
         return TRUE;
     }
     if ((ev->keyval == GDK_w || ev->keyval == GDK_W) &&
@@ -558,7 +683,32 @@ static Conv *conv_new(const char *bare)
         gtk_image_new_from_stock(GTK_STOCK_GO_FORWARD, GTK_ICON_SIZE_BUTTON));
     g_signal_connect(send, "clicked", G_CALLBACK(on_send_clicked), c);
     gtk_box_pack_start(GTK_BOX(entry_row), send, FALSE, FALSE, 0);
-    gtk_paned_pack2(GTK_PANED(main_vb), entry_row, FALSE, FALSE);
+    {
+        /* barra "Corrigiendo…" sobre la entrada */
+        GtkWidget *col = gtk_vbox_new(FALSE, 2), *lbl, *cancel;
+        c->edit_bar = gtk_hbox_new(FALSE, 6);
+        lbl = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(lbl),
+            "<small><b>\342\234\216 Corrigiendo el último mensaje</b>"
+            "  (Enter para enviar, Esc para cancelar)</small>");
+        gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
+        cancel = gtk_button_new();
+        gtk_button_set_relief(GTK_BUTTON(cancel), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(cancel), FALSE);
+        gtk_container_add(GTK_CONTAINER(cancel),
+            gtk_image_new_from_stock(GTK_STOCK_CLOSE, GTK_ICON_SIZE_MENU));
+        gtk_widget_set_tooltip_text(cancel, "Cancelar la corrección");
+        g_signal_connect(cancel, "clicked", G_CALLBACK(on_edit_cancel), c);
+        gtk_box_pack_start(GTK_BOX(c->edit_bar), lbl, TRUE, TRUE, 4);
+        gtk_box_pack_start(GTK_BOX(c->edit_bar), cancel, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(col), c->edit_bar, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(col), entry_row, TRUE, TRUE, 0);
+        /* oculta hasta que se corrija algo (show_all no la muestra) */
+        gtk_widget_show_all(c->edit_bar);
+        gtk_widget_hide(c->edit_bar);
+        gtk_widget_set_no_show_all(c->edit_bar, TRUE);
+        gtk_paned_pack2(GTK_PANED(main_vb), col, FALSE, FALSE);
+    }
 
     if (c->room) {
         paned = gtk_hpaned_new();
@@ -643,24 +793,79 @@ static void count_unread(Conv *c)
         gtk_window_set_urgency_hint(GTK_WINDOW(W.win), TRUE);
 }
 
-void chat_incoming(const char *bare, const char *resource, const char *body,
-                   gboolean outgoing, gint64 ts, const char *id)
+void chat_incoming(const CoreMsg *m)
 {
     Conv *c;
     gboolean existed;
-    (void)resource;
+    const char *acc = app_account_jid();
 
-    existed = get_conv(bare, FALSE) != NULL;
-    if (!existed && !outgoing)
-        chat_open(bare, FALSE); /* carga el historial previo */
-    if (!history_add(app_account_jid(), bare, NULL, outgoing, ts, body, id))
+    c = get_conv(m->peer, FALSE);
+    /* XEP-0308: corrección de un mensaje anterior del mismo remitente */
+    if (m->replace_id) {
+        gboolean in_db = history_correct(acc, m->peer, NULL, m->outgoing,
+                                         m->replace_id, m->body);
+        gboolean in_view = FALSE;
+        if (c) {
+            char *r1 = msg_ref(c, m->outgoing, NULL, m->replace_id);
+            char *r2 = msg_ref(c, m->outgoing, NULL, m->id);
+            in_view = msgview_correct(c->mv, r1, r2, m->body);
+            g_free(r1);
+            g_free(r2);
+            if (m->outgoing && !g_strcmp0(c->last_out_id, m->replace_id))
+                remember_out(c, m->replace_id, m->body);
+        }
+        if (in_db || in_view)
+            return;
+        /* no tenemos el original: se muestra como mensaje nuevo */
+    }
+
+    existed = c != NULL;
+    if (!existed && !m->outgoing)
+        chat_open(m->peer, FALSE); /* carga el historial previo */
+    if (!history_add(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
+                     m->id))
         return;
-    c = get_conv(bare, FALSE);
+    c = get_conv(m->peer, FALSE);
     if (!c)
         return; /* enviado desde otro dispositivo: queda en el historial */
-    show_msg(c, outgoing, ts, NULL, body, FALSE, FALSE);
-    if (!outgoing)
+    show_msg(c, m->outgoing, m->ts, NULL, m->body, FALSE, FALSE, m->id, 0,
+             m->replace_id != NULL);
+    if (m->outgoing) {
+        remember_out(c, m->id, m->body);
+    } else {
+        if (m->markable && m->id) {
+            g_free(c->last_markable);
+            c->last_markable = g_strdup(m->id);
+            if (is_watching(c))
+                send_displayed(c);
+        }
         count_unread(c);
+    }
+}
+
+void chat_receipt(const char *bare, const char *id, int level,
+                  gboolean outgoing)
+{
+    Conv *c = get_conv(bare, FALSE);
+    int status = level >= 2 ? MSG_READ : MSG_RECEIVED;
+    if (outgoing) {
+        /* lo leímos en otro dispositivo */
+        if (level >= 2 && c) {
+            if (c->unread)
+                set_unread(c, 0);
+            if (!g_strcmp0(c->last_markable, id)) {
+                g_free(c->last_markable);
+                c->last_markable = NULL;
+            }
+        }
+        return;
+    }
+    history_set_status(app_account_jid(), bare, id, status, level >= 2);
+    if (c) {
+        char *ref = msg_ref(c, TRUE, NULL, id);
+        msgview_set_status(c->mv, ref, status, level >= 2);
+        g_free(ref);
+    }
 }
 
 void chat_error(const char *bare, const char *text)
@@ -787,13 +992,29 @@ void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
 }
 
 void chat_muc_message(const char *room, const char *nick, const char *body,
-                      gint64 ts, const char *id, gboolean own, gboolean priv)
+                      gint64 ts, const char *id, const char *msg_id,
+                      const char *replace_id, gboolean own, gboolean priv)
 {
-    Conv *c;
-    if (!history_add(app_account_jid(), room, *nick ? nick : NULL, own, ts,
-                     body, id))
+    Conv *c = get_conv(room, FALSE);
+    const char *acc = app_account_jid();
+
+    if (replace_id && *nick) {
+        gboolean in_db = history_correct(acc, room, nick, own, replace_id, body);
+        gboolean in_view = FALSE;
+        if (c) {
+            char *r1 = msg_ref(c, own, nick, replace_id);
+            char *r2 = msg_ref(c, own, nick, msg_id);
+            in_view = msgview_correct(c->mv, r1, r2, body);
+            g_free(r1);
+            g_free(r2);
+            if (own && !g_strcmp0(c->last_out_id, replace_id))
+                remember_out(c, replace_id, body);
+        }
+        if (in_db || in_view)
+            return;
+    }
+    if (!history_add(acc, room, *nick ? nick : NULL, own, ts, body, id, msg_id))
         return;
-    c = get_conv(room, FALSE);
     if (!c) {
         /* sin pestaña abierta: queda en el historial y el grupo se marca
            en negrita en la lista, sin abrir pestañas solas */
@@ -808,7 +1029,10 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
     if (!*nick)
         msgview_info(c->mv, body, MSG_INFO);   /* aviso de la sala */
     else
-        show_msg(c, own, ts, nick, body, FALSE, priv);
+        show_msg(c, own, ts, nick, body, FALSE, priv, msg_id, 0,
+                 replace_id != NULL);
+    if (own && !priv)
+        remember_out(c, msg_id, body);
     if (!own)
         count_unread(c);
 }

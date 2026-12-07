@@ -55,8 +55,9 @@ const char *groups_name(const char *room);
 GtkWidget *chat_panel_create(GtkWidget *toplevel);
 void chat_open(const char *bare, gboolean focus);
 void chat_close(const char *bare);
-void chat_incoming(const char *bare, const char *resource, const char *body,
-                   gboolean outgoing, gint64 ts, const char *id);
+void chat_incoming(const CoreMsg *m);
+void chat_receipt(const char *bare, const char *id, int level,
+                  gboolean outgoing);
 void chat_error(const char *bare, const char *text);
 void chat_presence_changed(const char *bare);
 void chat_state_changed(CoreState st);
@@ -67,7 +68,8 @@ void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
                        const char *role, const char *affil,
                        const char *real_jid, gboolean gone);
 void chat_muc_message(const char *room, const char *nick, const char *body,
-                      gint64 ts, const char *id, gboolean own, gboolean priv);
+                      gint64 ts, const char *id, const char *msg_id,
+                      const char *replace_id, gboolean own, gboolean priv);
 void chat_muc_subject(const char *room, const char *nick, const char *subject);
 
 /* ---- ui_dialogs.c ---- */
