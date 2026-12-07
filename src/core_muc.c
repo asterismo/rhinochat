@@ -217,6 +217,195 @@ const char *core_muc_real_jid(const char *room, const char *nick)
     return o ? o->jid : NULL;
 }
 
+/* ------------------------------------------------------------------ */
+/* administración                                                      */
+
+static Occupant *occ_get(MucRoom *r, const char *nick)
+{
+    return r && nick ? g_hash_table_lookup(r->occ, nick) : NULL;
+}
+
+const char *core_muc_role(const char *room, const char *nick)
+{
+    Occupant *o = occ_get(room_get(room), nick);
+    return o && o->role ? o->role : "none";
+}
+
+const char *core_muc_affil(const char *room, const char *nick)
+{
+    Occupant *o = occ_get(room_get(room), nick);
+    return o && o->affil ? o->affil : "none";
+}
+
+const char *core_muc_own_role(const char *room)
+{
+    MucRoom *r = room_get(room);
+    return r && r->joined ? core_muc_role(room, r->nick) : "none";
+}
+
+const char *core_muc_own_affil(const char *room)
+{
+    MucRoom *r = room_get(room);
+    return r && r->joined ? core_muc_affil(room, r->nick) : "none";
+}
+
+typedef struct {
+    char *room, *affil;
+    MucAdminFn fn;
+    MucListFn lfn;
+    gpointer ud;
+} AdminReq;
+
+static void admin_req_free(gpointer p)
+{
+    AdminReq *a = p;
+    g_free(a->room);
+    g_free(a->affil);
+    g_free(a);
+}
+
+/* traduce los errores habituales de la sala */
+static char *admin_error(xmpp_stanza_t *st)
+{
+    char *t = stanza_error_text(st), *r;
+    if (strstr(t, "forbidden") || strstr(t, "not-allowed"))
+        r = g_strdup("no tenés permiso para hacer eso");
+    else if (strstr(t, "not-acceptable"))
+        r = g_strdup("el grupo no lo acepta (¿quedaría sin dueño?)");
+    else if (strstr(t, "item-not-found"))
+        r = g_strdup("no se encontró a esa persona o al grupo");
+    else if (strstr(t, "conflict"))
+        r = g_strdup("conflicto con el estado actual");
+    else
+        r = g_strdup(t);
+    g_free(t);
+    return r;
+}
+
+static int admin_result(xmpp_stanza_t *st, gpointer data)
+{
+    AdminReq *a = data;
+    char *err = NULL;
+    if (g_strcmp0(xmpp_stanza_get_type(st), "result"))
+        err = admin_error(st);
+    if (a->fn)
+        a->fn(a->room, err, a->ud);
+    g_free(err);
+    return 0;
+}
+
+static void admin_iq(const char *room, xmpp_stanza_t *item, const char *ns,
+                     const char *type, IqFn fn, AdminReq *a)
+{
+    xmpp_stanza_t *iq = xmpp_iq_new(C.ctx, type, NULL);
+    xmpp_stanza_t *q = el("query", ns);
+    char *id = new_id();
+    xmpp_stanza_set_id(iq, id);
+    xmpp_stanza_set_to(iq, room);
+    add_child_release(q, item);
+    add_child_release(iq, q);
+    send_iq(iq, fn, a, admin_req_free);
+    g_free(id);
+}
+
+static AdminReq *admin_req(const char *room, MucAdminFn fn, gpointer ud)
+{
+    AdminReq *a = g_new0(AdminReq, 1);
+    a->room = g_strdup(room);
+    a->fn = fn;
+    a->ud = ud;
+    return a;
+}
+
+void core_muc_set_role(const char *room, const char *nick, const char *role,
+                       const char *reason, MucAdminFn fn, gpointer ud)
+{
+    xmpp_stanza_t *item = el("item", NULL);
+    xmpp_stanza_set_attribute(item, "nick", nick);
+    xmpp_stanza_set_attribute(item, "role", role);
+    if (reason && *reason)
+        add_text_child(item, "reason", reason);
+    admin_iq(room, item, NS_MUC_ADMIN, "set", admin_result,
+             admin_req(room, fn, ud));
+}
+
+void core_muc_set_affil(const char *room, const char *jid, const char *affil,
+                        const char *reason, MucAdminFn fn, gpointer ud)
+{
+    xmpp_stanza_t *item = el("item", NULL);
+    xmpp_stanza_set_attribute(item, "jid", jid);
+    xmpp_stanza_set_attribute(item, "affiliation", affil);
+    if (reason && *reason)
+        add_text_child(item, "reason", reason);
+    admin_iq(room, item, NS_MUC_ADMIN, "set", admin_result,
+             admin_req(room, fn, ud));
+}
+
+static int list_result(xmpp_stanza_t *st, gpointer data)
+{
+    AdminReq *a = data;
+    GPtrArray *jids = g_ptr_array_new_with_free_func(g_free);
+    GPtrArray *reasons = g_ptr_array_new_with_free_func(g_free);
+    char *err = NULL;
+    if (g_strcmp0(xmpp_stanza_get_type(st), "result")) {
+        err = admin_error(st);
+    } else {
+        xmpp_stanza_t *q = xmpp_stanza_get_child_by_ns(st, NS_MUC_ADMIN), *c;
+        for (c = q ? xmpp_stanza_get_children(q) : NULL; c;
+             c = xmpp_stanza_get_next(c)) {
+            const char *j = xmpp_stanza_get_attribute(c, "jid");
+            if (g_strcmp0(xmpp_stanza_get_name(c), "item") || !j)
+                continue;
+            g_ptr_array_add(jids, g_strdup(j));
+            g_ptr_array_add(reasons, child_text(c, "reason"));
+        }
+    }
+    g_ptr_array_add(jids, NULL);
+    g_ptr_array_add(reasons, NULL);
+    if (a->lfn)
+        a->lfn(a->room, a->affil, (char **)jids->pdata,
+               (char **)reasons->pdata, err, a->ud);
+    g_ptr_array_free(jids, TRUE);
+    g_ptr_array_free(reasons, TRUE);
+    g_free(err);
+    return 0;
+}
+
+void core_muc_get_list(const char *room, const char *affil, MucListFn fn,
+                       gpointer ud)
+{
+    xmpp_stanza_t *item = el("item", NULL);
+    AdminReq *a = admin_req(room, NULL, ud);
+    a->lfn = fn;
+    a->affil = g_strdup(affil);
+    xmpp_stanza_set_attribute(item, "affiliation", affil);
+    admin_iq(room, item, NS_MUC_ADMIN, "get", list_result, a);
+}
+
+void core_muc_set_subject(const char *room, const char *subject)
+{
+    MucRoom *r = room_get(room);
+    xmpp_stanza_t *m;
+    char *id;
+    if (!r || !r->joined || C.state != CORE_CONNECTED)
+        return;
+    id = new_id();
+    m = xmpp_message_new(C.ctx, "groupchat", r->room, id);
+    add_text_child(m, "subject", subject ? subject : "");
+    send_release(m);
+    g_free(id);
+}
+
+void core_muc_destroy(const char *room, const char *reason, MucAdminFn fn,
+                      gpointer ud)
+{
+    xmpp_stanza_t *d = el("destroy", NULL);
+    if (reason && *reason)
+        add_text_child(d, "reason", reason);
+    admin_iq(room, d, NS_MUC_OWNER, "set", admin_result,
+             admin_req(room, fn, ud));
+}
+
 /* sala recién creada: aceptamos la configuración por defecto ("instant room") */
 static void configure_instant(MucRoom *r)
 {
@@ -302,12 +491,27 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
         if (g_hash_table_remove(r->occ, nick) && C.cb.muc_occupant)
             C.cb.muc_occupant(r->room, nick, SHOW_OFFLINE, NULL, NULL, NULL,
                               TRUE);
+        if (!self && C.cb.muc_notice &&
+            (has_status(x, "307") || has_status(x, "301"))) {
+            xmpp_stanza_t *rs = item ? xmpp_stanza_get_child_by_name(item, "reason") : NULL;
+            char *reason = rs ? xmpp_stanza_get_text(rs) : NULL;
+            char *t = g_strdup_printf("%s fue %s del grupo%s%s", nick,
+                                      has_status(x, "301") ? "baneado/a"
+                                                           : "echado/a",
+                                      reason ? ": " : "", reason ? reason : "");
+            C.cb.muc_notice(r->room, t);
+            g_free(t);
+            if (reason)
+                xmpp_free(C.ctx, reason);
+        }
         if (self && !has_status(x, "303")) {
             const char *why = NULL;
-            if (has_status(x, "307"))
-                why = "Te expulsaron del grupo";
+            if (xmpp_stanza_get_child_by_name(x ? x : st, "destroy"))
+                why = "El grupo fue eliminado";
+            else if (has_status(x, "307"))
+                why = "Te echaron del grupo";
             else if (has_status(x, "301"))
-                why = "Te bloquearon en el grupo";
+                why = "Te banearon del grupo";
             if (why)
                 r->want = FALSE;
             room_left(r, why);
@@ -325,6 +529,21 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
             o->role = g_strdup(xmpp_stanza_get_attribute(item, "role"));
             o->affil = g_strdup(xmpp_stanza_get_attribute(item, "affiliation"));
             o->jid = j ? bare_of(j) : NULL;
+        }
+        {
+            Occupant *prev = g_hash_table_lookup(r->occ, nick);
+            if (prev && r->joined && C.cb.muc_notice &&
+                (g_strcmp0(prev->role, o->role) ||
+                 g_strcmp0(prev->affil, o->affil))) {
+                char *t = g_strdup_printf("%s ahora es %s", self ? "Vos" : nick,
+                    !g_strcmp0(o->affil, "owner") ? "dueño/a" :
+                    !g_strcmp0(o->affil, "admin") ? "administrador/a" :
+                    !g_strcmp0(o->role, "moderator") ? "moderador/a" :
+                    !g_strcmp0(o->role, "visitor") ? "visitante (sin voz)" :
+                    !g_strcmp0(o->affil, "member") ? "miembro" : "participante");
+                C.cb.muc_notice(r->room, t);
+                g_free(t);
+            }
         }
         g_hash_table_replace(r->occ, g_strdup(nick), o);
         if (C.cb.muc_occupant)

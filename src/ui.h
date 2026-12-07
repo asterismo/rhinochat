@@ -51,6 +51,19 @@ void groups_update(const char *room);
 void groups_bookmark(const char *room, const char *name, const char *nick,
                      gboolean autojoin, gboolean removed);
 gboolean groups_has(const char *room);
+void groups_join(const char *room);          /* entra y abre la pestaña */
+void groups_leave(const char *room);         /* sale y deja de entrar solo */
+gboolean groups_autojoin(const char *room);
+void groups_set_autojoin(const char *room, gboolean on);
+
+/* ---- ui_groupadmin.c: opciones y administración de grupos ---- */
+/* para "deactivate" de un menú emergente: GTK2 emite deactivate antes que
+   el activate del ítem elegido, así que se destruye recién en un idle */
+void menu_destroy_later(GtkWidget *menu, gpointer ud);
+void groupadmin_room_menu(const char *room, guint button, guint32 time);
+void groupadmin_occupant_menu(const char *room, const char *nick,
+                              guint button, guint32 time);
+void groupadmin_lists(const char *room);
 const char *groups_name(const char *room);
 
 /* ---- ui_chat.c: conversaciones ---- */
@@ -73,6 +86,9 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
                       gint64 ts, const char *id, const char *msg_id,
                       const char *replace_id, gboolean own, gboolean priv);
 void chat_muc_subject(const char *room, const char *nick, const char *subject);
+void chat_muc_notice(const char *room, const char *text);
+/* aviso en la pestaña del grupo (si está abierta) */
+void chat_room_info(const char *room, const char *text, gboolean error);
 
 /* ---- ui_dialogs.c ---- */
 void dialog_account(gboolean connect_after);

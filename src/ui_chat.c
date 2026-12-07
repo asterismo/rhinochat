@@ -130,10 +130,12 @@ static void update_header(Conv *c)
         if (!core_muc_joined(c->bare))
             st = g_strdup("No estás dentro del grupo");
         else if (subj && *subj)
-            st = g_strdup_printf("%s  ·  %d participantes", subj,
-                                 core_muc_count(c->bare));
+            st = g_strdup_printf("%s  ·  %d participante%s", subj,
+                                 core_muc_count(c->bare),
+                                 core_muc_count(c->bare) == 1 ? "" : "s");
         else
-            st = g_strdup_printf("%d participantes", core_muc_count(c->bare));
+            st = g_strdup_printf("%d participante%s", core_muc_count(c->bare),
+                                 core_muc_count(c->bare) == 1 ? "" : "s");
         head = avatar_get(c->bare, conv_name(c), HEAD_AVATAR);
         tab = avatar_get(c->bare, conv_name(c), 16);
     } else {
@@ -492,8 +494,7 @@ static gboolean on_occ_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
     Conv *c = ud;
     GtkTreePath *p;
     GtkTreeIter it;
-    char *nick, *key;
-    const char *real;
+    char *nick;
     if (ev->button != 3 || ev->type != GDK_BUTTON_PRESS ||
         !gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (int)ev->x, (int)ev->y,
                                        &p, NULL, NULL, NULL))
@@ -501,13 +502,7 @@ static gboolean on_occ_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
     gtk_tree_model_get_iter(GTK_TREE_MODEL(c->occ), &it, p);
     gtk_tree_path_free(p);
     gtk_tree_model_get(GTK_TREE_MODEL(c->occ), &it, O_NICK, &nick, -1);
-    real = core_muc_real_jid(c->bare, nick);
-    key = g_strdup_printf("%s/%s", c->bare, nick);
-    if (real)
-        profile_show(real, NULL);
-    else
-        profile_show(NULL, key);
-    g_free(key);
+    groupadmin_occupant_menu(c->bare, nick, ev->button, ev->time);
     g_free(nick);
     return TRUE;
 }
@@ -534,7 +529,7 @@ static GtkWidget *build_occupants(Conv *c)
     gtk_tree_view_column_pack_start(col, r, TRUE);
     gtk_tree_view_column_add_attribute(col, r, "markup", O_MARKUP);
     gtk_tree_view_append_column(GTK_TREE_VIEW(tv), col);
-    gtk_widget_set_tooltip_text(tv, "Doble clic: mencionar · Clic derecho: información");
+    gtk_widget_set_tooltip_text(tv, "Doble clic: mencionar · Clic derecho: información y administración");
     g_signal_connect(tv, "row-activated", G_CALLBACK(on_occ_activated), c);
     g_signal_connect(tv, "button-press-event", G_CALLBACK(on_occ_press), c);
     sw = gtk_scrolled_window_new(NULL, NULL);
@@ -624,6 +619,15 @@ static void fill_occ(const char *nick, PresenceShow show, const char *role,
     chat_muc_occupant(ud, nick, show, role, affil, real_jid, FALSE);
 }
 
+static gboolean on_room_options(GtkWidget *w, GdkEventButton *ev, gpointer ud)
+{
+    Conv *c = ud;
+    (void)w;
+    if (ev->button == 1)
+        groupadmin_room_menu(c->bare, ev->button, ev->time);
+    return TRUE;
+}
+
 static Conv *conv_new(const char *bare)
 {
     Conv *c = g_new0(Conv, 1);
@@ -658,6 +662,14 @@ static Conv *conv_new(const char *bare)
     gtk_box_pack_start(GTK_BOX(htext), c->head_name, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(head), htext, TRUE, TRUE, 0);
+    if (c->room) {
+        GtkWidget *ob = gtk_button_new_with_label("Opciones \342\226\276");
+        gtk_button_set_relief(GTK_BUTTON(ob), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(ob), FALSE);
+        gtk_widget_set_tooltip_text(ob, "Opciones y administración del grupo");
+        g_signal_connect(ob, "button-press-event", G_CALLBACK(on_room_options), c);
+        gtk_box_pack_start(GTK_BOX(head), ob, FALSE, FALSE, 0);
+    }
     gtk_box_pack_start(GTK_BOX(vbox), head, FALSE, FALSE, 0);
 
     /* mensajes arriba, entrada abajo */
@@ -1043,6 +1055,18 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
         remember_out(c, msg_id, body);
     if (!own)
         count_unread(c);
+}
+
+void chat_muc_notice(const char *room, const char *text)
+{
+    chat_room_info(room, text, FALSE);
+}
+
+void chat_room_info(const char *room, const char *text, gboolean error)
+{
+    Conv *c = get_conv(room, FALSE);
+    if (c)
+        msgview_info(c->mv, text, error ? MSG_ERROR : MSG_INFO);
 }
 
 void chat_muc_subject(const char *room, const char *nick, const char *subject)

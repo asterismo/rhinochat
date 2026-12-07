@@ -244,6 +244,7 @@ int main(int argc, char **argv)
     cb.muc_state = chat_muc_state;
     cb.muc_occupant = chat_muc_occupant;
     cb.muc_message = chat_muc_message;
+    cb.muc_notice = chat_muc_notice;
     cb.muc_subject = chat_muc_subject;
     cb.bookmark = groups_bookmark;
     core_init(&cb, debug);

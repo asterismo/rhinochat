@@ -373,7 +373,8 @@ void groups_update(const char *room)
         second = g_markup_escape_text(one, -1);
         g_free(one);
     } else
-        second = g_strdup_printf("%d participantes", core_muc_count(room));
+        second = g_strdup_printf("%d participante%s", core_muc_count(room),
+                                 core_muc_count(room) == 1 ? "" : "s");
     markup = g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
                              name, second);
     sortname = g_utf8_casefold(groups_name(room), -1);
@@ -781,22 +782,18 @@ static void ctx_remove(GtkMenuItem *mi, gpointer ud)
     gtk_widget_destroy(d);
 }
 
-static void ctx_join(GtkMenuItem *mi, gpointer ud)
+void groups_join(const char *room)
 {
-    const char *room = menu_jid(mi);
     Room *r = g_hash_table_lookup(B.rooms, room);
     char *def = app_default_nick();
-    (void)ud;
     core_muc_join(room, r && r->nick ? r->nick : def, NULL);
     g_free(def);
     chat_open(room, TRUE);
 }
 
-static void ctx_leave(GtkMenuItem *mi, gpointer ud)
+void groups_leave(const char *room)
 {
-    const char *room = menu_jid(mi);
     Room *r = g_hash_table_lookup(B.rooms, room);
-    (void)ud;
     core_muc_leave(room);
     if (r && r->autojoin) {
         /* que no vuelva a entrar solo al reconectar */
@@ -807,12 +804,20 @@ static void ctx_leave(GtkMenuItem *mi, gpointer ud)
     groups_update(room);
 }
 
-static void ctx_forget(GtkMenuItem *mi, gpointer ud)
+gboolean groups_autojoin(const char *room)
 {
-    char *room = g_strdup(menu_jid(mi));
-    (void)ud;
-    groups_forget(room);
-    g_free(room);
+    Room *r = g_hash_table_lookup(B.rooms, room);
+    return r && r->autojoin;
+}
+
+void groups_set_autojoin(const char *room, gboolean on)
+{
+    Room *r = g_hash_table_lookup(B.rooms, room);
+    if (!r)
+        return;
+    r->autojoin = on;
+    store_room_set(room, r->nick, r->name, on);
+    core_bookmark_set(room, r->name, r->nick, on);
 }
 
 static GtkWidget *menu_item(GtkWidget *menu, const char *stock,
@@ -846,25 +851,21 @@ static gboolean popup_for(GtkWidget *w, GdkEventButton *ev, GtkTreeModel *m,
     gtk_tree_path_free(path);
     if (!jid)
         return TRUE;
+    if (rooms) {
+        groupadmin_room_menu(jid, ev->button, ev->time);
+        g_free(jid);
+        return TRUE;
+    }
     menu = gtk_menu_new();
     g_object_set_data_full(G_OBJECT(menu), "jid", jid, g_free);
-    if (!rooms) {
+    {
         menu_item(menu, GTK_STOCK_EDIT, "_Enviar mensaje", G_CALLBACK(ctx_message), TRUE);
         menu_item(menu, GTK_STOCK_INFO, "_Ver información", G_CALLBACK(ctx_info), online);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
         menu_item(menu, GTK_STOCK_REMOVE, "_Quitar contacto", G_CALLBACK(ctx_remove), online);
-    } else {
-        gboolean in = core_muc_joined(jid);
-        menu_item(menu, GTK_STOCK_EDIT, "_Abrir", G_CALLBACK(ctx_message), TRUE);
-        if (in)
-            menu_item(menu, GTK_STOCK_DISCONNECT, "_Salir del grupo", G_CALLBACK(ctx_leave), online);
-        else
-            menu_item(menu, GTK_STOCK_CONNECT, "_Entrar", G_CALLBACK(ctx_join), online);
-        gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-        menu_item(menu, GTK_STOCK_REMOVE, "_Quitar de la lista", G_CALLBACK(ctx_forget), TRUE);
     }
     gtk_widget_show_all(menu);
-    g_signal_connect(menu, "deactivate", G_CALLBACK(gtk_widget_destroy), NULL);
+    g_signal_connect(menu, "deactivate", G_CALLBACK(menu_destroy_later), NULL);
     gtk_menu_popup(GTK_MENU(menu), NULL, NULL, NULL, NULL, ev->button, ev->time);
     return TRUE;
 }

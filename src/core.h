@@ -102,6 +102,8 @@ typedef struct {
     void (*muc_subject)(const char *room, const char *nick,
                         const char *subject);
     /* marcadores (XEP-0402): lista de grupos guardada en el servidor */
+    /* aviso dentro de un grupo (expulsiones, cambios de rol, etc.) */
+    void (*muc_notice)(const char *room, const char *text);
     void (*bookmark)(const char *room, const char *name, const char *nick,
                      gboolean autojoin, gboolean removed);
 } CoreCallbacks;
@@ -161,6 +163,29 @@ const char *core_muc_real_jid(const char *room, const char *nick);
 typedef void (*MucOccFn)(const char *nick, PresenceShow show, const char *role,
                          const char *affil, const char *real_jid, gpointer ud);
 void core_muc_foreach(const char *room, MucOccFn fn, gpointer ud);
+/* administración (XEP-0045). Las respuestas llegan a fn: error == NULL si
+   salió bien. role: "none" (echar), "visitor", "participant", "moderator".
+   affil: "outcast" (banear), "none", "member", "admin", "owner". */
+typedef void (*MucAdminFn)(const char *room, const char *error, gpointer ud);
+const char *core_muc_own_role(const char *room);
+const char *core_muc_own_affil(const char *room);
+const char *core_muc_role(const char *room, const char *nick);
+const char *core_muc_affil(const char *room, const char *nick);
+void core_muc_set_role(const char *room, const char *nick, const char *role,
+                       const char *reason, MucAdminFn fn, gpointer ud);
+void core_muc_set_affil(const char *room, const char *jid, const char *affil,
+                        const char *reason, MucAdminFn fn, gpointer ud);
+/* lista de una afiliación: fn(room, jids, reasons, error, ud), arrays
+   terminados en NULL (se liberan después de la llamada) */
+typedef void (*MucListFn)(const char *room, const char *affil,
+                          char **jids, char **reasons, const char *error,
+                          gpointer ud);
+void core_muc_get_list(const char *room, const char *affil, MucListFn fn,
+                       gpointer ud);
+void core_muc_set_subject(const char *room, const char *subject);
+/* eliminar el grupo para todos (sólo el dueño) */
+void core_muc_destroy(const char *room, const char *reason, MucAdminFn fn,
+                      gpointer ud);
 void core_bookmark_set(const char *room, const char *name, const char *nick,
                        gboolean autojoin);
 void core_bookmark_remove(const char *room);
