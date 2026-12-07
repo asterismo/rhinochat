@@ -17,6 +17,15 @@ ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-deprecated-declarations \
            $(shell pkg-config --cflags $(PKGS))
 ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 
+# Si falta alguna dependencia, avisar claro antes de compilar
+# (si no, pkg-config falla entero y el error aparece en un header de GLib)
+ifeq ($(filter clean dist,$(MAKECMDGOALS)),)
+MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
+ifneq ($(strip $(MISSING)),)
+$(error Falta: $(MISSING)-- en Slackware 15, libstrophe se instala desde SlackBuilds.org (libraries/libstrophe); ver README)
+endif
+endif
+
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c

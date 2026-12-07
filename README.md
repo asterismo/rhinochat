@@ -65,6 +65,18 @@ poca memoria.
 
 ## Compilar e instalar
 
+Primero libstrophe, desde SlackBuilds.org:
+
+```sh
+cd /tmp
+wget https://slackbuilds.org/slackbuilds/15.0/libraries/libstrophe.tar.gz
+tar xzf libstrophe.tar.gz && cd libstrophe
+. ./libstrophe.info && wget "$DOWNLOAD"
+su -c "./libstrophe.SlackBuild && installpkg /tmp/libstrophe-*_SBo.tgz"
+```
+
+Después RhinoChat:
+
 ```sh
 make
 sudo make install            # /usr/bin/rhinochat + entrada en el menú
