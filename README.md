@@ -31,6 +31,30 @@ poca memoria.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Adjuntos**
+- Los audios se escuchan dentro del globo: ▶/⏸, barra para moverse y
+  duración. Suena uno a la vez.
+- Las imágenes se ven en miniatura y los **GIF se animan solos**, como
+  stickers. Clic para abrir en grande; clic derecho para guardar o copiar
+  el enlace.
+- Videos y otros archivos (PDF, ZIP…) aparecen como una tarjeta: clic
+  para bajarlos y abrirlos.
+- Para enviar: el botón de adjuntar junto a Enviar, o arrastrar archivos a
+  la conversación. Usa el HTTP File Upload de tu servidor (XEP-0363) y
+  avisa si el archivo supera el máximo que acepta.
+- Los adjuntos se bajan solos en grupos y de tus contactos. Los de
+  desconocidos esperan un clic, porque bajarlos les revela tu dirección IP.
+  Se guardan en `~/.cache/rhinochat/files`.
+
+**Administración de grupos**
+- Clic derecho sobre un participante: echar, banear (con motivo), dar o
+  quitar la voz, y hacer o quitar moderador, miembro, administrador o
+  dueño. Solo aparece habilitado lo que tus permisos permiten.
+- Botón **Opciones** en la cabecera del grupo (o clic derecho en las
+  listas): entrar al conectarse, cambiar el tema, listas de baneados,
+  miembros, administradores y dueños (agregar y quitar), salir, quitar de
+  la lista y de los marcadores y, si sos dueño, eliminar el grupo.
+
 **Pestaña Recientes**
 - Junto a Contactos y Grupos, las últimas conversaciones mezcladas y
   ordenadas por el último mensaje, con una vista previa ("Vos: …",
@@ -76,6 +100,9 @@ poca memoria.
 | sqlite     | incluido                    |
 | openssl    | incluido                    |
 | pango/cairo| incluido (viene con GTK2)   |
+| curl       | incluido (descargas y subidas de adjuntos) |
+| gstreamer 1.x + gst-plugins-base | incluidos (audios) |
+| gst-plugins-good / gst-plugins-libav | incluidos (decodificadores; los `.m4a` de Conversations necesitan AAC) |
 | libstrophe | SlackBuilds.org (`libraries/libstrophe`) |
 
 ## Compilar e instalar
@@ -151,9 +178,10 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
    la edición del perfil y notificaciones del sistema (D-Bus)
    configurables por contacto o por grupo: todo, solo menciones o
    silencio.
-2. **Adjuntos** (HTTP Upload, XEP-0363):
-   - imágenes en el chat y GIF animados que se mueven solos, como stickers;
-   - audios que se escuchan dentro del globo (GStreamer) y notas de voz;
+2. **Más sobre mensajes:**
+   - grabar notas de voz;
+   - pegar capturas de pantalla y quitar la ubicación (EXIF) de las fotos
+     antes de enviarlas;
    - retractar mensajes (XEP-0424);
    - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus

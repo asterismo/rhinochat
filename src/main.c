@@ -12,6 +12,7 @@
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
+#include "media.h"
 
 static char *session_password; /* contraseña no guardada en disco */
 static char *account_jid;
@@ -226,6 +227,7 @@ int main(int argc, char **argv)
     }
     refresh_account_jid();
     avatar_init(on_avatar_changed);
+    media_init(&argc, &argv);
 
     memset(&cb, 0, sizeof cb);
     cb.state_changed = on_state;
@@ -264,6 +266,7 @@ int main(int argc, char **argv)
 
     core_shutdown();
     avatar_shutdown();
+    media_shutdown();
     store_close();
     app_set_session_password(NULL);
     g_free(account_jid);

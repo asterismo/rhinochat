@@ -309,6 +309,7 @@ static int roster_result(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     enable_carbons();
     pep_on_connected();
     muc_on_connected();
+    upload_on_connected();
     return 0;
 }
 
@@ -842,6 +843,7 @@ static gboolean after_disconnect(gpointer ud)
     teardown();
     clear_presences();
     muc_on_disconnected();
+    upload_on_disconnected();
     g_clear_pointer(&C.own_bare, g_free);
     set_state(CORE_DISCONNECTED, reason);
 

@@ -35,6 +35,9 @@
 #define NS_MARKERS  "urn:xmpp:chat-markers:0"
 #define NS_CORRECT  "urn:xmpp:message-correct:0"
 #define NS_HINTS    "urn:xmpp:hints"
+#define NS_UPLOAD   "urn:xmpp:http:upload:0"
+#define NS_OOB      "jabber:x:oob"
+#define NS_DISCO_ITEMS "http://jabber.org/protocol/disco#items"
 
 #define CAPS_NODE   "https://github.com/asterismo/rhinochat"
 
@@ -120,5 +123,9 @@ void muc_on_disconnected(void);
 void muc_init(void);
 void muc_free(void);
 void muc_bookmarks_event(xmpp_stanza_t *items);
+
+/* core_upload.c */
+void upload_on_connected(void);
+void upload_on_disconnected(void);
 
 #endif

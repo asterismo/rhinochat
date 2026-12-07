@@ -17,6 +17,7 @@
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
+#include "media.h"
 
 enum {
     COL_ICON,
@@ -565,8 +566,11 @@ static void recent_row(const char *peer, gint64 ts, const char *sender,
     GdkPixbuf *pb;
     (void)ud;
 
-    /* primera línea del último mensaje, con quién lo dijo */
-    one = g_strdup(body ? body : "");
+    /* primera línea del último mensaje, con quién lo dijo (los adjuntos
+       como "Audio", "Imagen"…) */
+    one = media_preview(body);
+    if (!one)
+        one = g_strdup(body ? body : "");
     nl = strchr(one, '\n');
     if (nl)
         *nl = 0;

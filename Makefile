@@ -7,7 +7,7 @@ DATADIR ?= $(PREFIX)/share
 DESTDIR ?=
 
 CC      ?= gcc
-PKGS     = gtk+-2.0 libstrophe sqlite3
+PKGS     = gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0
 CFLAGS  ?= -O2 -g
 # flags propias aparte, para que CFLAGS="..." desde un SlackBuild no las pise
 ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-deprecated-declarations \
@@ -22,13 +22,14 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 ifeq ($(filter clean dist,$(MAKECMDGOALS)),)
 MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
 ifneq ($(strip $(MISSING)),)
-$(error Falta: $(MISSING)-- en Slackware 15, libstrophe se instala desde SlackBuilds.org (libraries/libstrophe); ver README)
+$(error Falta: $(MISSING)-- en Slackware 15 todo viene incluido salvo libstrophe, que se instala desde SlackBuilds.org (libraries/libstrophe); ver README)
 endif
 endif
 
-SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/store.c \
+SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
-      src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c
+      src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
+      src/http.c src/media.c
 OBJ = $(SRC:.c=.o)
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h
 

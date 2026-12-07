@@ -124,6 +124,16 @@ void core_set_presence(PresenceShow show, const char *status);
    replace_id != NULL: corrige ese mensaje anterior (XEP-0308) */
 const char *core_send_message(const char *to_bare, const char *body,
                               const char *replace_id);
+/* subir archivos (XEP-0363). core_upload_max: -1 el servidor no lo
+   ofrece, -2 todavía se está averiguando, 0 sin límite conocido, si no el
+   máximo en bytes. */
+gint64 core_upload_max(void);
+typedef void (*UploadSlotFn)(const char *put_url, const char *get_url,
+                             char **headers, const char *error, gpointer ud);
+void core_upload_slot(const char *filename, gint64 size, const char *ctype,
+                      UploadSlotFn fn, gpointer ud);
+/* manda el enlace de un archivo subido (cuerpo + jabber:x:oob) */
+const char *core_send_file(const char *to, const char *url, gboolean groupchat);
 /* avisa al contacto que leímos hasta su mensaje "id" (XEP-0333) */
 void core_send_displayed(const char *to_bare, const char *id);
 

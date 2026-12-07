@@ -10,6 +10,7 @@
 #include <string.h>
 #include <math.h>
 #include "msgview.h"
+#include "media.h"
 #include "avatar.h"
 #include "store.h"
 
@@ -541,6 +542,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     int day = g_date_time_get_year(dt) * 400 + g_date_time_get_day_of_year(dt);
     gboolean grouped;
     GtkWidget *row, *b, *vb, *body, *tl, *al;
+    MediaKind kind;
     char *tm;
 
     if (day != mv->last_day) {
@@ -580,15 +582,23 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         g_free(col); g_free(esc); g_free(nm);
     }
 
-    body = gtk_label_new(NULL);
-    gtk_label_set_line_wrap(GTK_LABEL(body), TRUE);
-    gtk_label_set_line_wrap_mode(GTK_LABEL(body), PANGO_WRAP_WORD_CHAR);
-    gtk_label_set_selectable(GTK_LABEL(body), TRUE);
-    gtk_widget_set_can_focus(body, FALSE);
-    gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
-    g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
-    set_body(mv, body, m->body, m->name);
-    gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);
+    kind = media_kind(m->body);
+    if (kind != MEDIA_NONE) {
+        /* adjunto: imagen, audio o archivo en lugar del enlace */
+        GtkWidget *mw = media_widget(m->body, kind, m->autoload || m->outgoing);
+        gtk_box_pack_start(GTK_BOX(vb), mw, FALSE, FALSE, 2);
+        body = NULL;
+    } else {
+        body = gtk_label_new(NULL);
+        gtk_label_set_line_wrap(GTK_LABEL(body), TRUE);
+        gtk_label_set_line_wrap_mode(GTK_LABEL(body), PANGO_WRAP_WORD_CHAR);
+        gtk_label_set_selectable(GTK_LABEL(body), TRUE);
+        gtk_widget_set_can_focus(body, FALSE);
+        gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
+        g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
+        set_body(mv, body, m->body, m->name);
+        gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);
+    }
 
     tm = g_date_time_format(dt, "%H:%M");
     tl = gtk_label_new(NULL);

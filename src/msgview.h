@@ -21,6 +21,7 @@ typedef struct {
     const char *ref;      /* identifica el mensaje (correcciones, recibos) */
     int status;           /* enviados: 0 enviado, 1 recibido, 2 leído */
     gboolean edited;      /* corregido (XEP-0308) */
+    gboolean autoload;    /* adjuntos: bajarlos solos (remitente conocido) */
 } MsgItem;
 
 typedef enum { MSG_INFO, MSG_ERROR } MsgInfoKind;

@@ -8,10 +8,13 @@
  * Enter envía, Shift+Enter agrega una línea, Ctrl+W cierra la pestaña.
  */
 #include <string.h>
+#include <glib/gstdio.h>
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
 #include "msgview.h"
+#include "media.h"
+#include "http.h"
 
 enum { O_ICON, O_MARKUP, O_NICK, O_SORT, O_N };
 
@@ -30,6 +33,7 @@ typedef struct {
     char *last_out_id, *last_out_body; /* para corregirlo con ↑ */
     char *edit_id;            /* corrigiendo este mensaje (NULL: no) */
     GtkWidget *edit_bar;
+    GtkWidget *uploads;       /* filas de archivos subiéndose */
 } Conv;
 
 static struct {
@@ -40,6 +44,7 @@ static struct {
 } W;
 
 static void update_placeholder(void);
+static Conv *get_conv(const char *bare, gboolean create);
 
 /* ------------------------------------------------------------------ */
 
@@ -235,6 +240,9 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
         key = g_strdup(outgoing ? app_account_jid() : c->bare);
         m.name = outgoing ? "" : buddy_display_name(c->bare);
     }
+    /* adjuntos: se bajan solos en grupos y de contactos; de desconocidos
+       se pide un clic (bajarlos les revelaría nuestra dirección IP) */
+    m.autoload = c->room || outgoing || buddy_is_contact(c->bare);
     m.key = key;
     msgview_add(c->mv, &m);
     g_free(key);
@@ -619,6 +627,243 @@ static void fill_occ(const char *nick, PresenceShow show, const char *role,
     chat_muc_occupant(ud, nick, show, role, affil, real_jid, FALSE);
 }
 
+/* ------------------------------------------------------------------ */
+/* enviar archivos                                                     */
+
+typedef struct {
+    char *bare, *path, *name, *ctype, *get_url;
+    gboolean room;
+    gint64 size;
+    GtkWidget *row, *bar, *lbl;
+} Upload;
+
+static void upload_free(gpointer p)
+{
+    Upload *u = p;
+    g_free(u->bare); g_free(u->path); g_free(u->name); g_free(u->ctype);
+    g_free(u->get_url);
+    g_free(u);
+}
+
+static void upload_fail(Upload *u, const char *why)
+{
+    Conv *c = get_conv(u->bare, FALSE);
+    if (c) {
+        char *t = g_strdup_printf("No se pudo enviar %s: %s", u->name, why);
+        msgview_info(c->mv, t, MSG_ERROR);
+        g_free(t);
+    }
+    gtk_widget_destroy(u->row);
+}
+
+static void upload_progress(double frac, gpointer ud)
+{
+    Upload *u = g_object_get_data(G_OBJECT(ud), "upload");
+    if (u)
+        gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(u->bar), frac);
+}
+
+static void upload_done(const char *url, const char *path, const char *error,
+                        gpointer ud)
+{
+    Upload *u = g_object_get_data(G_OBJECT(ud), "upload");
+    Conv *c;
+    const char *id;
+    (void)url;
+    if (!u)
+        return;
+    if (!path) {
+        upload_fail(u, error);
+        return;
+    }
+    /* lo que acabamos de subir ya lo tenemos: no hace falta bajarlo */
+    http_cache_put(u->get_url, u->path);
+    c = get_conv(u->bare, FALSE);
+    id = core_send_file(u->bare, u->get_url, u->room);
+    if (!id) {
+        upload_fail(u, "se cortó la conexión");
+        return;
+    }
+    if (c && !u->room) {
+        gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+        char *mid = g_strdup(id);
+        history_add(app_account_jid(), u->bare, NULL, TRUE, now, u->get_url,
+                    mid, mid);
+        show_msg(c, TRUE, now, NULL, u->get_url, FALSE, FALSE, mid, 0, FALSE);
+        msgview_scroll_end(c->mv);
+        buddy_recent_changed();
+        g_free(mid);
+    }
+    gtk_widget_destroy(u->row);
+}
+
+static void slot_got(const char *put_url, const char *get_url, char **headers,
+                     const char *error, gpointer ud)
+{
+    GWeakRef *wr = ud;
+    GtkWidget *row = g_weak_ref_get(wr);
+    Upload *u = row ? g_object_get_data(G_OBJECT(row), "upload") : NULL;
+    g_weak_ref_clear(wr);
+    g_free(wr);
+    if (!u) {
+        if (row)
+            g_object_unref(row);
+        return; /* se canceló mientras esperábamos */
+    }
+    if (error) {
+        upload_fail(u, error);
+    } else {
+        u->get_url = g_strdup(get_url);
+        gtk_progress_bar_set_text(GTK_PROGRESS_BAR(u->bar), NULL);
+        http_put(put_url, u->path, u->ctype, headers, G_OBJECT(row),
+                 upload_progress, upload_done, row);
+    }
+    g_object_unref(row);
+}
+
+static void on_upload_cancel(GtkButton *b, gpointer row)
+{
+    (void)b;
+    gtk_widget_destroy(row);   /* corta la subida (http_put lo nota) */
+}
+
+static void send_file(Conv *c, const char *path)
+{
+    GStatBuf st;
+    gint64 max = core_upload_max();
+    char *name = g_path_get_basename(path), *t, *sz, *ct;
+    Upload *u;
+    GtkWidget *cancel;
+    GWeakRef *wr;
+
+    if (g_stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
+        t = g_strdup_printf("%s no es un archivo que se pueda enviar", name);
+        msgview_info(c->mv, t, MSG_ERROR);
+        g_free(t); g_free(name);
+        return;
+    }
+    if (core_get_state() != CORE_CONNECTED || max == -1 || max == -2) {
+        msgview_info(c->mv, core_get_state() != CORE_CONNECTED
+            ? "No hay conexión: el archivo no se envió."
+            : max == -2 ? "Todavía se está consultando al servidor; probá de "
+                          "nuevo en unos segundos."
+                        : "Tu servidor no permite subir archivos (le falta "
+                          "HTTP File Upload, XEP-0363).", MSG_ERROR);
+        g_free(name);
+        return;
+    }
+    if (max > 0 && (gint64)st.st_size > max) {
+        char *a = g_format_size(st.st_size), *b = g_format_size(max);
+        t = g_strdup_printf("%s pesa %s y tu servidor acepta hasta %s.",
+                            name, a, b);
+        msgview_info(c->mv, t, MSG_ERROR);
+        g_free(t); g_free(a); g_free(b); g_free(name);
+        return;
+    }
+    u = g_new0(Upload, 1);
+    u->bare = g_strdup(c->bare);
+    u->room = c->room;
+    u->path = g_strdup(path);
+    u->name = name;
+    u->size = st.st_size;
+    ct = g_content_type_guess(name, NULL, 0, NULL);
+    u->ctype = g_content_type_get_mime_type(ct);
+    g_free(ct);
+    if (!u->ctype)
+        u->ctype = g_strdup("application/octet-stream");
+
+    u->row = gtk_hbox_new(FALSE, 6);
+    sz = g_format_size(u->size);
+    t = g_strdup_printf("Enviando %s (%s)", name, sz);
+    u->lbl = gtk_label_new(t);
+    gtk_label_set_ellipsize(GTK_LABEL(u->lbl), PANGO_ELLIPSIZE_MIDDLE);
+    gtk_misc_set_alignment(GTK_MISC(u->lbl), 0, 0.5);
+    g_free(t); g_free(sz);
+    u->bar = gtk_progress_bar_new();
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(u->bar), "pidiendo lugar…");
+    gtk_widget_set_size_request(u->bar, 140, -1);
+    cancel = gtk_button_new();
+    gtk_button_set_relief(GTK_BUTTON(cancel), GTK_RELIEF_NONE);
+    gtk_container_add(GTK_CONTAINER(cancel),
+                      gtk_image_new_from_stock(GTK_STOCK_CANCEL, GTK_ICON_SIZE_MENU));
+    gtk_widget_set_tooltip_text(cancel, "Cancelar el envío");
+    g_signal_connect(cancel, "clicked", G_CALLBACK(on_upload_cancel), u->row);
+    gtk_box_pack_start(GTK_BOX(u->row), u->lbl, TRUE, TRUE, 4);
+    gtk_box_pack_start(GTK_BOX(u->row), u->bar, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(u->row), cancel, FALSE, FALSE, 0);
+    g_object_set_data_full(G_OBJECT(u->row), "upload", u, upload_free);
+    gtk_box_pack_start(GTK_BOX(c->uploads), u->row, FALSE, FALSE, 0);
+    gtk_widget_show_all(u->row);
+
+    wr = g_new0(GWeakRef, 1);
+    g_weak_ref_init(wr, u->row);
+    core_upload_slot(u->name, u->size, u->ctype, slot_got, wr);
+}
+
+static void on_attach_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    GtkWidget *d = gtk_file_chooser_dialog_new("Adjuntar archivos",
+        GTK_WINDOW(W.win), GTK_FILE_CHOOSER_ACTION_OPEN,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, "_Enviar", GTK_RESPONSE_ACCEPT,
+        NULL);
+    GtkFileFilter *f;
+    char *last = store_get_str("attach_dir");
+    (void)b;
+    gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(d), TRUE);
+    if (last && *last)
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), last);
+    g_free(last);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Todos los archivos");
+    gtk_file_filter_add_pattern(f, "*");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Imágenes");
+    gtk_file_filter_add_pixbuf_formats(f);
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    f = gtk_file_filter_new();
+    gtk_file_filter_set_name(f, "Audio");
+    gtk_file_filter_add_mime_type(f, "audio/*");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
+        GSList *l, *files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(d));
+        char *dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
+        if (dir)
+            store_set_str("attach_dir", dir);
+        g_free(dir);
+        for (l = files; l; l = l->next)
+            send_file(c, l->data);
+        g_slist_free_full(files, g_free);
+    }
+    gtk_widget_destroy(d);
+    gtk_widget_grab_focus(c->entry);
+}
+
+static void on_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y,
+                    GtkSelectionData *sd, guint info, guint time, gpointer ud)
+{
+    Conv *c = ud;
+    char **uris = gtk_selection_data_get_uris(sd);
+    gboolean any = FALSE;
+    int i;
+    (void)x; (void)y; (void)info;
+    for (i = 0; uris && uris[i]; i++) {
+        char *p = g_filename_from_uri(uris[i], NULL, NULL);
+        if (p) {
+            send_file(c, p);
+            any = TRUE;
+        }
+        g_free(p);
+    }
+    g_strfreev(uris);
+    if (any && w == c->entry) {
+        /* que la entrada no pegue además la ruta como texto */
+        g_signal_stop_emission_by_name(w, "drag-data-received");
+        gtk_drag_finish(ctx, TRUE, FALSE, time);
+    }
+}
+
 static gboolean on_room_options(GtkWidget *w, GdkEventButton *ev, gpointer ud)
 {
     Conv *c = ud;
@@ -692,6 +937,19 @@ static Conv *conv_new(const char *bare)
     gtk_widget_set_size_request(sw, -1, 56);
     gtk_container_add(GTK_CONTAINER(sw), c->entry);
     gtk_box_pack_start(GTK_BOX(entry_row), sw, TRUE, TRUE, 0);
+    {
+        /* adjuntar: imágenes, audios o cualquier archivo (XEP-0363) */
+        GtkWidget *att = gtk_button_new();
+        GtkWidget *ai = gtk_icon_theme_has_icon(gtk_icon_theme_get_default(),
+                                                "mail-attachment")
+            ? gtk_image_new_from_icon_name("mail-attachment", GTK_ICON_SIZE_BUTTON)
+            : gtk_image_new_from_stock(GTK_STOCK_ADD, GTK_ICON_SIZE_BUTTON);
+        gtk_container_add(GTK_CONTAINER(att), ai);
+        gtk_widget_set_tooltip_text(att, "Adjuntar archivos (también podés "
+                                         "arrastrarlos a la conversación)");
+        g_signal_connect(att, "clicked", G_CALLBACK(on_attach_clicked), c);
+        gtk_box_pack_start(GTK_BOX(entry_row), att, FALSE, FALSE, 0);
+    }
     send = gtk_button_new_with_mnemonic("_Enviar");
     gtk_button_set_image(GTK_BUTTON(send),
         gtk_image_new_from_stock(GTK_STOCK_GO_FORWARD, GTK_ICON_SIZE_BUTTON));
@@ -716,6 +974,8 @@ static Conv *conv_new(const char *bare)
         gtk_box_pack_start(GTK_BOX(c->edit_bar), lbl, TRUE, TRUE, 4);
         gtk_box_pack_start(GTK_BOX(c->edit_bar), cancel, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(col), c->edit_bar, FALSE, FALSE, 0);
+        c->uploads = gtk_vbox_new(FALSE, 2);
+        gtk_box_pack_start(GTK_BOX(col), c->uploads, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(col), entry_row, TRUE, TRUE, 0);
         /* oculta hasta que se corrija algo (show_all no la muestra) */
         gtk_widget_show_all(c->edit_bar);
@@ -751,6 +1011,13 @@ static Conv *conv_new(const char *bare)
 
     g_hash_table_insert(W.convs, c->bare, c);
     g_signal_connect(vbox, "destroy", G_CALLBACK(on_page_destroy), c);
+    /* arrastrar archivos a la conversación (o a la entrada) los envía */
+    {
+        static const GtkTargetEntry tg[] = { { (char *)"text/uri-list", 0, 0 } };
+        gtk_drag_dest_set(vbox, GTK_DEST_DEFAULT_ALL, tg, 1, GDK_ACTION_COPY);
+        g_signal_connect(vbox, "drag-data-received", G_CALLBACK(on_drop), c);
+        g_signal_connect(c->entry, "drag-data-received", G_CALLBACK(on_drop), c);
+    }
     update_header(c);
     gtk_widget_show_all(vbox);
     gtk_notebook_append_page(GTK_NOTEBOOK(W.nb), vbox, tab);
