@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-08 11:22-0300\n"
+"POT-Creation-Date: 2026-12-08 17:32-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: Portuguese\n"
@@ -20,19 +20,19 @@ msgstr ""
 msgid "The configured account is not valid."
 msgstr "A conta configurada não é válida."
 
-#: src/main.c:226
+#: src/main.c:242
 msgid "Show the XMPP traffic in the terminal"
 msgstr "Mostrar o tráfego XMPP no terminal"
 
-#: src/main.c:228
+#: src/main.c:244
 msgid "Show the version"
 msgstr "Mostrar a versão"
 
-#: src/main.c:259
+#: src/main.c:275
 msgid "- XMPP client"
 msgstr "- cliente XMPP"
 
-#: src/main.c:260
+#: src/main.c:276
 msgid "could not start GTK"
 msgstr "não foi possível iniciar o GTK"
 
@@ -56,7 +56,7 @@ msgstr "Indisponível"
 msgid "Do not disturb"
 msgstr "Não perturbe"
 
-#: src/core.c:118 src/ui_chat.c:1641
+#: src/core.c:118 src/ui_chat.c:1816
 msgid "Offline"
 msgstr "Desconectado"
 
@@ -544,59 +544,87 @@ msgstr "pedindo espaço…"
 msgid "Cancel the upload"
 msgstr "Cancelar o envio"
 
-#: src/ui_chat.c:1092
-msgid "Attach Files"
-msgstr "Anexar arquivos"
+#: src/ui_chat.c:1147
+msgid "Send Files"
+msgstr "Enviar arquivos"
 
-#: src/ui_chat.c:1094 src/ui_chat.c:1373
+#: src/ui_chat.c:1151 src/ui_chat.c:1548
 msgid "_Send"
 msgstr "_Enviar"
 
-#: src/ui_chat.c:1104
+#: src/ui_chat.c:1164
+#, c-format
+msgid "Send this file to <b>%s</b>?"
+msgstr "Enviar este arquivo para <b>%s</b>?"
+
+#: src/ui_chat.c:1166
+#, c-format
+msgid "Send %d file to <b>%s</b>?"
+msgid_plural "Send these %d files to <b>%s</b>?"
+msgstr[0] "Enviar %d arquivo para <b>%s</b>?"
+msgstr[1] "Enviar estes %d arquivos para <b>%s</b>?"
+
+#: src/ui_chat.c:1176
+msgid "🔒 Encrypted with OMEMO"
+msgstr "🔒 Cifrado com OMEMO"
+
+#: src/ui_chat.c:1177
+msgid "Not encrypted: the server can see the file."
+msgstr "Sem cifrar: o servidor pode ver o arquivo."
+
+#: src/ui_chat.c:1202
+msgid "Uncheck to leave this one out"
+msgstr "Desmarque para não enviar este"
+
+#: src/ui_chat.c:1258
+msgid "Attach Files"
+msgstr "Anexar arquivos"
+
+#: src/ui_chat.c:1270
 msgid "All files"
 msgstr "Todos os arquivos"
 
-#: src/ui_chat.c:1108 src/ui_dialogs.c:444 src/gallery.c:549
+#: src/ui_chat.c:1274 src/ui_dialogs.c:444 src/gallery.c:549
 msgid "Images"
 msgstr "Imagens"
 
-#: src/ui_chat.c:1112 src/media.c:119
+#: src/ui_chat.c:1278 src/media.c:119
 msgid "Audio"
 msgstr "Áudio"
 
-#: src/ui_chat.c:1261 src/ui_profile.c:407
+#: src/ui_chat.c:1436 src/ui_profile.c:407
 msgid "Group Information"
 msgstr "Informações do grupo"
 
-#: src/ui_chat.c:1262
+#: src/ui_chat.c:1437
 msgid "Contact Information"
 msgstr "Informações do contato"
 
-#: src/ui_chat.c:1285
+#: src/ui_chat.c:1460
 msgid "Search in this chat (Ctrl+F)"
 msgstr "Pesquisar nesta conversa (Ctrl+F)"
 
-#: src/ui_chat.c:1295
+#: src/ui_chat.c:1470
 msgid "Images and files from this chat"
 msgstr "Imagens e arquivos desta conversa"
 
-#: src/ui_chat.c:1301
+#: src/ui_chat.c:1476
 msgid "Options ▾"
 msgstr "Opções ▾"
 
-#: src/ui_chat.c:1304
+#: src/ui_chat.c:1479
 msgid "Group options and administration"
 msgstr "Opções e administração do grupo"
 
-#: src/ui_chat.c:1355
+#: src/ui_chat.c:1530
 msgid "Insert emoji"
 msgstr "Inserir emoji"
 
-#: src/ui_chat.c:1367
+#: src/ui_chat.c:1542
 msgid "Attach files (you can also drag them into the conversation)"
 msgstr "Anexar arquivos (você também pode arrastá-los para a conversa)"
 
-#: src/ui_chat.c:1384
+#: src/ui_chat.c:1559
 msgid ""
 "<small><b>✎ Correcting the last message</b>  (Enter to send, Esc to cancel)</"
 "small>"
@@ -604,37 +632,37 @@ msgstr ""
 "<small><b>✎ Corrigindo a última mensagem</b>  (Enter para enviar, Esc para "
 "cancelar)</small>"
 
-#: src/ui_chat.c:1392
+#: src/ui_chat.c:1567
 msgid "Cancel the correction"
 msgstr "Cancelar a correção"
 
-#: src/ui_chat.c:1425
+#: src/ui_chat.c:1600
 msgid "Close conversation (Ctrl+W)"
 msgstr "Fechar conversa (Ctrl+W)"
 
-#: src/ui_chat.c:1586 src/ui_chat.c:1590
+#: src/ui_chat.c:1761 src/ui_chat.c:1765
 #, c-format
 msgid "Error: %s"
 msgstr "Erro: %s"
 
-#: src/ui_chat.c:1639
+#: src/ui_chat.c:1814
 msgid "Connected"
 msgstr "Conectado"
 
-#: src/ui_chat.c:1665
+#: src/ui_chat.c:1840
 msgid "You joined the group"
 msgstr "Você entrou no grupo"
 
-#: src/ui_chat.c:1667
+#: src/ui_chat.c:1842
 msgid "You left the group"
 msgstr "Você saiu do grupo"
 
-#: src/ui_chat.c:1784
+#: src/ui_chat.c:1959
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr "%s mudou o tema: %s"
 
-#: src/ui_chat.c:1785
+#: src/ui_chat.c:1960
 #, c-format
 msgid "Topic: %s"
 msgstr "Tema: %s"
@@ -865,7 +893,10 @@ msgid ""
 "<small>Fewer messages on screen and freed conversations use less memory. "
 "Older messages stay in the history and in the search; a freed conversation "
 "reloads when you go back to it.</small>"
-msgstr "<small>Menos mensagens na tela e conversas liberadas usam menos memória. As mensagens antigas continuam no histórico e na pesquisa; uma conversa liberada é recarregada quando você volta a ela.</small>"
+msgstr ""
+"<small>Menos mensagens na tela e conversas liberadas usam menos memória. As "
+"mensagens antigas continuam no histórico e na pesquisa; uma conversa "
+"liberada é recarregada quando você volta a ela.</small>"
 
 #: src/ui_dialogs.c:599
 #, c-format

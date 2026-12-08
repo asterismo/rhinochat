@@ -121,6 +121,10 @@ igual.
   se encuentran fácil también desde CrowFiler. La carpeta se cambia en
   Preferencias. Al actualizar, los adjuntos bajados antes se ordenan solos
   en sus carpetas.
+- **Confirmación antes de mandar**: al adjuntar con el botón o al
+  arrastrar archivos (desde CrowFiler, PCManFM, etc.) se muestra cada uno
+  con su miniatura, a quién va y si va cifrado; se puede destildar alguno
+  y nada sale hasta tocar "Enviar".
 - **Galería**: el ícono de carpeta en la cabecera de cada chat abre sus
   archivos en pestañas **Imágenes**, **Audios**, **PDF** y **Otros**,
   agrupados por mes, del más nuevo al más viejo. Doble clic abre la

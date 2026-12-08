@@ -1086,12 +1086,178 @@ static void send_file(Conv *c, const char *path)
     core_upload_slot(u->name, u->size, u->ctype, slot_got, wr);
 }
 
+/* ------------------------------------------------------------------ */
+/* confirmar antes de mandar: miniaturas y "¿mandar a fulano?"          */
+
+#define PREVIEW_W 200
+#define PREVIEW_H 150
+
+static GdkPixbuf *preview_pixbuf(const char *path)
+{
+    GdkPixbuf *pb = NULL;
+    int w = 0, h = 0;
+    if (gdk_pixbuf_get_file_info(path, &w, &h) && w > 0 && h > 0) {
+        GdkPixbuf *raw = gdk_pixbuf_new_from_file_at_scale(path, MIN(w, PREVIEW_W),
+                                                           MIN(h, PREVIEW_H), TRUE, NULL);
+        if (raw) {
+            pb = gdk_pixbuf_apply_embedded_orientation(raw);
+            g_object_unref(raw);
+        }
+    }
+    if (!pb) {
+        /* no es imagen: el ícono de su tipo */
+        char *ct = g_content_type_guess(path, NULL, 0, NULL);
+        GIcon *gi = ct ? g_content_type_get_icon(ct) : NULL;
+        if (gi && G_IS_THEMED_ICON(gi)) {
+            const char *const *n = g_themed_icon_get_names(G_THEMED_ICON(gi));
+            for (; n && *n && !pb; n++)
+                pb = gtk_icon_theme_load_icon(gtk_icon_theme_get_default(), *n, 48,
+                                              GTK_ICON_LOOKUP_FORCE_SIZE, NULL);
+        }
+        if (!pb)
+            pb = gtk_widget_render_icon(W.win, GTK_STOCK_FILE, GTK_ICON_SIZE_DIALOG, NULL);
+        if (gi)
+            g_object_unref(gi);
+        g_free(ct);
+    }
+    return pb;
+}
+
+static void on_pick_toggled(GtkToggleButton *tb, gpointer ud)
+{
+    GtkWidget *dlg = ud;
+    GList *checks = g_object_get_data(G_OBJECT(dlg), "checks"), *l;
+    int n = 0;
+    (void)tb;
+    for (l = checks; l; l = l->next)
+        n += gtk_toggle_button_get_active(l->data) ? 1 : 0;
+    gtk_dialog_set_response_sensitive(GTK_DIALOG(dlg), GTK_RESPONSE_ACCEPT, n > 0);
+}
+
+/* muestra lo que se va a mandar y lo manda sólo si se confirma */
+static void confirm_and_send(Conv *c, GPtrArray *paths)
+{
+    GtkWidget *d, *vb, *head, *sw, *list, *lock;
+    GList *checks = NULL, *l;
+    char *t;
+    guint i;
+    int list_h = 0;
+    if (!paths->len)
+        return;
+    d = gtk_dialog_new_with_buttons(_("Send Files"), GTK_WINDOW(W.win),
+                                    GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, NULL);
+    {
+        GtkWidget *sb = gtk_dialog_add_button(GTK_DIALOG(d), _("_Send"), GTK_RESPONSE_ACCEPT);
+        gtk_button_set_image(GTK_BUTTON(sb), gtk_image_new_from_stock(GTK_STOCK_GO_FORWARD,
+                                                                      GTK_ICON_SIZE_BUTTON));
+    }
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
+    gtk_dialog_set_has_separator(GTK_DIALOG(d), FALSE);
+    vb = gtk_vbox_new(FALSE, 8);
+    gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), vb, TRUE, TRUE, 0);
+
+    /* a quién, para que se vea bien antes de mandar */
+    head = gtk_label_new(NULL);
+    if (paths->len == 1)
+        t = g_markup_printf_escaped(_("Send this file to <b>%s</b>?"), conv_name(c));
+    else
+        t = g_markup_printf_escaped(ngettext("Send %d file to <b>%s</b>?",
+                                             "Send these %d files to <b>%s</b>?", paths->len),
+                                    (int)paths->len, conv_name(c));
+    gtk_label_set_markup(GTK_LABEL(head), t);
+    g_free(t);
+    gtk_misc_set_alignment(GTK_MISC(head), 0, 0.5);
+    gtk_label_set_ellipsize(GTK_LABEL(head), PANGO_ELLIPSIZE_END);
+    gtk_box_pack_start(GTK_BOX(vb), head, FALSE, FALSE, 0);
+    lock = gtk_label_new(NULL);
+    t = g_markup_printf_escaped("<small>%s</small>",
+                                c->omemo ? _("🔒 Encrypted with OMEMO")
+                                         : _("Not encrypted: the server can see the file."));
+    gtk_label_set_markup(GTK_LABEL(lock), t);
+    g_free(t);
+    gtk_misc_set_alignment(GTK_MISC(lock), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(vb), lock, FALSE, FALSE, 0);
+
+    list = gtk_vbox_new(FALSE, 6);
+    for (i = 0; i < paths->len; i++) {
+        const char *path = g_ptr_array_index(paths, i);
+        GtkWidget *row = gtk_hbox_new(FALSE, 10), *img, *info, *chk;
+        GdkPixbuf *pb = preview_pixbuf(path);
+        GStatBuf st;
+        char *base = g_path_get_basename(path);
+        char *size = g_stat(path, &st) == 0 ? g_format_size((guint64)st.st_size) : g_strdup("?");
+        char *m = g_markup_printf_escaped("<b>%s</b>\n<span foreground=\"#777777\">%s</span>",
+                                          base, size);
+        img = pb ? gtk_image_new_from_pixbuf(pb) : gtk_image_new();
+        gtk_widget_set_size_request(img, PREVIEW_W, pb ? MAX(gdk_pixbuf_get_height(pb), 48) : 48);
+        info = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(info), m);
+        gtk_misc_set_alignment(GTK_MISC(info), 0, 0.5);
+        gtk_label_set_ellipsize(GTK_LABEL(info), PANGO_ELLIPSIZE_MIDDLE);
+        gtk_widget_set_size_request(info, 200, -1);
+        chk = gtk_check_button_new();
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), TRUE);
+        gtk_widget_set_tooltip_text(chk, _("Uncheck to leave this one out"));
+        g_object_set_data_full(G_OBJECT(chk), "path", g_strdup(path), g_free);
+        g_signal_connect(chk, "toggled", G_CALLBACK(on_pick_toggled), d);
+        checks = g_list_append(checks, chk);
+        if (paths->len > 1)
+            gtk_box_pack_start(GTK_BOX(row), chk, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(row), img, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(row), info, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(list), row, FALSE, FALSE, 0);
+        list_h += (pb ? MAX(gdk_pixbuf_get_height(pb), 48) : 48) + 6;
+        if (pb)
+            g_object_unref(pb);
+        g_free(m);
+        g_free(size);
+        g_free(base);
+    }
+    g_object_set_data_full(G_OBJECT(d), "checks", checks, (GDestroyNotify)g_list_free);
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_add_with_viewport(GTK_SCROLLED_WINDOW(sw), list);
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(gtk_bin_get_child(GTK_BIN(sw))),
+                                 GTK_SHADOW_NONE);
+    gtk_widget_set_size_request(sw, 460, MIN(list_h + 8, 420));
+    gtk_box_pack_start(GTK_BOX(vb), sw, TRUE, TRUE, 0);
+
+    gtk_widget_show_all(d);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT)
+        for (l = checks; l; l = l->next)
+            if (gtk_toggle_button_get_active(l->data))
+                send_file(c, g_object_get_data(G_OBJECT(l->data), "path"));
+    gtk_widget_destroy(d);
+    gtk_widget_grab_focus(c->entry);
+}
+
+typedef struct {
+    char *bare;
+    GPtrArray *paths;
+} PendingSend;
+
+/* después de soltar: un diálogo dentro del arrastre traba el DnD */
+static gboolean pending_send_idle(gpointer ud)
+{
+    PendingSend *ps = ud;
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, ps->bare) : NULL;
+    if (c)
+        confirm_and_send(c, ps->paths);
+    g_ptr_array_free(ps->paths, TRUE);
+    g_free(ps->bare);
+    g_free(ps);
+    return FALSE;
+}
+
 static void on_attach_clicked(GtkButton *b, gpointer ud)
 {
     Conv *c = ud;
     GtkWidget *d = gtk_file_chooser_dialog_new(_("Attach Files"),
         GTK_WINDOW(W.win), GTK_FILE_CHOOSER_ACTION_OPEN,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("_Send"), GTK_RESPONSE_ACCEPT,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, GTK_STOCK_OPEN, GTK_RESPONSE_ACCEPT,
         NULL);
     GtkFileFilter *f;
     char *last = store_get_str("attach_dir");
@@ -1117,10 +1283,15 @@ static void on_attach_clicked(GtkButton *b, gpointer ud)
         char *dir = gtk_file_chooser_get_current_folder(GTK_FILE_CHOOSER(d));
         if (dir)
             store_set_str("attach_dir", dir);
+        GPtrArray *paths = g_ptr_array_new_with_free_func(g_free);
         g_free(dir);
         for (l = files; l; l = l->next)
-            send_file(c, l->data);
-        g_slist_free_full(files, g_free);
+            g_ptr_array_add(paths, l->data);
+        g_slist_free(files);
+        gtk_widget_destroy(d);
+        confirm_and_send(c, paths);
+        g_ptr_array_free(paths, TRUE);
+        return;
     }
     gtk_widget_destroy(d);
     gtk_widget_grab_focus(c->entry);
@@ -1132,17 +1303,21 @@ static void on_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y,
     Conv *c = ud;
     char **uris = gtk_selection_data_get_uris(sd);
     gboolean any = FALSE;
+    PendingSend *ps = g_new0(PendingSend, 1);
     int i;
     (void)x; (void)y; (void)info;
+    ps->bare = g_strdup(c->bare);
+    ps->paths = g_ptr_array_new_with_free_func(g_free);
     for (i = 0; uris && uris[i]; i++) {
         char *p = g_filename_from_uri(uris[i], NULL, NULL);
-        if (p) {
-            send_file(c, p);
+        if (p && g_file_test(p, G_FILE_TEST_IS_REGULAR)) {
+            g_ptr_array_add(ps->paths, p);
             any = TRUE;
-        }
-        g_free(p);
+        } else
+            g_free(p);
     }
     g_strfreev(uris);
+    g_idle_add(pending_send_idle, ps);
     if (any && w == c->entry) {
         /* que la entrada no pegue además la ruta como texto */
         g_signal_stop_emission_by_name(w, "drag-data-received");

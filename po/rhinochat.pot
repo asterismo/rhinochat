@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat 0.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-08 11:22-0300\n"
+"POT-Creation-Date: 2026-12-08 17:32-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,19 +22,19 @@ msgstr ""
 msgid "The configured account is not valid."
 msgstr ""
 
-#: src/main.c:226
+#: src/main.c:242
 msgid "Show the XMPP traffic in the terminal"
 msgstr ""
 
-#: src/main.c:228
+#: src/main.c:244
 msgid "Show the version"
 msgstr ""
 
-#: src/main.c:259
+#: src/main.c:275
 msgid "- XMPP client"
 msgstr ""
 
-#: src/main.c:260
+#: src/main.c:276
 msgid "could not start GTK"
 msgstr ""
 
@@ -58,7 +58,7 @@ msgstr ""
 msgid "Do not disturb"
 msgstr ""
 
-#: src/core.c:118 src/ui_chat.c:1641
+#: src/core.c:118 src/ui_chat.c:1816
 msgid "Offline"
 msgstr ""
 
@@ -539,95 +539,123 @@ msgstr ""
 msgid "Cancel the upload"
 msgstr ""
 
-#: src/ui_chat.c:1092
-msgid "Attach Files"
+#: src/ui_chat.c:1147
+msgid "Send Files"
 msgstr ""
 
-#: src/ui_chat.c:1094 src/ui_chat.c:1373
+#: src/ui_chat.c:1151 src/ui_chat.c:1548
 msgid "_Send"
 msgstr ""
 
-#: src/ui_chat.c:1104
+#: src/ui_chat.c:1164
+#, c-format
+msgid "Send this file to <b>%s</b>?"
+msgstr ""
+
+#: src/ui_chat.c:1166
+#, c-format
+msgid "Send %d file to <b>%s</b>?"
+msgid_plural "Send these %d files to <b>%s</b>?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui_chat.c:1176
+msgid "🔒 Encrypted with OMEMO"
+msgstr ""
+
+#: src/ui_chat.c:1177
+msgid "Not encrypted: the server can see the file."
+msgstr ""
+
+#: src/ui_chat.c:1202
+msgid "Uncheck to leave this one out"
+msgstr ""
+
+#: src/ui_chat.c:1258
+msgid "Attach Files"
+msgstr ""
+
+#: src/ui_chat.c:1270
 msgid "All files"
 msgstr ""
 
-#: src/ui_chat.c:1108 src/ui_dialogs.c:444 src/gallery.c:549
+#: src/ui_chat.c:1274 src/ui_dialogs.c:444 src/gallery.c:549
 msgid "Images"
 msgstr ""
 
-#: src/ui_chat.c:1112 src/media.c:119
+#: src/ui_chat.c:1278 src/media.c:119
 msgid "Audio"
 msgstr ""
 
-#: src/ui_chat.c:1261 src/ui_profile.c:407
+#: src/ui_chat.c:1436 src/ui_profile.c:407
 msgid "Group Information"
 msgstr ""
 
-#: src/ui_chat.c:1262
+#: src/ui_chat.c:1437
 msgid "Contact Information"
 msgstr ""
 
-#: src/ui_chat.c:1285
+#: src/ui_chat.c:1460
 msgid "Search in this chat (Ctrl+F)"
 msgstr ""
 
-#: src/ui_chat.c:1295
+#: src/ui_chat.c:1470
 msgid "Images and files from this chat"
 msgstr ""
 
-#: src/ui_chat.c:1301
+#: src/ui_chat.c:1476
 msgid "Options ▾"
 msgstr ""
 
-#: src/ui_chat.c:1304
+#: src/ui_chat.c:1479
 msgid "Group options and administration"
 msgstr ""
 
-#: src/ui_chat.c:1355
+#: src/ui_chat.c:1530
 msgid "Insert emoji"
 msgstr ""
 
-#: src/ui_chat.c:1367
+#: src/ui_chat.c:1542
 msgid "Attach files (you can also drag them into the conversation)"
 msgstr ""
 
-#: src/ui_chat.c:1384
+#: src/ui_chat.c:1559
 msgid ""
 "<small><b>✎ Correcting the last message</b>  (Enter to send, Esc to cancel)</"
 "small>"
 msgstr ""
 
-#: src/ui_chat.c:1392
+#: src/ui_chat.c:1567
 msgid "Cancel the correction"
 msgstr ""
 
-#: src/ui_chat.c:1425
+#: src/ui_chat.c:1600
 msgid "Close conversation (Ctrl+W)"
 msgstr ""
 
-#: src/ui_chat.c:1586 src/ui_chat.c:1590
+#: src/ui_chat.c:1761 src/ui_chat.c:1765
 #, c-format
 msgid "Error: %s"
 msgstr ""
 
-#: src/ui_chat.c:1639
+#: src/ui_chat.c:1814
 msgid "Connected"
 msgstr ""
 
-#: src/ui_chat.c:1665
+#: src/ui_chat.c:1840
 msgid "You joined the group"
 msgstr ""
 
-#: src/ui_chat.c:1667
+#: src/ui_chat.c:1842
 msgid "You left the group"
 msgstr ""
 
-#: src/ui_chat.c:1784
+#: src/ui_chat.c:1959
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr ""
 
-#: src/ui_chat.c:1785
+#: src/ui_chat.c:1960
 #, c-format
 msgid "Topic: %s"
 msgstr ""
