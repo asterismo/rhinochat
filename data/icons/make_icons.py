@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # make_icons.py - dibuja los logos de la familia Santiago Roland Alvarez (@asterismo)
-# (LynxView, RhinoChat, PelicanMail, OtterNews y CrowFiler) en estilo
-# GNUstep / WindowMaker y genera el SVG y los PNG de este programa.
+# (LynxView, RhinoChat, PelicanMail, OtterNews, CrowFiler y OwlEdit) en
+# estilo GNUstep / WindowMaker y genera el SVG y los PNG de este programa.
 #
-# Es el mismo archivo en los cinco repos, así los logos siguen siendo del
+# Es el mismo archivo en los seis repos, así los logos siguen siendo del
 # mismo juego. Reglas comunes:
 #   - lienzo de 64x64, luz arriba a la izquierda y sombra suave abajo a la
 #     derecha; contorno fino oscuro, degradés cortos y brillos blancos;
@@ -12,7 +12,7 @@
 #
 # Uso (desde la raíz del proyecto):  make icons
 #                               o:  python3 data/icons/make_icons.py [PROGRAMA]
-#     python3 data/icons/make_icons.py --hoja hoja.png   los cinco juntos
+#     python3 data/icons/make_icons.py --hoja hoja.png   los seis juntos
 # Necesita rsvg-convert (Slackware: librsvg, en la serie l; Debian/Ubuntu:
 # librsvg2-bin) para pasar el SVG a PNG.
 #
@@ -115,6 +115,40 @@ def newspaper(x, y, w=24, h=19, rot=6):
 
 
 NEWS_DEFS = lg("news", "#fbf8ef", "#dcd6c4")
+
+
+def page(x, y, w=21, h=25, rot=7):
+    """Hoja con renglones de código de colores y la esquina doblada."""
+    t = f'transform="rotate({rot} {x + w / 2} {y + h / 2})"'
+    lines = ""
+    rows = [(3, 9, "#2a62b8"), (3, 14, "#3c8a2e"), (6, 8, "#b8402a"), (6, 12, "#2a62b8"),
+            (3, 6, "#8a8f96"), (6, 11, "#3c8a2e")]
+    for i, (dx, ln, c) in enumerate(rows):
+        yy = y + 5 + i * 3.2
+        if yy > y + h - 3:
+            break
+        lines += f'<path d="M{x + dx} {yy} h{ln}" stroke="{c}" stroke-width="1.5" stroke-linecap="round"/>'
+    return (f'<g {t}>'
+            f'<path d="M{x} {y} h{w - 6} l6 6 v{h - 6} h{-w} z" fill="url(#paper)" {LINE}/>'
+            f'<path d="M{x + w - 6} {y} v6 h6" fill="url(#fold)" {LINE}/>'
+            f'{lines}</g>')
+
+
+def pencil(x, y, rot=-55, L=24):
+    """Lápiz, dibujado horizontal con la punta a la derecha y después girado."""
+    t = f'transform="translate({x} {y}) rotate({rot})"'
+    return (f'<g {t}>'
+            f'<rect x="0" y="-2.4" width="3.5" height="4.8" rx="1.2" fill="#f29aa8" {LINE}/>'
+            f'<rect x="3.5" y="-2.4" width="3" height="4.8" fill="url(#ferr)" {LINE}/>'
+            f'<rect x="6.5" y="-2.4" width="{L - 13}" height="4.8" fill="url(#pbody)" {LINE}/>'
+            f'<path d="M{L - 6.5} -2.4 L{L} 0 L{L - 6.5} 2.4 Z" fill="#f1d6a8" {LINE}/>'
+            f'<path d="M{L - 2.2} -.8 L{L} 0 L{L - 2.2} .8 Z" fill="#2b2b2b"/>'
+            f'<path d="M7 -1.2 h{L - 14}" stroke="#fff3b0" stroke-width=".8"/>'
+            '</g>')
+
+
+PAGE_DEFS = (lg("paper", "#ffffff", "#dfe3e8") + lg("fold", "#e8ecf0", "#b9c0c8", 0, 0, 1, 1)
+             + lg("pbody", "#ffd54a", "#e09a12") + lg("ferr", "#e6e9ec", "#8e959c"))
 
 # ---- CrowFiler: cuervo con la carpeta en el pico -----------------------
 crow_defs = (FOLDER_DEFS + rg("crow", "#5b6478", "#14161d", .35, .25, .85)
@@ -228,12 +262,35 @@ otter = (f'<path d="M10.5 22.5 C9.5 18.5 12 16 15 16.3 C17 16.6 18 18 17.8 19.5 
          + newspaper(35, 38, 24, 19, 7))
 otter_sh = f'<path d="{otter_head}"/><rect x="35" y="38" width="24" height="19" transform="rotate(7 47 47)"/>'
 
+# ---- OwlEdit: búho de perfil con la hoja de código y el lápiz ----------
+owl_defs = (PAGE_DEFS + rg("owl", "#c99a62", "#5e3c1e", .4, .3, .9)
+            + rg("odisc", "#fff4de", "#e2c79c", .5, .45, .7) + lg("obeak", "#ffd27a", "#c98a1a"))
+owl_head = ('M8 40 C6 27 13 15 26 14 C37 13 45 20 46 30 C47 38 42 44 34 47 '
+            'C31 50 29 54 29 58 L10 58 C8.5 52 8 46 8 40 Z')
+owl = (# penachos (las «orejas»)
+       f'<path d="M14 21 L10 7.5 L21 16 Z" fill="url(#owl)" {LINE}/>'
+       f'<path d="M23 15.5 L25 5.5 L31 15.5 Z" fill="url(#owl)" {LINE}/>'
+       f'<path d="{owl_head}" fill="url(#owl)" {LINE}/>'
+       # disco facial claro
+       f'<path d="M30 17 C38 15 46 20 46 29 C46 37 41 41 35 42 C29 40 26.5 34 26.5 28 C26.5 23 27.5 19 30 17 Z" fill="url(#odisc)" {LINE}/>'
+       '<path d="M15 22 C19 18 24 16.5 28 16.5" stroke="#eccb9c" stroke-width="1.3" fill="none" opacity=".7" stroke-linecap="round"/>'
+       # plumas del pecho
+       + "".join(f'<path d="M{x} {y} q1.4 1.6 2.8 0" stroke="#3e2612" stroke-width=".8" fill="none"/>'
+                 for x, y in [(13, 34), (18, 37), (13, 41), (18, 44), (23, 41), (14, 48), (20, 50)])
+       + eye(37, 26, 4.4, "#120c06", "#ffb22e")
+       # pico
+       + f'<path d="M43.5 29 C47.5 28.6 50 31.5 48.8 36 C47.3 34.8 45.4 33.6 43.2 33.2 Z" fill="url(#obeak)" {LINE}/>'
+       + page(36, 36, 21, 25, 7) + pencil(59.5, 38, 125, 23))
+owl_sh = (f'<path d="{owl_head}"/>'
+          '<rect x="36" y="36" width="21" height="25" transform="rotate(7 46.5 48.5)"/>')
+
 ICONS = [
     ("lynxview", "LynxView", lynx_defs, lynx, lynx_sh),
     ("rhinochat", "RhinoChat", rhino_defs, rhino, rhino_sh),
     ("pelicanmail", "PelicanMail", pel_defs, pel, pel_sh),
     ("otternews", "OtterNews", otter_defs, otter, otter_sh),
     ("crowfiler", "CrowFiler", crow_defs, crow, crow_sh),
+    ("owledit", "OwlEdit", owl_defs, owl, owl_sh),
 ]
 
 APP = "rhinochat"          # el programa de este repo
@@ -282,7 +339,7 @@ def make(key, base):
 
 
 def sheet(out):
-    """Los cinco juntos, a 128 px, para comparar (necesita ImageMagick)."""
+    """Todos juntos, a 128 px, para comparar (necesita ImageMagick)."""
     tmp = tempfile.mkdtemp()
     pngs = []
     for k, _t, _d, _b, _s in ICONS:
