@@ -13,6 +13,7 @@
 #include <locale.h>
 #include <signal.h>
 #include <glib-unix.h>
+#include "emoji.h"
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
@@ -216,6 +217,7 @@ int main(int argc, char **argv)
                 return 0;
             }
     }
+    emoji_init();   /* antes de GTK: registra la fuente de emojis a color */
     if (!gtk_init_with_args(&argc, &argv, _("- XMPP client"), entries, GETTEXT_PACKAGE, &err)) {
         g_printerr("%s\n", err ? err->message : _("could not start GTK"));
         return 1;

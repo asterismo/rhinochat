@@ -13,7 +13,7 @@ LOCALEDIR ?= $(DATADIR)/locale
 DESTDIR ?=
 
 CC      ?= gcc
-PKGS     = gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0 libcrypto
+PKGS     = gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0 libcrypto fontconfig
 CFLAGS  ?= -O2 -g
 # flags propias aparte, para que CFLAGS="..." desde un SlackBuild no las pise
 ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-deprecated-declarations \
@@ -27,7 +27,8 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
-      src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/ui_omemo.c
+      src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/ui_omemo.c \
+      src/emoji.c src/emoji_data.c
 OBJ = $(SRC:.c=.o)
 
 # OMEMO: libomemo-c y protobuf-c vienen en third_party/ (ver su README) y
@@ -49,7 +50,7 @@ OMEMO_CFLAGS = $(CFLAGS) -std=gnu99 -w -Ithird_party/protobuf-c -I$(OMEMO_DIR) \
            -I$(CURVE_DIR)/ed25519/sha512 -I$(CURVE_DIR)/ed25519/tests
 OMEMO_LIB = third_party/libomemo.a
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h \
-      src/i18n.h
+      src/i18n.h src/emoji.h src/emoji_data.h
 
 ICON_SIZES = 16 22 24 32 48 64 128 256
 LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)
@@ -115,6 +116,9 @@ install: all
 		install -Dm644 data/icons/$(APP)-$$s.png \
 			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP).png; \
 	done
+	install -Dm644 data/fonts/NotoColorEmoji.ttf \
+		$(DESTDIR)$(DATADIR)/$(APP)/fonts/NotoColorEmoji.ttf
+	install -Dm644 data/fonts/OFL.txt $(DESTDIR)$(DATADIR)/$(APP)/fonts/OFL.txt
 	for m in $(wildcard locale/*/LC_MESSAGES/$(APP).mo); do \
 		l=$${m#locale/}; l=$${l%%/*}; \
 		install -Dm644 $$m $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(APP).mo; \
@@ -128,6 +132,7 @@ uninstall:
 	rm -f $(DESTDIR)$(BINDIR)/$(APP) \
 		$(DESTDIR)$(DATADIR)/applications/$(APP).desktop \
 		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP).svg
+	rm -rf $(DESTDIR)$(DATADIR)/$(APP)
 	for s in $(ICON_SIZES); do \
 		rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP).png; \
 	done
@@ -144,7 +149,7 @@ clean:
 dist: clean
 	rm -rf /tmp/$(APP)-$(VERSION)
 	mkdir -p /tmp/$(APP)-$(VERSION)
-	cp -r Makefile README.md COPYING install.sh uninstall.sh src data po slackbuild third_party \
+	cp -r Makefile README.md COPYING install.sh uninstall.sh src data po slackbuild third_party tools \
 		/tmp/$(APP)-$(VERSION)/
 	tar -C /tmp -czf $(APP)-$(VERSION).tar.gz $(APP)-$(VERSION)
 	rm -rf /tmp/$(APP)-$(VERSION)

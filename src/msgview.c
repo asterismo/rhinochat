@@ -17,6 +17,7 @@
 #include "avatar.h"
 #include "store.h"
 #include "i18n.h"
+#include "emoji.h"
 
 #define AVATAR_SIZE 32
 #define MAX_ROWS 500
@@ -425,14 +426,41 @@ static gboolean on_avatar_click(GtkWidget *w, GdkEventButton *ev, MsgView *mv)
     return TRUE;
 }
 
+/* tamaño para mensajes que son sólo emojis (pocos): grandes, como en
+   Conversations; 0 = normal */
+static int big_emoji_size(GtkWidget *body, const char *text)
+{
+    const PangoFontDescription *fd = gtk_widget_get_style(body)->font_desc;
+    int n = emoji_only_count(text), sz;
+    if (n <= 0 || n > 6)
+        return 0;
+    sz = fd ? pango_font_description_get_size(fd) : 0;
+    if (sz <= 0)
+        sz = 10 * PANGO_SCALE;
+    else if (pango_font_description_get_size_is_absolute(fd))
+        sz = sz * 3 / 4;   /* px -> pt, aproximado */
+    return n <= 3 ? sz * 3 : sz * 2;
+}
+
+/* emojis a color y, si corresponde, tamaño grande */
+static char *dress(const char *markup, int big)
+{
+    char *m = emoji_markup(markup), *r;
+    if (!big)
+        return m;
+    r = g_strdup_printf("<span size=\"%d\">%s</span>", big, m);
+    g_free(m);
+    return r;
+}
+
 /* texto del globo; el ancho natural se mide sobre el texto visible:
    Pango no entiende los <a href> (los interpreta GtkLabel) y daría 0 */
 static void set_body(MsgView *mv, GtkWidget *body, const char *text,
                      const char *name)
 {
-    char *markup, *vis;
+    char *markup, *vis, *full, *vfull, *vesc;
     PangoLayout *lay;
-    int natw, h;
+    int natw, h, big = big_emoji_size(body, text);
     if (!strncmp(text, "/me ", 4)) {
         char *esc = g_markup_escape_text(text + 4, -1);
         char *nesc = g_markup_escape_text(name ? name : "", -1);
@@ -444,15 +472,21 @@ static void set_body(MsgView *mv, GtkWidget *body, const char *text,
         markup = linkify(text);
         vis = g_strdup(text);
     }
-    gtk_label_set_markup(GTK_LABEL(body), markup);
+    full = dress(markup, big);
+    gtk_label_set_markup(GTK_LABEL(body), full);
+    vesc = g_markup_escape_text(vis, -1);
+    vfull = dress(vesc, big);
     lay = gtk_widget_create_pango_layout(body, NULL);
-    pango_layout_set_text(lay, vis, -1);
+    pango_layout_set_markup(lay, vfull, -1);
     pango_layout_get_pixel_size(lay, &natw, &h);
     g_object_unref(lay);
     g_object_set_data(G_OBJECT(body), "natw", GINT_TO_POINTER(natw));
     fit_label(mv, body);
     g_free(markup);
     g_free(vis);
+    g_free(full);
+    g_free(vesc);
+    g_free(vfull);
 }
 
 /* línea chica de abajo: "editado · 16:23 ✓✓" */

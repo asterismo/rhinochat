@@ -21,6 +21,7 @@
 #include "media.h"
 #include "http.h"
 #include "i18n.h"
+#include "emoji.h"
 
 enum { O_ICON, O_MARKUP, O_NICK, O_SORT, O_N };
 
@@ -1131,8 +1132,22 @@ static void entry_fit(Conv *c)
 
 static void on_entry_changed(GtkTextBuffer *b, gpointer ud)
 {
-    (void)b;
+    emoji_tag_buffer(b);   /* emojis a color también mientras se escribe */
     entry_fit(ud);
+}
+
+static void on_emoji_picked(const char *emoji, gpointer ud)
+{
+    Conv *c = ud;
+    GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+    gtk_text_buffer_insert_interactive_at_cursor(b, emoji, -1, TRUE);
+    gtk_widget_grab_focus(c->entry);
+}
+
+static void on_emoji_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    emoji_picker_show(GTK_WIDGET(b), on_emoji_picked, c);
 }
 
 static void on_entry_alloc(GtkWidget *w, GtkAllocation *a, gpointer ud)
@@ -1234,6 +1249,18 @@ static Conv *conv_new(const char *bare)
         gtk_container_add(GTK_CONTAINER(c->lock_btn), c->lock_img);
         g_signal_connect(c->lock_btn, "clicked", G_CALLBACK(on_lock_clicked), c);
         gtk_box_pack_start(GTK_BOX(entry_row), c->lock_btn, FALSE, FALSE, 0);
+    }
+    {
+        /* emojis */
+        GtkWidget *eb = gtk_button_new(), *el = gtk_label_new(NULL);
+        char *m = emoji_markup("<span size=\"large\">\360\237\230\200</span>");
+        gtk_label_set_markup(GTK_LABEL(el), m);
+        g_free(m);
+        gtk_container_add(GTK_CONTAINER(eb), el);
+        gtk_button_set_focus_on_click(GTK_BUTTON(eb), FALSE);
+        gtk_widget_set_tooltip_text(eb, _("Insert emoji"));
+        g_signal_connect(eb, "clicked", G_CALLBACK(on_emoji_clicked), c);
+        gtk_box_pack_start(GTK_BOX(entry_row), eb, FALSE, FALSE, 0);
     }
     {
         /* adjuntar: imágenes, audios o cualquier archivo (XEP-0363) */

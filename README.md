@@ -52,6 +52,18 @@ igual.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Emojis**
+- Los emojis se ven **a color**, igual que en Conversations: RhinoChat trae
+  la fuente Noto Color Emoji y la usa sólo para sí, sin instalarla en el
+  sistema (Slackware no trae ninguna fuente de emojis a color). Se ven bien
+  también los tonos de piel, las banderas y los emojis compuestos (👨‍👩‍👧).
+- Un mensaje que es sólo uno o pocos emojis se muestra **grande**.
+- El botón 😀 junto a la entrada abre el **selector de emojis**: categorías,
+  usados recientemente y búsqueda por nombre en el idioma de la interfaz
+  (con o sin tildes: "corazon" encuentra ❤️). Queda abierto para elegir
+  varios; Esc o un clic afuera lo cierra, y Enter en la búsqueda inserta el
+  primero.
+
 **Cifrado de extremo a extremo (OMEMO)**
 - OMEMO en la versión que usan Conversations, Dino, Gajim, Monal y
   Profanity (`eu.siacs.conversations.axolotl`, XEP-0384). Funciona en
@@ -287,6 +299,7 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 | `~/.local/share/rhinochat/omemo.db`      | claves OMEMO (0600)             |
 | `~/.cache/rhinochat/avatars/`            | avatares (nombre = SHA-1)       |
 | `~/.cache/rhinochat/files/`              | adjuntos bajados                |
+| `$PREFIX/share/rhinochat/fonts/`         | fuente de emojis (instalada con el programa) |
 
 Si marcás "Recordar contraseña", se guarda **sin cifrar** en `rhinochat.conf`,
 protegida solo por los permisos 0600. Si no la marcás, RhinoChat la pide en
@@ -312,7 +325,7 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
    - grabar notas de voz;
    - pegar capturas de pantalla y quitar la ubicación (EXIF) de las fotos
      antes de enviarlas;
-   - retractar mensajes (XEP-0424);
+   - retractar mensajes (XEP-0424) y reacciones con emojis (XEP-0444);
    - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus
    contactos (disco#items).
@@ -344,3 +357,8 @@ Código: GNU GPL v3 o posterior (ver `COPYING`). Copyright © 2026 Santiago Rola
 Logo, un rinoceronte en estilo GNUstep (`data/rhinochat.svg` y `data/icons/`,
 dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0.
 Incluye libomemo-c (GPL-3.0) y protobuf-c (BSD-2-Clause) en `third_party/`.
+La fuente Noto Color Emoji 2.047 (`data/fonts/`, © Google) es SIL Open Font
+License 1.1 (`data/fonts/OFL.txt`). La lista de emojis del selector
+(`src/emoji_data.c`) se genera con `tools/gen-emoji.py` a partir de
+`emoji-test.txt` de Unicode y de los nombres CLDR del paquete `emoji` de
+PyPI (BSD).
