@@ -151,7 +151,17 @@ igual.
 - **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo
   original y queda marcado "editado", también en el historial. Con la
   entrada vacía, **↑** carga tu último mensaje para corregirlo (Enter
-  envía, Esc cancela). Funciona en chats y en grupos.
+  envía, Esc cancela). Funciona en chats y en grupos. Para corregir uno
+  anterior: clic derecho sobre el globo → **Editar**.
+- **Borrar para todos** (XEP-0424): clic derecho sobre un mensaje tuyo
+  (texto, imagen o archivo) → **Borrar para todos…**. Queda "Borraste este
+  mensaje" en su lugar, acá y en las apps de los demás que lo soportan
+  (Conversations, Gajim, Dino…); las que no, lo siguen mostrando. Si otro
+  borra un mensaje suyo, también se ve así en RhinoChat. En grupos se usa
+  el id que le dio la sala.
+- **Borrar sólo para mí**: lo quita del historial de esta computadora; los
+  demás lo conservan. También en el clic derecho, junto con **Copiar el
+  mensaje entero**.
 - **Ticks**: ✓ cuando el mensaje llegó al dispositivo del contacto
   (XEP-0184) y ✓✓ azul cuando lo leyó (XEP-0333). RhinoChat también avisa
   cuando vos leíste, pero sólo a tus contactos, nunca a desconocidos.
@@ -378,7 +388,7 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
    - grabar notas de voz;
    - pegar capturas de pantalla y quitar la ubicación (EXIF) de las fotos
      antes de enviarlas;
-   - retractar mensajes (XEP-0424) y reacciones con emojis (XEP-0444);
+   - reacciones con emojis (XEP-0444);
    - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus
    contactos (disco#items).

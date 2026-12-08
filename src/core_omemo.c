@@ -675,6 +675,7 @@ static void send_finish(Send *s)
     s->id = new_id();
     m = xmpp_message_new(C.ctx, s->groupchat ? "groupchat" : "chat", s->to, s->id);
     add_child_release(m, enc);
+    add_origin_id(m, s->id);
     x = el("encryption", NS_EME);
     xmpp_stanza_set_attribute(x, "namespace", NS_OMEMO);
     xmpp_stanza_set_attribute(x, "name", "OMEMO");

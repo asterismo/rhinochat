@@ -129,7 +129,8 @@ gboolean store_init(char **error)
         "  msg_id TEXT,"
         "  status INTEGER NOT NULL DEFAULT 0,"
         "  edited INTEGER NOT NULL DEFAULT 0,"
-        "  fold TEXT);"
+        "  fold TEXT,"
+        "  retracted INTEGER NOT NULL DEFAULT 0);"
         "CREATE INDEX IF NOT EXISTS idx_msg_peer ON messages(account, peer, ts);"
         "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);"
         /* adjuntos: dónde quedó cada uno (relativo a la carpeta de archivos) */
@@ -196,6 +197,12 @@ gboolean store_init(char **error)
                          NULL, NULL, NULL);
             sqlite3_exec(db, "PRAGMA user_version=3", NULL, NULL, NULL);
         }
+        if (ver < 4) {
+            /* borrados para todos (XEP-0424): queda la marca, no el texto */
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN retracted INTEGER"
+                         " NOT NULL DEFAULT 0", NULL, NULL, NULL);
+            sqlite3_exec(db, "PRAGMA user_version=4", NULL, NULL, NULL);
+        }
         sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_msg_mid"
                      " ON messages(account, peer, msg_id)", NULL, NULL, NULL);
     }
@@ -207,10 +214,10 @@ gboolean store_init(char **error)
         "SELECT 1 FROM messages WHERE account=? AND peer=? AND stanza_id=?"
         " AND (outgoing=? OR sender IS NOT NULL) LIMIT 1", -1, &st_exists, NULL);
     sqlite3_prepare_v2(db,
-        "SELECT outgoing, ts, sender, body, msg_id, status, edited, encryption"
+        "SELECT outgoing, ts, sender, body, msg_id, status, edited, encryption, retracted"
         " FROM ("
         "  SELECT id, outgoing, ts, sender, body, msg_id, status, edited,"
-        "  encryption"
+        "  encryption, retracted"
         "  FROM messages"
         "  WHERE account=? AND peer=? ORDER BY ts DESC, id DESC LIMIT ?)"
         " ORDER BY ts ASC, id ASC", -1, &st_last, NULL);
@@ -413,6 +420,7 @@ void history_load_last(const char *account, const char *peer, int n,
         r.status = sqlite3_column_int(st_last, 5);
         r.edited = sqlite3_column_int(st_last, 6) != 0;
         r.encryption = sqlite3_column_int(st_last, 7);
+        r.retracted = sqlite3_column_int(st_last, 8) != 0;
         r.id = 0;
         fn(&r, ud);
     }
@@ -502,7 +510,7 @@ void history_load_around(const char *account, const char *peer, gint64 id,
     }
     ts = sqlite3_column_int64(st, 0);
     sqlite3_finalize(st);
-#define COLS " id, outgoing, ts, sender, body, msg_id, status, edited, encryption "
+#define COLS " id, outgoing, ts, sender, body, msg_id, status, edited, encryption, retracted "
     sqlite3_prepare_v2(db,
         "SELECT * FROM ("
         " SELECT" COLS "FROM messages WHERE account=?1 AND peer=?2"
@@ -528,6 +536,7 @@ void history_load_around(const char *account, const char *peer, gint64 id,
         r.status = sqlite3_column_int(st, 6);
         r.edited = sqlite3_column_int(st, 7) != 0;
         r.encryption = sqlite3_column_int(st, 8);
+        r.retracted = sqlite3_column_int(st, 9) != 0;
         fn(&r, ud);
     }
     sqlite3_finalize(st);
@@ -638,6 +647,87 @@ gboolean history_correct(const char *account, const char *peer,
     ok = sqlite3_step(st) == SQLITE_DONE && sqlite3_changes(db) > 0;
     sqlite3_finalize(st);
     return ok;
+}
+
+/* fila de un mensaje: por msg_id, o por el stanza-id de la sala */
+static gint64 find_row(const char *account, const char *peer, const char *sender,
+                       gboolean outgoing, const char *id, gboolean by_sid,
+                       char **msg_id)
+{
+    sqlite3_stmt *st;
+    gint64 row = 0;
+    sqlite3_prepare_v2(db, by_sid
+        ? "SELECT id, msg_id FROM messages WHERE account=? AND peer=? AND outgoing=?"
+          " AND sender IS ? AND stanza_id=? ORDER BY id DESC LIMIT 1"
+        : "SELECT id, msg_id FROM messages WHERE account=? AND peer=? AND outgoing=?"
+          " AND sender IS ? AND msg_id=? ORDER BY id DESC LIMIT 1", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int(st, 3, outgoing ? 1 : 0);
+    if (sender)
+        sqlite3_bind_text(st, 4, sender, -1, SQLITE_TRANSIENT);
+    else
+        sqlite3_bind_null(st, 4);
+    sqlite3_bind_text(st, 5, id, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW) {
+        row = sqlite3_column_int64(st, 0);
+        if (msg_id)
+            *msg_id = g_strdup((const char *)sqlite3_column_text(st, 1));
+    }
+    sqlite3_finalize(st);
+    return row;
+}
+
+char *history_retract(const char *account, const char *peer, const char *sender,
+                      gboolean outgoing, const char *id, gboolean by_sid)
+{
+    sqlite3_stmt *st;
+    char *msg_id = NULL;
+    gint64 row;
+    if (!db || !account || !peer || !id)
+        return NULL;
+    row = find_row(account, peer, sender, outgoing, id, by_sid, &msg_id);
+    if (!row)
+        return NULL;
+    sqlite3_prepare_v2(db, "UPDATE messages SET body='', fold='', retracted=1"
+                       " WHERE id=?", -1, &st, NULL);
+    sqlite3_bind_int64(st, 1, row);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
+    return msg_id ? msg_id : g_strdup("");
+}
+
+char *history_stanza_id(const char *account, const char *peer, const char *msg_id)
+{
+    sqlite3_stmt *st;
+    char *r = NULL;
+    if (!db || !account || !peer || !msg_id)
+        return NULL;
+    sqlite3_prepare_v2(db, "SELECT stanza_id FROM messages WHERE account=? AND peer=?"
+                       " AND outgoing=1 AND msg_id=? ORDER BY id DESC LIMIT 1", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, msg_id, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0))
+        r = g_strdup((const char *)sqlite3_column_text(st, 0));
+    sqlite3_finalize(st);
+    return r;
+}
+
+void history_delete(const char *account, const char *peer, const char *sender,
+                    gboolean outgoing, const char *msg_id)
+{
+    sqlite3_stmt *st;
+    gint64 row;
+    if (!db || !account || !peer || !msg_id)
+        return;
+    row = find_row(account, peer, sender, outgoing, msg_id, FALSE, NULL);
+    if (!row)
+        return;
+    sqlite3_prepare_v2(db, "DELETE FROM messages WHERE id=?", -1, &st, NULL);
+    sqlite3_bind_int64(st, 1, row);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
 }
 
 void history_set_status(const char *account, const char *peer,

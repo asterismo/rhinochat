@@ -166,6 +166,7 @@ const char *core_muc_send(const char *room, const char *body,
     id = new_id();
     m = xmpp_message_new(C.ctx, "groupchat", r->room, id);
     xmpp_message_set_body(m, body);
+    add_origin_id(m, id);
     if (replace_id) {
         x = el("replace", NS_CORRECT);
         xmpp_stanza_set_attribute(x, "id", replace_id);
@@ -650,6 +651,13 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         return FALSE;
     nick = resource_of(from);
 
+    if (type && !strcmp(type, "groupchat") && retract_id_of(st)) {
+        /* borrado para todos (XEP-0424): apunta al stanza-id de la sala */
+        if (C.cb.retract)
+            C.cb.retract(r->room, nick, retract_id_of(st),
+                         r->nick && !strcmp(nick, r->nick), TRUE);
+        return TRUE;
+    }
     if (type && !strcmp(type, "groupchat")) {
         xmpp_stanza_t *subj = xmpp_stanza_get_child_by_name(st, "subject");
         body = xmpp_message_get_body(st);

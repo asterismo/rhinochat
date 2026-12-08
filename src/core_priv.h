@@ -34,6 +34,8 @@
 #define NS_BOOKMARKS "urn:xmpp:bookmarks:1"
 #define NS_XDATA    "jabber:x:data"
 #define NS_SID      "urn:xmpp:sid:0"
+#define NS_RETRACT  "urn:xmpp:message-retract:1"
+#define NS_FALLBACK "urn:xmpp:fallback:0"
 #define NS_RECEIPTS "urn:xmpp:receipts"
 #define NS_MARKERS  "urn:xmpp:chat-markers:0"
 #define NS_CORRECT  "urn:xmpp:message-correct:0"
@@ -99,6 +101,8 @@ void send_release(xmpp_stanza_t *st);
 char *new_id(void);
 /* id del <replace/> de una corrección (XEP-0308), o NULL */
 const char *replace_id_of(xmpp_stanza_t *msg);
+const char *retract_id_of(xmpp_stanza_t *msg);
+void add_origin_id(xmpp_stanza_t *m, const char *id);
 xmpp_stanza_t *iq_reply(xmpp_stanza_t *st, const char *type);
 xmpp_stanza_t *iq_error(xmpp_stanza_t *st, const char *etype, const char *cond);
 gint64 stanza_time(xmpp_stanza_t *st, xmpp_stanza_t *alt);

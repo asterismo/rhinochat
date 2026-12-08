@@ -15,6 +15,7 @@
 #include <glib/gstdio.h>
 #include <gst/gst.h>
 #include <gst/pbutils/pbutils.h>
+#include "msgview.h"
 #include "media.h"
 #include "http.h"
 #include "viewer.h"
@@ -292,6 +293,24 @@ static void context_menu(GtkWidget *w, GdkEventButton *ev)
     gtk_menu_item_set_label(GTK_MENU_ITEM(mi), _("Copy the _link"));
     g_signal_connect(mi, "activate", G_CALLBACK(mi_copy), w);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
+    {
+        /* acciones del mensaje (borrar, etc.) si está en una conversación */
+        GtkWidget *p;
+        for (p = w; p; p = gtk_widget_get_parent(p)) {
+            MsgView *mv = g_object_get_data(G_OBJECT(p), "menu-extra");
+            if (mv) {
+                GList *k = gtk_container_get_children(GTK_CONTAINER(m));
+                guint n = g_list_length(k);
+                g_list_free(k);
+                msgview_fill_menu(mv, p, GTK_MENU_SHELL(m));
+                k = gtk_container_get_children(GTK_CONTAINER(m));
+                if (g_list_length(k) > n)
+                    gtk_menu_shell_insert(GTK_MENU_SHELL(m), gtk_separator_menu_item_new(), n);
+                g_list_free(k);
+                break;
+            }
+        }
+    }
     gtk_widget_show_all(m);
     g_signal_connect(m, "deactivate", G_CALLBACK(menu_gone), NULL);
     gtk_menu_popup(GTK_MENU(m), NULL, NULL, NULL, NULL, ev->button, ev->time);

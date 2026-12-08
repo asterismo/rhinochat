@@ -330,6 +330,7 @@ static void ctx_row(const HistoryRow *r, gpointer ud)
     m.status = r->status;
     m.edited = r->edited;
     m.encryption = r->encryption;
+    m.retracted = r->retracted;
     m.mark = r->id == c->target;
     if (c->room) {
         const char *real = r->sender ? core_muc_real_jid(c->peer, r->sender) : NULL;

@@ -79,6 +79,12 @@ typedef struct {
     /* mensaje entrante o saliente (outgoing=TRUE si lo enviamos nosotros,
        incluyendo copias de carbons enviadas desde otro dispositivo) */
     void (*message)(const CoreMsg *m);
+    /* XEP-0424: el autor borró para todos el mensaje target_id (en 1 a 1
+       el id del mensaje; en grupos el stanza-id de la sala). nick: en
+       grupos, quién lo pide; own: lo borramos nosotros (otro dispositivo
+       o el eco de la sala) */
+    void (*retract)(const char *peer, const char *nick, const char *target_id,
+                    gboolean own, gboolean groupchat);
     /* el contacto recibió (level 1, XEP-0184/0333) o leyó (level 2,
        XEP-0333) nuestro mensaje "id" y, en el caso de leído, los
        anteriores. outgoing=TRUE: lo marcamos nosotros desde otro
@@ -137,6 +143,10 @@ const char *core_own_bare(void);
 void core_set_presence(PresenceShow show, const char *status);
 /* devuelve el id del mensaje (string interna válida hasta el próximo envío).
    replace_id != NULL: corrige ese mensaje anterior (XEP-0308) */
+/* borrar para todos (XEP-0424): target_id = id del mensaje en 1 a 1, o el
+   stanza-id que le dio la sala en grupos */
+gboolean core_send_retract(const char *to_bare, gboolean groupchat,
+                           const char *target_id);
 const char *core_send_message(const char *to_bare, const char *body,
                               const char *replace_id);
 /* OMEMO (core_omemo.c). core_omemo_send cifra body para los

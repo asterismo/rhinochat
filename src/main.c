@@ -307,6 +307,7 @@ int main(int argc, char **argv)
     cb.roster_removed = buddy_roster_removed;
     cb.presence_changed = buddy_presence_changed;
     cb.message = chat_incoming;
+    cb.retract = chat_retracted;
     cb.receipt = chat_receipt;
     cb.message_error = chat_error;
     cb.subscribe_request = dialog_subscribe_request;

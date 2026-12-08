@@ -28,6 +28,8 @@ struct _MsgView {
     GtkWidget *sw, *vp, *box;
     MsgAvatarFn avatar_fn;
     gpointer avatar_ud;
+    MsgMenuFn menu_fn;       /* agrega acciones al menú de un globo */
+    gpointer menu_ud;
     char *last_key;
     gint64 last_ts;
     int last_day;
@@ -631,6 +633,7 @@ gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
     lbl = g_object_get_data(G_OBJECT(al), "body");
     if (lbl)
         set_body(mv, lbl, body, g_object_get_data(G_OBJECT(al), "name"));
+    g_object_set_data_full(G_OBJECT(al), "text", g_strdup(body), g_free);
     g_object_set_data(G_OBJECT(al), "edited", GINT_TO_POINTER(TRUE));
     update_meta(al);
     /* algunos clientes encadenan: la siguiente corrección apunta a esta */
@@ -669,6 +672,95 @@ void msgview_set_status(MsgView *mv, const char *ref, int status,
     g_list_free(rows);
 }
 
+/* ------------------------------------------------------------------ */
+/* menú del globo, borrar y quitar                                     */
+
+static GtkWidget *retracted_label(gboolean own)
+{
+    GtkWidget *l = gtk_label_new(NULL);
+    char *m = g_markup_printf_escaped("<i><span foreground=\"#777777\">%s</span></i>",
+                                      own ? _("You deleted this message")
+                                          : _("This message was deleted"));
+    gtk_label_set_markup(GTK_LABEL(l), m);
+    gtk_misc_set_alignment(GTK_MISC(l), 0, 0);
+    g_free(m);
+    return l;
+}
+
+void msgview_fill_menu(MsgView *mv, GtkWidget *content, GtkMenuShell *menu)
+{
+    GtkWidget *al = content ? g_object_get_data(G_OBJECT(content), "row-al") : NULL;
+    if (!mv || !mv->menu_fn || !al ||
+        GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "retracted")))
+        return;
+    mv->menu_fn(menu, g_object_get_data(G_OBJECT(al), "ref"),
+                GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out")),
+                g_object_get_data(G_OBJECT(al), "text"), mv->menu_ud);
+}
+
+static void on_body_popup(GtkLabel *l, GtkMenu *menu, gpointer ud)
+{
+    GList *before = gtk_container_get_children(GTK_CONTAINER(menu));
+    guint n = g_list_length(before);
+    g_list_free(before);
+    msgview_fill_menu(ud, GTK_WIDGET(l), GTK_MENU_SHELL(menu));
+    {
+        GList *after = gtk_container_get_children(GTK_CONTAINER(menu));
+        if (g_list_length(after) > n) {
+            /* separador entre "Copiar" y lo nuestro */
+            GtkWidget *sep = gtk_separator_menu_item_new();
+            gtk_menu_shell_insert(GTK_MENU_SHELL(menu), sep, n);
+            gtk_widget_show(sep);
+        }
+        g_list_free(after);
+    }
+}
+
+void msgview_set_menu_cb(MsgView *mv, MsgMenuFn fn, gpointer ud)
+{
+    mv->menu_fn = fn;
+    mv->menu_ud = ud;
+}
+
+gboolean msgview_retract(MsgView *mv, const char *ref)
+{
+    GtkWidget *al = ref ? g_hash_table_lookup(mv->refs, ref) : NULL;
+    GtkWidget *vb, *content, *l;
+    int pos = 0;
+    if (!al)
+        return FALSE;
+    vb = g_object_get_data(G_OBJECT(al), "vb");
+    content = g_object_get_data(G_OBJECT(al), "content");
+    if (vb && content) {
+        GValue v = G_VALUE_INIT;
+        g_value_init(&v, G_TYPE_INT);
+        gtk_container_child_get_property(GTK_CONTAINER(vb), content, "position", &v);
+        pos = g_value_get_int(&v);
+        gtk_widget_destroy(content);
+    }
+    l = retracted_label(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out")));
+    if (vb) {
+        gtk_box_pack_start(GTK_BOX(vb), l, FALSE, FALSE, 0);
+        gtk_box_reorder_child(GTK_BOX(vb), l, pos);
+        gtk_widget_show(l);
+    }
+    g_object_set_data(G_OBJECT(al), "content", l);
+    g_object_set_data(G_OBJECT(al), "body", NULL);
+    g_object_set_data(G_OBJECT(al), "retracted", GINT_TO_POINTER(TRUE));
+    g_object_set_data_full(G_OBJECT(al), "text", g_strdup(""), g_free);
+    gtk_widget_queue_draw(mv->vp);
+    return TRUE;
+}
+
+gboolean msgview_remove(MsgView *mv, const char *ref)
+{
+    GtkWidget *al = ref ? g_hash_table_lookup(mv->refs, ref) : NULL;
+    if (!al)
+        return FALSE;
+    gtk_widget_destroy(al);   /* on_row_destroy saca la ref */
+    return TRUE;
+}
+
 void msgview_sleep(MsgView *mv)
 {
     GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box)), *l;
@@ -698,7 +790,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     GDateTime *dt = g_date_time_new_from_unix_local(m->ts);
     int day = g_date_time_get_year(dt) * 400 + g_date_time_get_day_of_year(dt);
     gboolean grouped;
-    GtkWidget *row, *b, *vb, *body, *tl, *al;
+    GtkWidget *row, *b, *vb, *body, *tl, *al, *content;
     MediaKind kind;
     char *tm;
 
@@ -744,11 +836,18 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         g_free(col); g_free(esc); g_free(nm);
     }
 
-    kind = media_kind(m->body);
-    if (kind != MEDIA_NONE) {
+    kind = m->retracted ? MEDIA_NONE : media_kind(m->body);
+    content = NULL;
+    if (m->retracted) {
+        content = retracted_label(m->outgoing);
+        gtk_box_pack_start(GTK_BOX(vb), content, FALSE, FALSE, 0);
+        body = NULL;
+    } else if (kind != MEDIA_NONE) {
         /* adjunto: imagen, audio o archivo en lugar del enlace */
         GtkWidget *mw = media_widget(m->body, kind, m->autoload || m->outgoing);
+        g_object_set_data(G_OBJECT(mw), "menu-extra", mv);
         gtk_box_pack_start(GTK_BOX(vb), mw, FALSE, FALSE, 2);
+        content = mw;
         body = NULL;
     } else {
         body = gtk_label_new(NULL);
@@ -759,7 +858,9 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
         g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
         set_body(mv, body, m->body, m->name);
+        g_signal_connect(body, "populate-popup", G_CALLBACK(on_body_popup), mv);
         gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);
+        content = body;
     }
 
     tm = g_date_time_format(dt, "%H:%M");
@@ -825,6 +926,13 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     g_object_set_data(G_OBJECT(al), "out", GINT_TO_POINTER(m->outgoing));
     g_object_set_data(G_OBJECT(al), "status", GINT_TO_POINTER(m->status));
     g_object_set_data(G_OBJECT(al), "edited", GINT_TO_POINTER(m->edited));
+    g_object_set_data_full(G_OBJECT(al), "text", g_strdup(m->body), g_free);
+    g_object_set_data_full(G_OBJECT(al), "ref", g_strdup(m->ref), g_free);
+    g_object_set_data(G_OBJECT(al), "retracted", GINT_TO_POINTER(m->retracted));
+    g_object_set_data(G_OBJECT(al), "vb", vb);
+    g_object_set_data(G_OBJECT(al), "content", content);
+    if (content)
+        g_object_set_data(G_OBJECT(content), "row-al", al);
     update_meta(al);
     if (m->mark) {
         if (mv->mark)

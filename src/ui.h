@@ -76,6 +76,8 @@ const char *groups_name(const char *room);
 GtkWidget *chat_panel_create(GtkWidget *toplevel);
 void chat_open(const char *bare, gboolean focus);
 const char *chat_current_peer(void);   /* pestaña elegida, o NULL */
+void chat_retracted(const char *peer, const char *nick, const char *target,
+                    gboolean own, gboolean groupchat);
 void chat_close(const char *bare);
 void chat_incoming(const CoreMsg *m);
 void chat_receipt(const char *bare, const char *id, int level,

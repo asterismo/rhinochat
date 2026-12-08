@@ -41,6 +41,7 @@ typedef struct {
     gboolean joined_shown;
     char *last_markable;      /* último mensaje recibido que pide "leído" */
     char *last_out_id, *last_out_body; /* para corregirlo con ↑ */
+    char *edit_body;          /* texto original del que se corrige */
     char *edit_id;            /* corrigiendo este mensaje (NULL: no) */
     GtkWidget *edit_bar;
     GtkWidget *uploads;       /* filas de archivos subiéndose */
@@ -70,6 +71,7 @@ static void conv_free(gpointer p)
     g_free(c->last_markable);
     g_free(c->last_out_id);
     g_free(c->last_out_body);
+    g_free(c->edit_body);
     g_free(c->edit_id);
     if (c->occ)
         g_object_unref(c->occ);
@@ -236,9 +238,10 @@ static void remember_out(Conv *c, const char *id, const char *body)
 /* ------------------------------------------------------------------ */
 /* mensajes                                                            */
 
-static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
-                     const char *body, gboolean history, gboolean priv,
-                     const char *id, int status, gboolean edited, int enc)
+static void show_msg_full(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
+                          const char *body, gboolean history, gboolean priv,
+                          const char *id, int status, gboolean edited, int enc,
+                          gboolean retracted)
 {
     MsgItem m;
     char *key = NULL, *ref = msg_ref(c, outgoing, nick, id);
@@ -266,19 +269,28 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
        se pide un clic (bajarlos les revelaría nuestra dirección IP) */
     m.autoload = c->room || outgoing || buddy_is_contact(c->bare);
     m.key = key;
-    if (media_kind(body) != MEDIA_NONE)
+    m.retracted = retracted;
+    if (!retracted && media_kind(body) != MEDIA_NONE)
         files_assign(body, c->bare, ts);   /* su lugar en la carpeta del chat */
     msgview_add(c->mv, &m);
     g_free(key);
     g_free(ref);
 }
 
+static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
+                     const char *body, gboolean history, gboolean priv,
+                     const char *id, int status, gboolean edited, int enc)
+{
+    show_msg_full(c, outgoing, ts, nick, body, history, priv, id, status, edited,
+                  enc, FALSE);
+}
+
 static void history_cb(const HistoryRow *r, gpointer ud)
 {
     Conv *c = ud;
-    show_msg(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
-             r->msg_id, r->status, r->edited, r->encryption);
-    if (r->outgoing)
+    show_msg_full(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
+                  r->msg_id, r->status, r->edited, r->encryption, r->retracted);
+    if (r->outgoing && !r->retracted)
         remember_out(c, r->msg_id, r->body);
 }
 
@@ -293,16 +305,25 @@ static void edit_stop(Conv *c)
         gtk_widget_hide(c->edit_bar);
 }
 
-static void edit_start(Conv *c)
+static void edit_start_with(Conv *c, const char *id, const char *text)
 {
     GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
     GtkTextIter end;
+    char *t = g_strdup(text);
     g_free(c->edit_id);
-    c->edit_id = g_strdup(c->last_out_id);
-    gtk_text_buffer_set_text(eb, c->last_out_body, -1);
+    g_free(c->edit_body);
+    c->edit_id = g_strdup(id);
+    c->edit_body = t;
+    gtk_text_buffer_set_text(eb, t, -1);
     gtk_text_buffer_get_end_iter(eb, &end);
     gtk_text_buffer_place_cursor(eb, &end);
     gtk_widget_show(c->edit_bar);
+    gtk_widget_grab_focus(c->entry);
+}
+
+static void edit_start(Conv *c)
+{
+    edit_start_with(c, c->last_out_id, c->last_out_body);
 }
 
 static void on_edit_cancel(GtkButton *b, gpointer ud)
@@ -315,6 +336,190 @@ static void on_edit_cancel(GtkButton *b, gpointer ud)
     gtk_widget_grab_focus(c->entry);
 }
 
+/* ------------------------------------------------------------------ */
+/* menú del globo: editar, borrar para todos, borrar sólo acá           */
+
+typedef struct {
+    char *bare, *ref, *text;
+    gboolean outgoing;
+} BubbleAct;
+
+static void bubble_act_free(gpointer p, GClosure *cl)
+{
+    BubbleAct *a = p;
+    (void)cl;
+    g_free(a->bare);
+    g_free(a->ref);
+    g_free(a->text);
+    g_free(a);
+}
+
+static Conv *act_conv(BubbleAct *a)
+{
+    return W.convs ? g_hash_table_lookup(W.convs, a->bare) : NULL;
+}
+
+/* ref = "o\nID" / "i\nID" (1 a 1) o "apodo\nID" (grupos) */
+static char *ref_nick(Conv *c, const char *ref)
+{
+    const char *nl = strchr(ref, '\n');
+    return c->room && nl ? g_strndup(ref, nl - ref) : NULL;
+}
+
+static const char *ref_id(const char *ref)
+{
+    const char *nl = strchr(ref, '\n');
+    return nl ? nl + 1 : ref;
+}
+
+static gboolean ask(Conv *c, const char *title, const char *text, const char *ok)
+{
+    GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(W.win), GTK_DIALOG_MODAL,
+                                          GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                                          "%s", title);
+    int r;
+    (void)c;
+    gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", text);
+    gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                           ok, GTK_RESPONSE_ACCEPT, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_CANCEL);
+    r = gtk_dialog_run(GTK_DIALOG(d));
+    gtk_widget_destroy(d);
+    return r == GTK_RESPONSE_ACCEPT;
+}
+
+static void on_act_edit(GtkMenuItem *mi, gpointer ud)
+{
+    BubbleAct *a = ud;
+    Conv *c = act_conv(a);
+    (void)mi;
+    if (c)
+        edit_start_with(c, ref_id(a->ref), a->text);
+}
+
+static void on_act_retract(GtkMenuItem *mi, gpointer ud)
+{
+    BubbleAct *a = ud;
+    Conv *c = act_conv(a);
+    const char *id = ref_id(a->ref);
+    char *nick, *target = NULL, *done;
+    (void)mi;
+    if (!c)
+        return;
+    if (!ask(c, _("Delete this message for everyone?"),
+             _("It will be deleted in the apps of everyone in this conversation that "
+               "support it (Conversations, Gajim, Dino and others). Apps that don't "
+               "will keep showing it."), _("_Delete for Everyone")))
+        return;
+    if (core_get_state() != CORE_CONNECTED) {
+        msgview_info(c->mv, _("No connection: the message was not deleted."), MSG_ERROR);
+        return;
+    }
+    nick = ref_nick(c, a->ref);
+    if (c->room) {
+        /* en grupos se nombra con el id que le dio la sala */
+        target = history_stanza_id(app_account_jid(), c->bare, id);
+        if (!target || !*target || !g_strcmp0(target, id)) {
+            g_free(target);
+            target = g_strdup(id);
+        }
+    } else
+        target = g_strdup(id);
+    if (!core_send_retract(c->bare, c->room, target)) {
+        msgview_info(c->mv, _("The message could not be deleted."), MSG_ERROR);
+    } else {
+        done = history_retract(app_account_jid(), c->bare, nick, TRUE, id, FALSE);
+        g_free(done);
+        msgview_retract(c->mv, a->ref);
+        if (!g_strcmp0(id, c->last_out_id)) {
+            g_free(c->last_out_id);
+            c->last_out_id = NULL;
+        }
+        buddy_recent_changed();
+    }
+    g_free(target);
+    g_free(nick);
+}
+
+static void on_act_delete_local(GtkMenuItem *mi, gpointer ud)
+{
+    BubbleAct *a = ud;
+    Conv *c = act_conv(a);
+    char *nick;
+    (void)mi;
+    if (!c || !ask(c, _("Delete this message from this computer?"),
+                   _("It is removed only from RhinoChat's history here; the other "
+                     "people keep it."), GTK_STOCK_DELETE))
+        return;
+    nick = ref_nick(c, a->ref);
+    history_delete(app_account_jid(), c->bare, a->outgoing ? (c->room ? nick : NULL) : nick,
+                   a->outgoing, ref_id(a->ref));
+    msgview_remove(c->mv, a->ref);
+    buddy_recent_changed();
+    g_free(nick);
+}
+
+static void add_act(GtkMenuShell *menu, const char *label, const char *stock,
+                    GCallback cb, Conv *c, const char *ref, gboolean out, const char *text)
+{
+    BubbleAct *a = g_new0(BubbleAct, 1);
+    GtkWidget *mi = gtk_image_menu_item_new_with_mnemonic(label);
+    gtk_image_menu_item_set_image(GTK_IMAGE_MENU_ITEM(mi),
+                                  gtk_image_new_from_stock(stock, GTK_ICON_SIZE_MENU));
+    a->bare = g_strdup(c->bare);
+    a->ref = g_strdup(ref);
+    a->text = g_strdup(text);
+    a->outgoing = out;
+    g_signal_connect_data(mi, "activate", cb, a, bubble_act_free, 0);
+    gtk_menu_shell_append(menu, mi);
+    gtk_widget_show(mi);
+}
+
+static void on_act_copy(GtkMenuItem *mi, gpointer ud)
+{
+    BubbleAct *a = ud;
+    (void)mi;
+    gtk_clipboard_set_text(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), a->text, -1);
+}
+
+static void on_bubble_menu(GtkMenuShell *menu, const char *ref, gboolean outgoing,
+                           const char *text, gpointer ud)
+{
+    Conv *c = ud;
+    if (!ref || !*ref || !strchr(ref, '\n'))
+        return;
+    if (text && *text && media_kind(text) == MEDIA_NONE)
+        add_act(menu, _("Copy the _Whole Message"), GTK_STOCK_COPY,
+                G_CALLBACK(on_act_copy), c, ref, outgoing, text);
+    if (outgoing && text && media_kind(text) == MEDIA_NONE)
+        add_act(menu, _("_Edit"), GTK_STOCK_EDIT, G_CALLBACK(on_act_edit), c, ref,
+                outgoing, text);
+    if (outgoing)
+        add_act(menu, _("Delete for _Everyone…"), GTK_STOCK_DELETE,
+                G_CALLBACK(on_act_retract), c, ref, outgoing, text);
+    add_act(menu, _("Delete for _Me…"), GTK_STOCK_REMOVE,
+            G_CALLBACK(on_act_delete_local), c, ref, outgoing, text);
+}
+
+/* otro borró un mensaje para todos (o nosotros desde otro dispositivo) */
+void chat_retracted(const char *peer, const char *nick, const char *target,
+                    gboolean own, gboolean groupchat)
+{
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, peer) : NULL;
+    const char *who = groupchat ? (nick && *nick ? nick : NULL) : NULL;
+    char *msg = history_retract(app_account_jid(), peer, who, own, target, groupchat);
+    if (!msg && groupchat)   /* salas sin stanza-id: el id del mensaje */
+        msg = history_retract(app_account_jid(), peer, who, own, target, FALSE);
+    if (msg && c) {
+        char *ref = msg_ref(c, own, who, msg);
+        msgview_retract(c->mv, ref);
+        g_free(ref);
+    }
+    if (msg)
+        buddy_recent_changed();
+    g_free(msg);
+}
+
 /* mensaje 1 a 1 enviado: historial y globo (o corrección del original) */
 static void sent_ok(Conv *c, const char *id, const char *orig,
                     const char *text, int enc)
@@ -324,7 +529,8 @@ static void sent_ok(Conv *c, const char *id, const char *orig,
         char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, mid);
         history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
         msgview_correct(c->mv, r1, r2, text);
-        remember_out(c, orig, text);
+        if (!g_strcmp0(orig, c->last_out_id))
+            remember_out(c, orig, text);
         g_free(r1);
         g_free(r2);
     } else {
@@ -508,8 +714,7 @@ static void send_current(Conv *c)
         g_free(text);
         return;
     }
-    if (c->edit_id && !g_strcmp0(text, c->last_out_body) &&
-        !g_strcmp0(c->edit_id, c->last_out_id)) {
+    if (c->edit_id && !g_strcmp0(text, c->edit_body)) {
         /* sin cambios: no hay nada que corregir */
         edit_stop(c);
         gtk_text_buffer_set_text(eb, "", -1);
@@ -1487,6 +1692,7 @@ static Conv *conv_new(const char *bare)
     c->mv = msgview_new();
     msgview_set_group(c->mv, c->room);
     msgview_set_avatar_cb(c->mv, on_bubble_avatar, c);
+    msgview_set_menu_cb(c->mv, on_bubble_menu, c);
     gtk_box_pack_start(GTK_BOX(main_vb), msgview_widget(c->mv), TRUE, TRUE, 0);
 
     entry_row = gtk_hbox_new(FALSE, 4);
@@ -1556,7 +1762,7 @@ static Conv *conv_new(const char *bare)
         c->edit_bar = gtk_hbox_new(FALSE, 6);
         lbl = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(lbl),
-            _("<small><b>\342\234\216 Correcting the last message</b>  "
+            _("<small><b>\342\234\216 Correcting a message</b>  "
               "(Enter to send, Esc to cancel)</small>"));
         gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
         cancel = gtk_button_new();

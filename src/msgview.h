@@ -27,6 +27,7 @@ typedef struct {
     gboolean autoload;    /* adjuntos: bajarlos solos (remitente conocido) */
     int encryption;       /* CORE_ENC_*: candado al lado de la hora */
     gboolean mark;        /* resultado de una búsqueda: ver scroll_to_mark */
+    gboolean retracted;   /* borrado para todos: sólo el aviso */
 } MsgItem;
 
 /* candado dibujado (no depende del tema de íconos ni de fuentes con
@@ -42,6 +43,16 @@ MsgView *msgview_new(void);
 GtkWidget *msgview_widget(MsgView *mv);  /* se destruye con el widget */
 void msgview_set_group(MsgView *mv, gboolean group); /* fondo más claro */
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud);
+/* menú de un globo (clic derecho): para agregar Editar, Borrar, etc. */
+typedef void (*MsgMenuFn)(GtkMenuShell *menu, const char *ref, gboolean outgoing,
+                          const char *text, gpointer ud);
+void msgview_set_menu_cb(MsgView *mv, MsgMenuFn fn, gpointer ud);
+/* lo llama media.c desde el menú de un adjunto */
+void msgview_fill_menu(MsgView *mv, GtkWidget *content, GtkMenuShell *menu);
+/* el globo pasa a "se borró este mensaje" */
+gboolean msgview_retract(MsgView *mv, const char *ref);
+/* quitar el globo */
+gboolean msgview_remove(MsgView *mv, const char *ref);
 void msgview_add(MsgView *mv, const MsgItem *m);
 /* corrige el texto del mensaje ref; new_ref (opcional) pasa a apuntar al
    mismo globo. FALSE si el mensaje no está en la vista. */

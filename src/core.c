@@ -537,6 +537,45 @@ const char *replace_id_of(xmpp_stanza_t *msg)
     return id && *id ? id : NULL;
 }
 
+const char *retract_id_of(xmpp_stanza_t *msg)
+{
+    xmpp_stanza_t *r = xmpp_stanza_get_child_by_name_and_ns(msg, "retract",
+                                                            NS_RETRACT);
+    const char *id = r ? xmpp_stanza_get_attribute(r, "id") : NULL;
+    return id && *id ? id : NULL;
+}
+
+/* XEP-0359: el id con que nos van a nombrar (para borrar o corregir) */
+void add_origin_id(xmpp_stanza_t *m, const char *id)
+{
+    xmpp_stanza_t *o = el("origin-id", NS_SID);
+    xmpp_stanza_set_attribute(o, "id", id);
+    add_child_release(m, o);
+}
+
+gboolean core_send_retract(const char *to_bare, gboolean groupchat,
+                           const char *target_id)
+{
+    xmpp_stanza_t *m, *x;
+    char *id;
+    if (C.state != CORE_CONNECTED || !to_bare || !target_id || !*target_id)
+        return FALSE;
+    id = new_id();
+    m = xmpp_message_new(C.ctx, groupchat ? "groupchat" : "chat", to_bare, id);
+    x = el("retract", NS_RETRACT);
+    xmpp_stanza_set_attribute(x, "id", target_id);
+    add_child_release(m, x);
+    x = el("fallback", NS_FALLBACK);
+    xmpp_stanza_set_attribute(x, "for", NS_RETRACT);
+    add_child_release(m, x);
+    xmpp_message_set_body(m, _("This person attempted to retract a previous "
+                               "message, but it's unsupported by your client."));
+    add_child_release(m, el("store", NS_HINTS));
+    send_release(m);
+    g_free(id);
+    return TRUE;
+}
+
 /* recibos (XEP-0184) y marcadores (XEP-0333): sólo a contactos de la
    lista, para no confirmarle a desconocidos que estamos conectados */
 static gboolean may_confirm(const char *bare)
@@ -592,6 +631,13 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
     peer = peer_full ? bare_of(peer_full)
                      : g_strdup(C.own_bare ? strchr(C.own_bare, '@') + 1 : "");
     handle_marks(msg, peer, outgoing);
+    if (retract_id_of(msg)) {
+        /* borrado para todos: no mostrar el texto de reemplazo */
+        if (C.cb.retract)
+            C.cb.retract(peer, NULL, retract_id_of(msg), outgoing, FALSE);
+        g_free(peer);
+        return;
+    }
     memset(&m, 0, sizeof m);
     {
         /* OMEMO: el texto real va cifrado; el <body> es sólo un aviso para
@@ -701,6 +747,7 @@ const char *core_send_message(const char *to_bare, const char *body,
     id = new_id();
     m = xmpp_message_new(C.ctx, "chat", to_bare, id);
     xmpp_message_set_body(m, body);
+    add_origin_id(m, id);
     add_child_release(m, el("request", NS_RECEIPTS));
     add_child_release(m, el("markable", NS_MARKERS));
     if (replace_id) {

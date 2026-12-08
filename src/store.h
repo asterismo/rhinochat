@@ -40,6 +40,7 @@ typedef struct {
     gboolean edited;
     int encryption;       /* CORE_ENC_*: 0 sin cifrar, 1 OMEMO, ... */
     gint64 id;            /* fila en la base (sólo history_load_around) */
+    gboolean retracted;   /* borrado para todos (XEP-0424) */
 } HistoryRow;
 typedef void (*HistoryFn)(const HistoryRow *r, gpointer ud);
 
@@ -82,6 +83,17 @@ void store_room_set(const char *room, const char *nick, const char *name,
 void store_room_remove(const char *room);
 void history_load_last(const char *account, const char *peer, int n,
                        HistoryFn fn, gpointer ud);
+
+/* borrar para todos (XEP-0424): deja la marca sin el texto. id es el
+   msg_id, o el stanza-id de la sala si by_sid. Devuelve el msg_id de la
+   fila borrada (g_free) o NULL si no estaba. */
+char *history_retract(const char *account, const char *peer, const char *sender,
+                      gboolean outgoing, const char *id, gboolean by_sid);
+/* stanza-id que la sala le dio a un mensaje propio (para borrarlo) */
+char *history_stanza_id(const char *account, const char *peer, const char *msg_id);
+/* borrar sólo de acá */
+void history_delete(const char *account, const char *peer, const char *sender,
+                    gboolean outgoing, const char *msg_id);
 
 /* adjuntos: url -> ruta relativa a la carpeta de archivos */
 char *store_file_rel(const char *url);                  /* g_free o NULL */

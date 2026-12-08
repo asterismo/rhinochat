@@ -20,6 +20,7 @@ static const char *const features[] = {
     "urn:xmpp:bookmarks:1+notify",
     "urn:xmpp:chat-markers:0",
     "urn:xmpp:message-correct:0",
+    "urn:xmpp:message-retract:1",
     "urn:xmpp:ping",
     "urn:xmpp:receipts",
     NULL
