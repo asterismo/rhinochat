@@ -162,31 +162,30 @@ PAGE_DEFS = (lg("paper", "#ffffff", "#dfe3e8") + lg("fold", "#e8ecf0", "#b9c0c8"
              + lg("pbody", "#ffd54a", "#e09a12") + lg("ferr", "#e6e9ec", "#8e959c"))
 
 
-def pdfpage(x, y, w=22, h=27, rot=6):
-    """Hoja de PDF: texto gris, un renglón resaltado, una tilde roja y una notita amarilla."""
-    t = f'transform="rotate({rot} {x + w / 2} {y + h / 2})"'
-    rows = ""
-    for i in range(6):
-        yy = y + 6 + i * 3.1
-        ln = w - 8 - (5 if i in (2, 5) else 0)
-        if i == 2:   # el renglón resaltado
-            rows += f'<rect x="{x + 2.5}" y="{yy - 1.3}" width="{ln + 1}" height="2.6" fill="#ffe14a" opacity=".85"/>'
-        rows += f'<path d="M{x + 3} {yy} h{ln}" stroke="#7d848c" stroke-width="1.1" stroke-linecap="round"/>'
-    return (f'<g {t}>'
-            f'<path d="M{x} {y} h{w - 6} l6 6 v{h - 6} h{-w} z" fill="url(#rpaper)" {LINE}/>'
-            f'<path d="M{x + w - 6} {y} v6 h6" fill="url(#rfold)" {LINE}/>'
-            f'<rect x="{x + 2.5}" y="{y + 1.8}" width="8" height="2.6" rx=".6" fill="#c8283a"/>'
+def book(x, y, w=28, h=20):
+    """Libro abierto: dos páginas curvas con texto, un renglón resaltado y una
+    cinta roja de señalador."""
+    m = x + w / 2
+    rows = "".join(f'<path d="M{x + 2.5} {y + 4 + i * 2.6} q{w / 4 - 3} -1 {w / 2 - 4.5} 0" '
+                   'stroke="#7d848c" stroke-width=".9" fill="none"/>'
+                   f'<path d="M{m + 2} {y + 4 + i * 2.6} q{w / 4 - 3} 1 {w / 2 - 4.5} 0" '
+                   'stroke="#7d848c" stroke-width=".9" fill="none"/>'
+                   for i in range(5))
+    return (f'<path d="M{x - 1} {y + 2} L{x - 1} {y + h + 1.5} Q{m - 6} {y + h - 1} {m} {y + h + 2} '
+            f'Q{m + 6} {y + h - 1} {x + w + 1} {y + h + 1.5} L{x + w + 1} {y + 2} Z" fill="#8a2430" {LINE}/>'
+            f'<path d="M{m} {y + 1.5} Q{m - 7} {y - 1.5} {x} {y + 1} L{x} {y + h} Q{m - 7} {y + h - 2.5} '
+            f'{m} {y + h + .5} Z" fill="url(#rpaper)" {LINE}/>'
+            f'<path d="M{m} {y + 1.5} Q{m + 7} {y - 1.5} {x + w} {y + 1} L{x + w} {y + h} Q{m + 7} {y + h - 2.5} '
+            f'{m} {y + h + .5} Z" fill="url(#rpaper)" {LINE}/>'
             + rows
-            # la tilde de corrección
-            + f'<path d="M{x + w - 9} {y + h - 7} l2.5 3 l5 -7" stroke="#d0202e" stroke-width="1.8" '
-              'fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-            # la notita (un comentario)
-            + f'<path d="M{x + w - 5} {y + 9} h8 v6 l-2 2 h-6 z" fill="url(#rnote)" {LINE}/>'
-            + '</g>')
+            + f'<rect x="{m + 2.6}" y="{y + 7.4}" width="{w / 2 - 6}" height="2.2" fill="#ffe14a" opacity=".85"/>'
+            f'<path d="M{m + w / 4 + 3} {y - .5} v{h - 2} l-1.6 -1.8 l-1.6 1.8 v{-h + 2.2} z" '
+            'fill="#d0202e" stroke="#6b0f1a" stroke-width=".5"/>')
 
 
-PDF_DEFS = (lg("rpaper", "#ffffff", "#dfe3e8") + lg("rfold", "#e8ecf0", "#b9c0c8", 0, 0, 1, 1)
-            + lg("rnote", "#fff6a8", "#f1c935"))
+BOOK_DEFS = lg("rpaper", "#ffffff", "#dfe3e8")
+BOOK_SH = '<path d="M0 3 L0 22.5 Q9 20 15 23 Q21 20 30 22.5 L30 3 Z"/>'   # sombra del libro en (1, 1)
+BOOK_AT = 'transform="translate(33 39) rotate(-4 13 10) scale(.9)"'       # en las patas del sabueso
 
 # ---- CrowFiler: cuervo con la carpeta en el pico -----------------------
 crow_defs = (FOLDER_DEFS + rg("crow", "#5b6478", "#14161d", .35, .25, .85)
@@ -325,31 +324,37 @@ owl = (# penachos (las «orejas»)
 owl_sh = (f'<path d="{owl_head}"/>'
           '<rect x="36" y="36" width="21" height="25" transform="rotate(7 46.5 48.5)"/>')
 
-# ---- DogReader: perro de orejas caídas, collar rojo, con la hoja de PDF -
-dog_defs = (PDF_DEFS + rg("dog", "#e8b878", "#a86a2e", .38, .3, .85) + lg("dear", "#8a5428", "#4a2a12")
-            + lg("dmuz", "#fff6e6", "#e6d2b4"))
+# ---- DogReader: sabueso de orejas largas, con el libro abierto ---------
+dog_defs = (BOOK_DEFS + rg("dog", "#c87a44", "#7a3a14", .38, .3, .85) + lg("dear", "#8a4418", "#401a06")
+            + lg("dmuz", "#e8a870", "#b8703a"))
 dog_head = ('M8 34 C7 24 13 17 22 16 C30 15 36 18 40 23 L50 26.5 C53 27.5 53.5 31 51 32.5 '
             'C47 35 42 36 38 36.5 C35 41 29 44 22 44 C14 44 8.5 40 8 34 Z')
-dog = (f'<path d="M11 42 C9 50 9 57 10 62 L30 62 C29 56 28 49 26 43 Z" fill="url(#dog)" {LINE}/>'
+dog_ear = ('M17 18 C10 19 6.5 28 7 40 C7.5 48 10.5 54 15 54.5 C19.5 55 21 49.5 20.5 43 '
+           'C20 34 20.5 25 23.5 19 Z')
+dog_body = 'M11 42 C9 50 9 57 10 62 L30 62 C29 56 28 49 26 43 Z'
+dog = (f'<path d="{dog_body}" fill="url(#dog)" {LINE}/>'
        f'<path d="{dog_head}" fill="url(#dog)" {LINE}/>'
-       # hocico claro, nariz y lengua
+       # hocico claro
        '<path d="M37 25 C41 24 47 25.5 50 26.5 C53 27.5 53.5 31 51 32.5 C47 35 42 36 38.5 36.4 '
        'C35.5 34.5 35 28 37 25 Z" fill="url(#dmuz)"/>'
+       # arrugas de la frente y los cachetes caídos
+       '<path d="M24 19 q4 -1.5 8 0 M24.5 21.8 q4 -1.2 7.5 0" stroke="#5a2a0e" stroke-width=".8" fill="none" opacity=".75"/>'
+       '<path d="M37 32 C38.5 38.5 43.5 41.5 48.5 39.5 C51 38.2 51.6 35.5 51 32.6 C47 35 42 36 37 32 Z" '
+       'fill="url(#dmuz)" stroke="#6a4a2a" stroke-width=".6"/>'
+       # nariz y lengua
        f'<ellipse cx="51" cy="28.6" rx="2.4" ry="1.9" fill="#1a120c" {LINE}/>'
        '<ellipse cx="50.2" cy="28" rx=".8" ry=".45" fill="#fff" opacity=".7"/>'
-       '<path d="M50.6 30.5 C50 32.6 47.6 33.4 45.4 33.2" stroke="#4a2a12" stroke-width=".9" fill="none"/>'
+       '<path d="M50.6 30.5 C50 32.6 47.6 33.4 45.4 33.2" stroke="#3a2a1a" stroke-width=".9" fill="none"/>'
        '<path d="M44 33.6 C45 36 47.5 36.5 48.5 34.5" fill="#e0606e" stroke="#6b1f2a" stroke-width=".6"/>'
-       # la oreja caída
-       f'<path d="M16 18 C10 20 7.5 28 9.5 36 C10.5 39.5 14 40.5 16.5 38 C18.5 32 19.5 25 22 18.5 Z" '
-       f'fill="url(#dear)" {LINE}/>'
-       # collar rojo con la chapita
-       '<path d="M11 44.5 C16 47.5 22 48 27.5 45.5" stroke="#c8283a" stroke-width="3" fill="none" stroke-linecap="round"/>'
-       '<circle cx="20" cy="48.6" r="1.8" fill="#ffd54a" stroke="#8a6a10" stroke-width=".6"/>'
+       # la oreja larga, colgando más abajo de la mandíbula
+       f'<path d="{dog_ear}" fill="url(#dear)" {LINE}/>'
        '<path d="M22 19.5 C26 17.5 31 17 35 18.5" stroke="#fff0d8" stroke-width="1.3" fill="none" '
        'opacity=".75" stroke-linecap="round"/>'
        + eye(32, 23.5, 2.3, "#1a0e06", "#fbf1e0")
-       + pdfpage(36, 34, 22, 27, 6))
-dog_sh = f'<path d="{dog_head}"/><rect x="36" y="34" width="22" height="27" transform="rotate(6 47 47.5)"/>'
+       # el párpado caído
+       + '<path d="M29.4 25.6 C30.8 27 33.4 27.2 35 25.8" stroke="#b8404a" stroke-width="1.1" fill="none"/>'
+       + f'<g {BOOK_AT}>{book(1, 1, 28, 20)}</g>')
+dog_sh = f'<path d="{dog_head}"/><path d="{dog_body}"/><path d="{dog_ear}"/><g {BOOK_AT}>{BOOK_SH}</g>'
 
 # ---- íconos: el objeto grande y el animalito chico ---------------------
 
@@ -386,7 +391,7 @@ def big_object(key):
             r = (page(0, 0, 22, 25, 2) + pencil(24, 10, 118, 22),
                  '<rect width="22" height="25"/>', (0, 0, 25, 25))
         elif key == "dogreader":
-            r = pdfpage(0, 0, 22, 27, 2), '<rect width="22" height="27"/>', (0, 0, 25, 27)
+            r = book(1, 1, 28, 20), BOOK_SH, (-1, -1, 32, 25)
         else:
             raise SystemExit("programa desconocido: %s" % key)
     finally:
@@ -402,7 +407,7 @@ ANIMAL = {
     "pelicanmail": pel.replace(envelope(35, 30, 22, 14, -8), ""),
     "otternews": otter.replace(newspaper(35, 38, 24, 19, 7), ""),
     "owledit": owl.replace(page(36, 36, 21, 25, 7), "").replace(pencil(59.5, 38, 125, 23), ""),
-    "dogreader": dog.replace(pdfpage(36, 34, 22, 27, 6), ""),
+    "dogreader": dog.replace(f'<g {BOOK_AT}>{book(1, 1, 28, 20)}</g>', ""),
 }
 
 
