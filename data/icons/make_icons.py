@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # make_icons.py - dibuja los íconos y los logos de la familia Santiago Roland
 # Alvarez (@asterismo) (LynxView, RhinoChat, PelicanMail, OtterNews,
-# CrowFiler, OwlEdit y DogReader) en estilo GNUstep / WindowMaker y genera los SVG y
-# los PNG de este programa.
+# CrowFiler, OwlEdit, DogReader y BatRadio) en estilo GNUstep / WindowMaker y
+# genera los SVG y los PNG de este programa.
 #
-# Es el mismo archivo en los siete repos, así siguen siendo del mismo juego.
+# Es el mismo archivo en los ocho repos, así siguen siendo del mismo juego.
 # De cada programa salen dos dibujos:
 #   - el ÍCONO (PROGRAMA.svg/.png): lo que hace el programa en grande (la
 #     carpeta, el sobre, el globo...) y el animalito chico abajo a la
@@ -21,7 +21,7 @@
 #
 # Uso (desde la raíz del proyecto):  make icons
 #                               o:  python3 data/icons/make_icons.py [PROGRAMA]
-#     python3 data/icons/make_icons.py --hoja hoja.png   los siete juntos
+#     python3 data/icons/make_icons.py --hoja hoja.png   los ocho juntos
 #                                                       (íconos y logos)
 # Necesita rsvg-convert (Slackware: librsvg, en la serie l; Debian/Ubuntu:
 # librsvg2-bin) para pasar el SVG a PNG.
@@ -363,6 +363,90 @@ def thick(svg, width):
     return svg.replace('stroke-width="1" stroke-linejoin', f'stroke-width="{width}" stroke-linejoin')
 
 
+# ---- BatRadio: el murciélago orejón volando, con la radio de mesa --------
+
+def radio(x, y, w=26, h=18, rot=-6, line=None, antenna=True, antxy=(9, 17)):
+    """La radio de mesa, de madera: parlante, dial, dos perillas y la antena."""
+    line = line or LINE
+    t = f'transform="rotate({rot} {x + w / 2} {y + h / 2})"'
+    gx, gy, gw, gh = x + 2.5, y + 3, w * .42, h - 6          # el parlante (la tela)
+    dx, dy, dw, dh = x + w * .52, y + 3, w * .4, h * .36      # el dial
+    grill = "".join(f'<path d="M{gx + 1.2} {gy + 1.6 + i * 2.1} h{gw - 2.4}" stroke="#6b4a26" stroke-width=".9" '
+                    f'stroke-linecap="round"/>' for i in range(int((gh - 2) / 2.1)))
+    ticks = "".join(f'<path d="M{dx + 1.5 + i * (dw - 3) / 6:.2f} {dy + 1} v{1.6 if i % 2 else 2.4}" '
+                    f'stroke="#5a4020" stroke-width=".5"/>' for i in range(7))
+    ant = ''
+    if antenna:   # la antena telescópica, inclinada
+        ax, ay = x + w * .78, y
+        adx, ady = antxy
+        ant = (f'<path d="M{ax} {ay} L{ax - adx} {ay - ady}" stroke="#4b535e" stroke-width="1.6" stroke-linecap="round"/>'
+               f'<path d="M{ax} {ay} L{ax - adx} {ay - ady}" stroke="#dfe4ea" stroke-width=".6" stroke-linecap="round"/>'
+               f'<circle cx="{ax - adx}" cy="{ay - ady}" r="1.3" fill="#c9d0d8" {line}/>'
+               f'<rect x="{ax - 1.8}" y="{ay - 1.2}" width="3.6" height="2" rx=".6" fill="#8a929c" {line}/>')
+    return (f'<g {t}>{ant}'
+            f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" fill="url(#rwood)" {line}/>'
+            f'<path d="M{x + 2.5} {y + 1.3} h{w - 5}" stroke="#f0c48a" stroke-width=".9" opacity=".9"/>'
+            f'<rect x="{gx}" y="{gy}" width="{gw}" height="{gh}" rx="1.6" fill="url(#rcloth)" stroke="#4a3018" stroke-width=".6"/>'
+            + grill +
+            f'<rect x="{dx}" y="{dy}" width="{dw}" height="{dh}" rx=".8" fill="url(#rdial)" stroke="#4a3018" stroke-width=".6"/>'
+            + ticks +
+            f'<path d="M{dx + dw * .62} {dy + .6} v{dh - 1.2}" stroke="#d0202e" stroke-width=".8"/>'
+            + "".join(f'<circle cx="{dx + dw * f}" cy="{y + h - 4.2}" r="2.1" fill="url(#rknob)" {line}/>'
+                      f'<path d="M{dx + dw * f} {y + h - 6} v1.4" stroke="#fff3d8" stroke-width=".6"/>'
+                      for f in (.25, .78))
+            + '</g>')
+
+
+def radio_sh(x, y, w, h, rot):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="3" transform="rotate({rot} {x + w / 2} {y + h / 2})"/>'
+
+
+bat_defs = (lg("rwood", "#c8823e", "#7a4416") + lg("rcloth", "#f3e2bf", "#cdb68a")
+            + lg("rdial", "#fff7d6", "#f1d58a") + rg("rknob", "#f6efe2", "#9a8a72", .35, .3, .8)
+            + rg("bat", "#a89a8c", "#4e443c", .38, .3, .85) + lg("bwing", "#6a5c50", "#2c241e")
+            + lg("bear", "#f2b6b6", "#c97c84"))
+# la cabeza del orejón: orejas enormes, hocico con nariz rosada y un colmillito
+bat_ear = 'M16.5 22.5 C9 21 3.5 14 4.5 6 C5 3.5 7.5 2.8 10 4 C16 7 21 12 23 18.5 Z'
+bat_ear2 = 'M22.5 19 C20 12.5 20.5 5.5 24.5 2.5 C27 2 28.5 4 29 6.5 C30 11 29.5 15.5 28 19.5 Z'   # la de atrás
+bat_head = ('M12 29 C12 22 17 18.5 23 18.5 C28 18.5 32 21 34.5 25 L39.5 27.5 C41 28.3 40.8 30.3 39.2 31 '
+            'C36.5 32.2 34.5 33.5 32 35.5 C29 38 25 39 21 38.5 C15.5 38 12 34.5 12 29 Z')
+bat_face = (f'<path d="{bat_head}" fill="url(#bat)" {LINE}/>'
+            f'<path d="{bat_ear}" fill="url(#bat)" {LINE}/>'
+            '<path d="M16.5 20.5 C10.5 19 6.5 13.5 7 7.2 C11.5 8 17.5 12.5 20.5 18 Z" fill="url(#bear)"/>'
+            '<path d="M9 9.5 q3.5 1.2 6 4.6 M8.6 13.6 q3.4 1.2 5.6 4.2" stroke="#a05c66" stroke-width=".6" fill="none"/>'
+            '<path d="M34.5 25 C37 25.4 39.5 26.6 40.4 28.3" stroke="#e8dccf" stroke-width=".9" fill="none" opacity=".8"/>'
+            '<ellipse cx="39.6" cy="28.4" rx="1.4" ry="1.1" fill="#c97c84" stroke="#5b2a30" stroke-width=".5"/>'
+            '<path d="M38.8 31.2 C37 32.6 34.6 33.4 32.6 33.4" stroke="#2a1e18" stroke-width=".8" fill="none"/>'
+            '<path d="M35.6 32.3 l.6 1.8 l.7 -2.1 Z" fill="#fff" stroke="#2a1e18" stroke-width=".35"/>'
+            '<path d="M16 22.5 C19 20 23.5 19.4 27 20" stroke="#d8ccbe" stroke-width="1.3" fill="none" opacity=".7" stroke-linecap="round"/>'
+            + eye(29.5, 25.5, 1.9, "#120c08", "#f0e8de"))
+bat_ear_back = (f'<path d="{bat_ear2}" fill="url(#bat)" {LINE}/>'
+                '<path d="M24 16.5 C22.6 12 23 7 25.2 5 C27 6.5 27.6 10.5 26.8 16.5 Z" fill="url(#bear)"/>')
+# volando: las dos alas abiertas, el cuerpo y la cabeza arriba a la derecha
+bat_wing_back = ('M22 30 C18 22 12 15 4 12 C6 15 6.5 18 5.5 21 C8 20 10.5 21 12 23.5 C13.5 22.5 16 23 17.5 25.5 '
+                 'C19 25.5 20.5 27 21 29 Z')
+bat_wing = ('M24 33 C20 28 13 25.5 3.5 27 C5.5 29.5 6 32.5 5 35.5 C8 34.5 10.5 35.5 12 38 C14 37 16.5 37.5 18 40 '
+            'C20 39 22.5 39.5 23.5 41.5 C26 39 26.5 36 24 33 Z')
+bat_body = 'M18 34 C18 29 22 26.5 26.5 27.5 C30 28.5 31 33 29.5 37.5 C28 41.5 24 43.5 21 42 C18.8 40.8 18 37.5 18 34 Z'
+bat_fly = ('<g transform="translate(0 3)">'
+           f'<path d="{bat_wing_back}" fill="url(#bwing)" {LINE}/>'
+           '<path d="M22 30 L6 14 M21 29 L9 19.5 M20 27.8 L13 22.5" stroke="#1c1612" stroke-width=".7" opacity=".6"/>'
+           f'<path d="{bat_body}" fill="url(#bat)" {LINE}/>'
+           f'<g transform="translate(6 -6) scale(.9)">{bat_ear_back}{bat_face}</g>'
+           f'<path d="{bat_wing}" fill="url(#bwing)" {LINE}/>'
+           '<path d="M24 33 L5 28 M23.6 34.5 L7 34.5 M23.6 36 L13 37.5 M24 37.5 L19.5 40" stroke="#1c1612" stroke-width=".7" opacity=".6"/>'
+           '<path d="M24 33 C24.6 31 26 30.5 27.2 31.4" stroke="#1c1612" stroke-width=".9" fill="none"/>'
+           '</g>')
+bat_fly_sh = (f'<g transform="translate(0 3)"><path d="{bat_wing_back}"/><path d="{bat_wing}"/><path d="{bat_body}"/>'
+              f'<g transform="translate(6 -6) scale(.9)"><path d="{bat_head}"/><path d="{bat_ear}"/></g></g>')
+# el logo (D6): el murciélago grande y centrado, y la radio abajo a la
+# derecha, con la antena apoyada contra el hocico
+BAT_AT = 'transform="translate(3 3.6) scale(1.2)"'
+RADIO_AT = (41.5, 45.5, 20, 14.5, -5)
+bat = (f'<g {BAT_AT}>{thick(bat_fly, .83)}</g>' + radio(*RADIO_AT, antxy=(4, 9)))
+bat_sh = f'<g {BAT_AT}>{bat_fly_sh}</g>' + radio_sh(*RADIO_AT)
+
+
 def bubble_r(x, y, w, h):
     """El globo con la puntita a la derecha (a la izquierda está el rinoceronte)."""
     return (f'<path d="M{x + 3} {y} h{w - 6} q3 0 3 3 v{h - 6} q0 3 -3 3 h-3 l1.5 5.5 l-7 -5.5 '
@@ -392,6 +476,11 @@ def big_object(key):
                  '<rect width="22" height="25"/>', (0, 0, 25, 25))
         elif key == "dogreader":
             r = book(1, 1, 28, 20), BOOK_SH, (-1, -1, 32, 25)
+        elif key == "batradio":   # la radio derecha, con un poco de antena
+            r = (radio(0, 0, 26, 18, 0, antenna=False)
+                 + '<path d="M20.3 0 L15.8 -8.5" stroke="#4b535e" stroke-width="1" stroke-linecap="round"/>'
+                 f'<circle cx="15.8" cy="-8.5" r=".8" fill="#c9d0d8" {LINE}/>',
+                 '<rect width="26" height="18" rx="3"/>', (0, -9, 26, 27))
         else:
             raise SystemExit("programa desconocido: %s" % key)
     finally:
@@ -408,7 +497,10 @@ ANIMAL = {
     "otternews": otter.replace(newspaper(35, 38, 24, 19, 7), ""),
     "owledit": owl.replace(page(36, 36, 21, 25, 7), "").replace(pencil(59.5, 38, 125, 23), ""),
     "dogreader": dog.replace(f'<g {BOOK_AT}>{book(1, 1, 28, 20)}</g>', ""),
+    "batradio": bat_fly,
 }
+# la sombra del animalito del ícono, si no es el primer trazo de la del logo
+ANIMAL_SH = {"batradio": bat_fly_sh}
 
 
 ICONS = [
@@ -419,6 +511,7 @@ ICONS = [
     ("crowfiler", "CrowFiler", crow_defs, crow, crow_sh),
     ("owledit", "OwlEdit", owl_defs, owl, owl_sh),
     ("dogreader", "DogReader", dog_defs, dog, dog_sh),
+    ("batradio", "BatRadio", bat_defs, bat, bat_sh),
 ]
 
 APP = "rhinochat"          # el programa de este repo
@@ -452,7 +545,7 @@ def icon_svg(key, animal=True):
            f'<g opacity=".38" filter="url(#sh)" transform="translate(2.2 2.6)"><g {big}>{osh}</g></g>'
            f'<g {big}>{obj}</g>')
     if animal:
-        head = re.match(r'<path d="[^"]*"/>', sh).group(0)   # la sombra, sin la del objeto
+        head = ANIMAL_SH.get(key) or re.match(r'<path d="[^"]*"/>', sh).group(0)   # sin la del objeto
         t = 'transform="translate(2 29) scale(.5)"'
         out += (f'<g opacity=".45" filter="url(#sh)" transform="translate(1.4 1.6)"><g {t}>{head}</g></g>'
                 f'<g {t}>{thick(ANIMAL[key], 1.8)}</g>')
