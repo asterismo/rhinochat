@@ -46,6 +46,15 @@ typedef struct {
 
 typedef enum { AVATAR_SRC_PEP, AVATAR_SRC_VCARD } AvatarSource;
 
+/* cifrado de un mensaje recibido */
+enum {
+    CORE_ENC_NONE = 0,
+    CORE_ENC_OMEMO = 1,            /* OMEMO, de un dispositivo de confianza */
+    CORE_ENC_OMEMO_UNTRUSTED = 2,  /* OMEMO, de un dispositivo sin confianza */
+    CORE_ENC_FAILED = 3,           /* venía cifrado y no se pudo descifrar */
+    CORE_ENC_DUPLICATE = 4         /* uso interno: ya lo habíamos descifrado */
+};
+
 /* mensaje 1 a 1 entrante o saliente */
 typedef struct {
     const char *peer;        /* jid sin recurso del otro */
@@ -55,6 +64,7 @@ typedef struct {
     const char *replace_id;  /* != NULL: corrige ese mensaje (XEP-0308) */
     gboolean outgoing;       /* enviado por nosotros (incluye carbons) */
     gboolean markable;       /* pide aviso de leído (XEP-0333) */
+    int encryption;          /* CORE_ENC_* */
     gint64 ts;
 } CoreMsg;
 
@@ -101,7 +111,7 @@ typedef struct {
     void (*muc_message)(const char *room, const char *nick, const char *body,
                         gint64 ts, const char *id, const char *msg_id,
                         const char *replace_id, gboolean own,
-                        gboolean priv);
+                        gboolean priv, int encryption);
     void (*muc_subject)(const char *room, const char *nick,
                         const char *subject);
     /* marcadores (XEP-0402): lista de grupos guardada en el servidor */
@@ -109,6 +119,8 @@ typedef struct {
     void (*muc_notice)(const char *room, const char *text);
     void (*bookmark)(const char *room, const char *name, const char *nick,
                      gboolean autojoin, gboolean removed);
+    /* cambió lo que sabemos de los dispositivos OMEMO de jid */
+    void (*omemo_devices)(const char *jid);
 } CoreCallbacks;
 
 void core_init(const CoreCallbacks *cb, gboolean debug);
@@ -127,6 +139,22 @@ void core_set_presence(PresenceShow show, const char *status);
    replace_id != NULL: corrige ese mensaje anterior (XEP-0308) */
 const char *core_send_message(const char *to_bare, const char *body,
                               const char *replace_id);
+/* OMEMO (core_omemo.c). core_omemo_send cifra body para los
+   dispositivos de jids (en un chat 1 a 1 puede ser NULL: se usa to) y lo
+   manda; fn recibe el id del mensaje o un error. */
+typedef void (*OmemoSentFn)(const char *to, const char *id, const char *error,
+                            gpointer ud);
+void core_omemo_send(const char *to, const char **jids, const char *body,
+                     gboolean groupchat, const char *replace_id,
+                     OmemoSentFn fn, gpointer ud);
+gboolean core_omemo_ready(void);
+gboolean core_omemo_supported(const char *jid);   /* pide la lista si hace falta */
+void core_omemo_refresh(const char *jid);
+void core_omemo_build_sessions(const char *jid);
+/* JIDs reales de los participantes (grupos no anónimos); NULL si alguno
+   no se conoce. Terminado en NULL, g_strfreev. */
+char **core_muc_real_jids(const char *room);
+
 /* subir archivos (XEP-0363). core_upload_max: -1 el servidor no lo
    ofrece, -2 todavía se está averiguando, 0 sin límite conocido, si no el
    máximo en bytes. */

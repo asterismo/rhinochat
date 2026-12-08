@@ -5,3 +5,4 @@ rhinochat-*.tar.gz
 locale/
 .installed-prefix
 slackbuild/deps/*/*.tar.gz
+*.a

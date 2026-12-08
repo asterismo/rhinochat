@@ -492,6 +492,57 @@ static void on_row_destroy(GtkWidget *al, MsgView *mv)
         g_hash_table_foreach_remove(mv->refs, drop_row_ref, al);
 }
 
+GdkPixbuf *msgview_lock_pixbuf(int size, gboolean closed, double r, double g,
+                               double b)
+{
+    int w = size, h = size + size / 5;
+    cairo_surface_t *cs = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h);
+    cairo_t *cr = cairo_create(cs);
+    double bw = w * 0.84, bh = h * 0.50, bx = (w - bw) / 2, by = h - bh - 0.5;
+    double sr = bw * 0.30;      /* radio del arco */
+    cairo_set_source_rgb(cr, r, g, b);
+    /* arco (abierto: corrido hacia la derecha y más arriba) */
+    cairo_set_line_width(cr, MAX(1.2, size / 7.0));
+    cairo_new_path(cr);
+    if (closed)
+        cairo_arc(cr, w / 2.0, by, sr, G_PI, 0);
+    else
+        cairo_arc(cr, w / 2.0 + sr * 0.9, by - sr * 0.5, sr, G_PI, 0);
+    cairo_stroke(cr);
+    if (closed) {
+        cairo_move_to(cr, w / 2.0 - sr, by);
+        cairo_line_to(cr, w / 2.0 - sr, by + 1);
+        cairo_move_to(cr, w / 2.0 + sr, by);
+        cairo_line_to(cr, w / 2.0 + sr, by + 1);
+        cairo_stroke(cr);
+    }
+    /* cuerpo */
+    cairo_rectangle(cr, bx, by, bw, bh);
+    cairo_fill(cr);
+    cairo_destroy(cr);
+    {
+        /* ARGB32 premultiplicado -> RGBA de GdkPixbuf */
+        int x, y, stride = cairo_image_surface_get_stride(cs);
+        unsigned char *src = cairo_image_surface_get_data(cs), *dst;
+        GdkPixbuf *out = gdk_pixbuf_new(GDK_COLORSPACE_RGB, TRUE, 8, w, h);
+        int ds = gdk_pixbuf_get_rowstride(out);
+        cairo_surface_flush(cs);
+        dst = gdk_pixbuf_get_pixels(out);
+        for (y = 0; y < h; y++)
+            for (x = 0; x < w; x++) {
+                guint32 px = *(guint32 *)(src + y * stride + x * 4);
+                unsigned a = px >> 24;
+                unsigned char *d = dst + y * ds + x * 4;
+                d[0] = a ? ((px >> 16) & 0xff) * 255 / a : 0;
+                d[1] = a ? ((px >> 8) & 0xff) * 255 / a : 0;
+                d[2] = a ? (px & 0xff) * 255 / a : 0;
+                d[3] = a;
+            }
+        cairo_surface_destroy(cs);
+        return out;
+    }
+}
+
 gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
                          const char *body)
 {
@@ -607,7 +658,26 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     tm = g_date_time_format(dt, "%H:%M");
     tl = gtk_label_new(NULL);
     gtk_misc_set_alignment(GTK_MISC(tl), 1, 0.5);
-    gtk_box_pack_start(GTK_BOX(vb), tl, FALSE, FALSE, 0);
+    if (m->encryption) {
+        /* candado: gris = OMEMO; rojo = dispositivo sin confianza o no se
+           pudo descifrar */
+        GtkWidget *hb = gtk_hbox_new(FALSE, 3), *lk;
+        gboolean warn = m->encryption != 1;
+        GdkPixbuf *pb = msgview_lock_pixbuf(10, TRUE, warn ? 0.80 : 0.50,
+                                            warn ? 0.20 : 0.55, warn ? 0.15 : 0.58);
+        lk = gtk_image_new_from_pixbuf(pb);
+        g_object_unref(pb);
+        gtk_widget_set_tooltip_text(lk, m->encryption == 1
+            ? _("Encrypted with OMEMO")
+            : m->encryption == 2
+            ? _("Encrypted with OMEMO from a device you have not trusted")
+            : _("Encrypted with OMEMO, but it could not be read"));
+        gtk_box_pack_end(GTK_BOX(hb), tl, FALSE, FALSE, 0);
+        gtk_box_pack_end(GTK_BOX(hb), lk, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(vb), hb, FALSE, FALSE, 0);
+    } else {
+        gtk_box_pack_start(GTK_BOX(vb), tl, FALSE, FALSE, 0);
+    }
 
     if (m->outgoing) {
         gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);

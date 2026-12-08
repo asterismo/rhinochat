@@ -20,8 +20,8 @@ cd "$(dirname "$0")"
 # ---- datos de esta app -------------------------------------------------
 APP=rhinochat
 NAME=RhinoChat
-PC_DEPS="gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0"
-DEB_PKGS="build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav"
+PC_DEPS="gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0 libcrypto"
+DEB_PKGS="build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav libssl-dev"
 SLACK_SBO="libstrophe"        # lo que Slackware 15.0 no trae (SlackBuilds)
 MENU="Internet"
 # ------------------------------------------------------------------------

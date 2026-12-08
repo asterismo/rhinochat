@@ -11,6 +11,7 @@
 
 /* lista ordenada (requisito del hash de caps) */
 static const char *const features[] = {
+    "eu.siacs.conversations.axolotl.devicelist+notify",
     "http://jabber.org/protocol/caps",
     "http://jabber.org/protocol/disco#info",
     "http://jabber.org/protocol/muc",
@@ -119,6 +120,8 @@ gboolean pep_handle_event(xmpp_stanza_t *msg)
         xmpp_stanza_t *it = xmpp_stanza_get_child_by_name(items, "item");
         if (it)
             avatar_meta_item(bare, it);
+    } else if (node && omemo_handle_event(bare, items)) {
+        /* lista de dispositivos OMEMO */
     } else if (node && !strcmp(node, NS_BOOKMARKS)) {
         /* sólo aceptamos marcadores de nuestra propia cuenta */
         if (!g_strcmp0(bare, C.own_bare))

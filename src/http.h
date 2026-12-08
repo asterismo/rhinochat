@@ -39,4 +39,9 @@ void http_put(const char *url, const char *file, const char *ctype,
               char **headers, GObject *owner, HttpProgressFn prog,
               HttpDoneFn fn, gpointer ud);
 
+/* cifra src en dst para mandarlo por OMEMO (AES-256-GCM, la marca al
+   final); fragment: "#..." sin el '#' para armar el enlace aesgcm://.
+   Las descargas de enlaces aesgcm:// se descifran solas. */
+gboolean http_encrypt_file(const char *src, const char *dst, char **fragment);
+
 #endif

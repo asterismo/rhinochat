@@ -32,6 +32,29 @@ poca memoria.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Cifrado de extremo a extremo (OMEMO)**
+- OMEMO en la versión que usan Conversations, Dino, Gajim, Monal y
+  Profanity (`eu.siacs.conversations.axolotl`, XEP-0384). Funciona en
+  chats y en grupos no anónimos (donde todos ven las direcciones reales).
+- El **candado** junto a la entrada muestra si la conversación va cifrada
+  (verde) o no (gris abierto). Con un clic se activa o desactiva y se abre
+  la ventana de **huellas**. Con los contactos que tienen OMEMO arranca
+  activado, y si alguien te escribe cifrado, la respuesta también va
+  cifrada.
+- Confianza como en Conversations: los dispositivos nuevos se aceptan "a
+  ciegas" hasta que verificás alguno. Desde la ventana de huellas cada
+  dispositivo se marca como verificado o no confiable (a esos no se les
+  cifra nada). Si un contacto ya tiene un dispositivo verificado, uno
+  nuevo queda sin decidir hasta que lo revises.
+- Los mensajes cifrados llevan un candadito al lado de la hora (rojo si
+  vienen de un dispositivo sin confianza o no se pudieron leer).
+- **Archivos cifrados**: en una conversación cifrada, las imágenes, audios
+  y archivos se cifran antes de subirlos (AES-256-GCM) y la clave va dentro
+  del mensaje OMEMO (enlaces `aesgcm://`, compatibles con Conversations).
+  Al servidor sólo llega el archivo cifrado. Necesita que el servidor
+  sirva los archivos por HTTPS.
+- Las claves se guardan en `~/.local/share/rhinochat/omemo.db` (0600).
+
 **Adjuntos**
 - Los audios se escuchan dentro del globo: ▶/⏸, barra para moverse y
   duración. Suena uno a la vez.
@@ -102,14 +125,16 @@ poca memoria.
 |---|---|---|
 | `gtk+2` | l | interfaz |
 | `sqlite` | ap | historial |
-| `openssl`, `curl` | n | TLS, bajar y subir adjuntos |
+| `openssl`, `curl` | n | TLS, OMEMO, bajar y subir adjuntos |
 | `gstreamer`, `gst-plugins-base` | l | escuchar audios |
 | `gst-plugins-good`, `gst-plugins-libav` | l | decodificadores (los `.m4a` de Conversations son AAC) |
 | **`libstrophe`** | SlackBuilds.org | XMPP — **no viene con Slackware** |
 | `gcc`, `make`, `pkg-config` | d | compilar |
 | `gettext-tools` | d | traducciones (opcional) |
 
-Lo único que Slackware no trae es **libstrophe**. Su SlackBuild (0.14.0,
+Lo único que Slackware no trae es **libstrophe**. Para OMEMO no hace falta
+instalar nada: libomemo-c y protobuf-c vienen dentro del código
+(`third_party/`, ver su README) y se compilan junto con el programa. Su SlackBuild (0.14.0,
 con expat y OpenSSL, que sí vienen) está incluido en
 `slackbuild/deps/libstrophe/`, y `./install.sh --deps` lo baja, verifica
 el md5, lo compila y lo instala solo. También se puede usar el de
@@ -120,7 +145,7 @@ SlackBuilds.org (`libraries/libstrophe`) o `sbopkg`.
 ```sh
 sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev \
     libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev \
-    libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav
+    libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav libssl-dev
 ```
 
 Probado con libstrophe 0.13 (Ubuntu 24.04) y 0.14. La 0.13.0 tiene un bug
@@ -239,7 +264,9 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 |---------------------------------------|---------------------------------|
 | `~/.config/rhinochat/rhinochat.conf`        | cuenta y preferencias (0600)    |
 | `~/.local/share/rhinochat/history.db`    | historial SQLite (0600)         |
+| `~/.local/share/rhinochat/omemo.db`      | claves OMEMO (0600)             |
 | `~/.cache/rhinochat/avatars/`            | avatares (nombre = SHA-1)       |
+| `~/.cache/rhinochat/files/`              | adjuntos bajados                |
 
 Si marcás "Recordar contraseña", se guarda **sin cifrar** en `rhinochat.conf`,
 protegida solo por los permisos 0600. Si no la marcás, RhinoChat la pide en
@@ -269,7 +296,9 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
    - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus
    contactos (disco#items).
-4. **OMEMO** (libomemo-c + libgcrypt).
+4. **OMEMO, siguientes pasos**: reparar sesiones rotas automáticamente,
+   OMEMO 2 (`urn:xmpp:omemo:2`) cuando lo adopten los demás clientes, y
+   escanear la huella con un código QR.
 
 ## Cambio de nombre
 
@@ -293,5 +322,5 @@ los cinco juntos.
 
 Código: GNU GPL v3 o posterior (ver `COPYING`). Copyright © 2026 Santiago Roland Alvarez (@asterismo).
 Logo, un rinoceronte en estilo GNUstep (`data/rhinochat.svg` y `data/icons/`,
-dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0. Es compatible con
-libomemo-c, que es GPL-3.0.
+dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0.
+Incluye libomemo-c (GPL-3.0) y protobuf-c (BSD-2-Clause) en `third_party/`.

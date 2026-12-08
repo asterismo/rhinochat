@@ -314,6 +314,7 @@ static int roster_result(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     pep_on_connected();
     muc_on_connected();
     upload_on_connected();
+    omemo_on_connected();
     return 0;
 }
 
@@ -591,12 +592,39 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
     peer = peer_full ? bare_of(peer_full)
                      : g_strdup(C.own_bare ? strchr(C.own_bare, '@') + 1 : "");
     handle_marks(msg, peer, outgoing);
-    body = xmpp_message_get_body(msg);
+    memset(&m, 0, sizeof m);
+    {
+        /* OMEMO: el texto real va cifrado; el <body> es sólo un aviso para
+           clientes sin OMEMO */
+        xmpp_stanza_t *encx = xmpp_stanza_get_child_by_name_and_ns(msg,
+                                  "encrypted", NS_OMEMO_LEGACY);
+        if (encx) {
+            char *err = NULL, *plain;
+            /* lo mandamos nosotros desde otro dispositivo: el remitente
+               somos nosotros */
+            plain = omemo_decrypt(encx, outgoing ? C.own_bare : peer,
+                                  &m.encryption, &err);
+            if (!plain && (m.encryption == CORE_ENC_NONE ||
+                           m.encryption == CORE_ENC_DUPLICATE)) {
+                g_free(err);
+                g_free(peer);
+                return;     /* sólo claves, o ya visto */
+            }
+            if (!plain)
+                plain = g_strdup_printf(_("[OMEMO encrypted message that could "
+                                          "not be read: %s]"), err ? err : "?");
+            g_free(err);
+            body = xmpp_alloc(C.ctx, strlen(plain) + 1);
+            strcpy(body, plain);
+            g_free(plain);
+        } else {
+            body = xmpp_message_get_body(msg);
+        }
+    }
     if (!body) {
         g_free(peer);
         return; /* chat states, recibos, etc. */
     }
-    memset(&m, 0, sizeof m);
     m.peer = peer;
     m.resource = resource_of(peer_full);
     m.body = body;
@@ -848,6 +876,7 @@ static gboolean after_disconnect(gpointer ud)
     clear_presences();
     muc_on_disconnected();
     upload_on_disconnected();
+    omemo_on_disconnected();
     g_clear_pointer(&C.own_bare, g_free);
     set_state(CORE_DISCONNECTED, reason);
 

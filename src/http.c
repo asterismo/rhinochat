@@ -12,6 +12,9 @@
 #include <stdio.h>
 #include <glib/gstdio.h>
 #include <curl/curl.h>
+#include <limits.h>
+#include <openssl/evp.h>
+#include <openssl/rand.h>
 #include "http.h"
 #include "i18n.h"
 
@@ -39,6 +42,11 @@ struct _HttpJob {
     volatile gint cancelled;
     int last_permille;
     char *error;             /* lo escribe el hilo antes de terminar */
+    /* aesgcm:// (archivos cifrados de OMEMO): url real y clave */
+    char *real_url;
+    gboolean aes;
+    guchar key[32], iv[16];
+    int iv_len;
 };
 
 static struct {
@@ -65,6 +73,8 @@ static void job_unref(HttpJob *j)
     g_list_free(j->waiters);
     g_weak_ref_clear(&j->prog_owner);
     g_free(j->url); g_free(j->file); g_free(j->ctype); g_free(j->tmp);
+    g_free(j->real_url);
+    memset(j->key, 0, sizeof j->key);
     g_free(j->error);
     g_strfreev(j->headers);
     g_free(j);
@@ -208,6 +218,93 @@ static const char *http_reason(long code, gboolean put)
 
 static gboolean job_done_idle(gpointer p);
 
+static gboolean aes_gcm_decrypt(const guchar *key, const guchar *iv, int iv_len,
+                                const guchar *in, int in_len, guchar *tag,
+                                guchar *out)
+{
+    EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+    int l = 0, ok;
+    if (!ctx)
+        return FALSE;
+    ok = EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, NULL, NULL) == 1 &&
+         EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, iv_len, NULL) == 1 &&
+         EVP_DecryptInit_ex(ctx, NULL, NULL, key, iv) == 1 &&
+         (in_len == 0 || EVP_DecryptUpdate(ctx, out, &l, in, in_len) == 1) &&
+         EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, tag) == 1 &&
+         EVP_DecryptFinal_ex(ctx, out + l, &l) == 1;
+    EVP_CIPHER_CTX_free(ctx);
+    return ok;
+}
+
+gboolean http_encrypt_file(const char *src, const char *dst, char **fragment)
+{
+    guchar key[32], iv[12], tag[16];
+    char *data = NULL;
+    gsize len = 0, i;
+    guchar *out;
+    EVP_CIPHER_CTX *ctx;
+    int l = 0, ok;
+    GString *hex;
+    if (!g_file_get_contents(src, &data, &len, NULL) || len > (gsize)INT_MAX - 32)
+        return FALSE;
+    RAND_bytes(key, sizeof key);
+    RAND_bytes(iv, sizeof iv);
+    out = g_malloc(len + 16);
+    ctx = EVP_CIPHER_CTX_new();
+    ok = ctx && EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, NULL, NULL) == 1 &&
+         EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, NULL) == 1 &&
+         EVP_EncryptInit_ex(ctx, NULL, NULL, key, iv) == 1 &&
+         (len == 0 || EVP_EncryptUpdate(ctx, out, &l, (guchar *)data, (int)len) == 1) &&
+         EVP_EncryptFinal_ex(ctx, out + l, &l) == 1 &&
+         EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16, tag) == 1;
+    if (ctx)
+        EVP_CIPHER_CTX_free(ctx);
+    if (ok) {
+        memcpy(out + len, tag, 16);
+        ok = g_file_set_contents(dst, (char *)out, (gssize)(len + 16), NULL);
+    }
+    if (ok) {
+        /* #<iv><clave> en hexadecimal, como Conversations */
+        hex = g_string_new(NULL);
+        for (i = 0; i < sizeof iv; i++)
+            g_string_append_printf(hex, "%02x", iv[i]);
+        for (i = 0; i < sizeof key; i++)
+            g_string_append_printf(hex, "%02x", key[i]);
+        *fragment = g_string_free(hex, FALSE);
+    }
+    memset(key, 0, sizeof key);
+    g_free(data);
+    g_free(out);
+    return ok;
+}
+
+/* aesgcm://servidor/ruta#ivclave -> https://servidor/ruta + iv y clave */
+static gboolean parse_aesgcm(HttpJob *j)
+{
+    const char *frag = strchr(j->url, '#');
+    gsize hl, i;
+    if (!frag)
+        return FALSE;
+    hl = strlen(frag + 1);
+    if (hl != 88 && hl != 96)        /* iv de 12 o 16 bytes + clave de 32 */
+        return FALSE;
+    j->iv_len = hl == 88 ? 12 : 16;
+    for (i = 0; i < hl; i += 2) {
+        int hi = g_ascii_xdigit_value(frag[1 + i]), lo = g_ascii_xdigit_value(frag[2 + i]);
+        guchar b;
+        if (hi < 0 || lo < 0)
+            return FALSE;
+        b = (guchar)(hi * 16 + lo);
+        if ((int)(i / 2) < j->iv_len)
+            j->iv[i / 2] = b;
+        else
+            j->key[i / 2 - j->iv_len] = b;
+    }
+    j->real_url = g_strdup_printf("https%.*s", (int)(frag - (j->url + 6)), j->url + 6);
+    j->aes = TRUE;
+    return TRUE;
+}
+
 static gpointer job_thread(gpointer p)
 {
     HttpJob *j = p;
@@ -218,7 +315,7 @@ static gpointer job_thread(gpointer p)
     long code = 0;
     int i;
 
-    curl_easy_setopt(c, CURLOPT_URL, j->url);
+    curl_easy_setopt(c, CURLOPT_URL, j->real_url ? j->real_url : j->url);
     curl_easy_setopt(c, CURLOPT_USERAGENT, USER_AGENT);
     curl_easy_setopt(c, CURLOPT_ERRORBUFFER, errbuf);
     curl_easy_setopt(c, CURLOPT_NOSIGNAL, 1L);
@@ -293,6 +390,25 @@ out:
     if (!j->put) {
         if (j->error) {
             g_unlink(j->tmp);
+        } else if (j->aes) {
+            /* archivo cifrado: AES-256-GCM, la marca de 16 bytes al final */
+            char *dst = http_cache_path(j->url), *data = NULL;
+            gsize len = 0;
+            if (!g_file_get_contents(j->tmp, &data, &len, NULL) || len < 16) {
+                j->error = g_strdup(_("the encrypted file is incomplete"));
+            } else {
+                guchar *out = g_malloc(len);
+                if (aes_gcm_decrypt(j->key, j->iv, j->iv_len, (guchar *)data,
+                                    (int)(len - 16), (guchar *)data + len - 16, out))
+                    g_file_set_contents(dst, (char *)out, (gssize)(len - 16), NULL);
+                else
+                    j->error = g_strdup(_("the encrypted file could not be "
+                                          "decrypted (wrong key or damaged)"));
+                g_free(out);
+            }
+            g_free(data);
+            g_unlink(j->tmp);
+            g_free(dst);
         } else {
             char *dst = http_cache_path(j->url);
             if (g_rename(j->tmp, dst) != 0)
@@ -402,6 +518,13 @@ void http_fetch(const char *url, gint64 max_bytes, GObject *owner,
     j->max_bytes = max_bytes;
     g_weak_ref_init(&j->prog_owner, NULL);
     add_waiter(j, owner, fn, ud);
+    if (!g_ascii_strncasecmp(url, "aesgcm://", 9) && !parse_aesgcm(j)) {
+        j->error = g_strdup(_("the encrypted link is not valid"));
+        g_idle_add(job_done_idle, job_ref(j));
+        job_unref(j);
+        g_free(path);
+        return;
+    }
     g_hash_table_insert(H.fetching, j->url, j);
     start(j);
     job_unref(j); /* queda la referencia del hilo */

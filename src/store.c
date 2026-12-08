@@ -143,14 +143,16 @@ gboolean store_init(char **error)
     }
     sqlite3_prepare_v2(db,
         "INSERT INTO messages(account,peer,outgoing,ts,body,stanza_id,sender,"
-        "msg_id) VALUES(?,?,?,?,?,?,?,?)", -1, &st_insert, NULL);
+        "msg_id,encryption) VALUES(?,?,?,?,?,?,?,?,?)", -1, &st_insert, NULL);
     /* en grupos el mismo id puede volver como propio o ajeno (reflejo) */
     sqlite3_prepare_v2(db,
         "SELECT 1 FROM messages WHERE account=? AND peer=? AND stanza_id=?"
         " AND (outgoing=? OR sender IS NOT NULL) LIMIT 1", -1, &st_exists, NULL);
     sqlite3_prepare_v2(db,
-        "SELECT outgoing, ts, sender, body, msg_id, status, edited FROM ("
-        "  SELECT id, outgoing, ts, sender, body, msg_id, status, edited"
+        "SELECT outgoing, ts, sender, body, msg_id, status, edited, encryption"
+        " FROM ("
+        "  SELECT id, outgoing, ts, sender, body, msg_id, status, edited,"
+        "  encryption"
         "  FROM messages"
         "  WHERE account=? AND peer=? ORDER BY ts DESC, id DESC LIMIT ?)"
         " ORDER BY ts ASC, id ASC", -1, &st_last, NULL);
@@ -286,6 +288,15 @@ gboolean history_add(const char *account, const char *peer,
                      const char *body, const char *stanza_id,
                      const char *msg_id)
 {
+    return history_add_enc(account, peer, sender, outgoing, ts, body,
+                           stanza_id, msg_id, 0);
+}
+
+gboolean history_add_enc(const char *account, const char *peer,
+                         const char *sender, gboolean outgoing, gint64 ts,
+                         const char *body, const char *stanza_id,
+                         const char *msg_id, int encryption)
+{
     if (!db || !account || !peer || !body)
         return TRUE;
     if (stanza_id && *stanza_id) {
@@ -318,6 +329,7 @@ gboolean history_add(const char *account, const char *peer,
         sqlite3_bind_text(st_insert, 8, msg_id, -1, SQLITE_TRANSIENT);
     else
         sqlite3_bind_null(st_insert, 8);
+    sqlite3_bind_int(st_insert, 9, encryption);
     if (sqlite3_step(st_insert) != SQLITE_DONE)
         g_warning("historial: %s", sqlite3_errmsg(db));
     sqlite3_reset(st_insert);
@@ -342,6 +354,7 @@ void history_load_last(const char *account, const char *peer, int n,
         r.msg_id = (const char *)sqlite3_column_text(st_last, 4);
         r.status = sqlite3_column_int(st_last, 5);
         r.edited = sqlite3_column_int(st_last, 6) != 0;
+        r.encryption = sqlite3_column_int(st_last, 7);
         fn(&r, ud);
     }
     sqlite3_reset(st_last);

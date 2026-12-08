@@ -70,7 +70,8 @@ MediaKind media_kind(const char *body)
     char *ext;
     MediaKind k = MEDIA_NONE;
     if (!body || (g_ascii_strncasecmp(body, "https://", 8) &&
-                  g_ascii_strncasecmp(body, "http://", 7)))
+                  g_ascii_strncasecmp(body, "http://", 7) &&
+                  g_ascii_strncasecmp(body, "aesgcm://", 9)))
         return MEDIA_NONE;
     for (p = body; *p; p++)
         if (g_ascii_isspace(*p))
@@ -152,6 +153,23 @@ static gint64 file_size(const char *path)
     return path && g_stat(path, &st) == 0 ? (gint64)st.st_size : -1;
 }
 
+#define TEXT_MAX_W 240
+
+/* textos de las tarjetas: si son largos (p.ej. un error) se parten en
+   varias líneas; si no, ensanchaban toda la conversación y corrían los
+   globos propios fuera de la vista */
+static void fit_text(GtkWidget *l)
+{
+    PangoLayout *lay = gtk_widget_create_pango_layout(l, NULL);
+    int w = 0;
+    pango_layout_set_markup(lay, gtk_label_get_label(GTK_LABEL(l)), -1);
+    pango_layout_get_pixel_size(lay, &w, NULL);
+    g_object_unref(lay);
+    gtk_label_set_line_wrap(GTK_LABEL(l), w > TEXT_MAX_W);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(l), PANGO_WRAP_WORD_CHAR);
+    gtk_widget_set_size_request(l, w > TEXT_MAX_W ? TEXT_MAX_W : -1, -1);
+}
+
 static void set_markup(GtkWidget *l, const char *fmt, ...) G_GNUC_PRINTF(2, 3);
 static void set_markup(GtkWidget *l, const char *fmt, ...)
 {
@@ -161,6 +179,7 @@ static void set_markup(GtkWidget *l, const char *fmt, ...)
     m = g_markup_vprintf_escaped(fmt, ap);
     va_end(ap);
     gtk_label_set_markup(GTK_LABEL(l), m);
+    fit_text(l);
     g_free(m);
 }
 

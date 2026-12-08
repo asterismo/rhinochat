@@ -128,6 +128,17 @@ void muc_free(void);
 void muc_bookmarks_event(xmpp_stanza_t *items);
 
 /* core_upload.c */
+/* core_omemo.c */
+void omemo_on_connected(void);
+void omemo_on_disconnected(void);
+gboolean omemo_handle_event(const char *bare, xmpp_stanza_t *items);
+char *omemo_decrypt(xmpp_stanza_t *encx, const char *sender, int *enc, char **err);
+const char *core_omemo_sent_plain(const char *id);
+gboolean omemo_aes_gcm(gboolean enc, const guchar *key, int key_len,
+                       const guchar *iv, int iv_len, const guchar *in,
+                       int in_len, guchar *out, guchar *tag);
+#define NS_OMEMO_LEGACY "eu.siacs.conversations.axolotl"
+
 void upload_on_connected(void);
 void upload_on_disconnected(void);
 

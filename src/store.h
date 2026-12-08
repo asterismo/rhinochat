@@ -38,12 +38,18 @@ typedef struct {
     const char *msg_id;   /* id que puso quien lo envió */
     int status;           /* MSG_SENT/RECEIVED/READ (sólo enviados) */
     gboolean edited;
+    int encryption;       /* CORE_ENC_*: 0 sin cifrar, 1 OMEMO, ... */
 } HistoryRow;
 typedef void (*HistoryFn)(const HistoryRow *r, gpointer ud);
 
 /* stanza_id: id para no duplicar (en grupos, el de la sala);
    msg_id: el id del mensaje.
    Devuelve FALSE si el mensaje ya estaba (mismo stanza_id). */
+/* igual que history_add, guardando si vino cifrado (CORE_ENC_*) */
+gboolean history_add_enc(const char *account, const char *peer,
+                         const char *sender, gboolean outgoing, gint64 ts,
+                         const char *body, const char *stanza_id,
+                         const char *msg_id, int encryption);
 gboolean history_add(const char *account, const char *peer,
                      const char *sender, gboolean outgoing, gint64 ts,
                      const char *body, const char *stanza_id,

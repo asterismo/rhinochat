@@ -89,7 +89,14 @@ void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
                        const char *real_jid, gboolean gone);
 void chat_muc_message(const char *room, const char *nick, const char *body,
                       gint64 ts, const char *id, const char *msg_id,
-                      const char *replace_id, gboolean own, gboolean priv);
+                      const char *replace_id, gboolean own, gboolean priv,
+                      int encryption);
+/* OMEMO: cambiaron los dispositivos de jid */
+void chat_omemo_devices(const char *jid);
+
+/* ---- ui_omemo.c: huellas y confianza ---- */
+void omemo_dialog_show(const char *bare, gboolean room);
+void omemo_dialog_refresh(const char *jid);
 void chat_muc_subject(const char *room, const char *nick, const char *subject);
 void chat_muc_notice(const char *room, const char *text);
 /* aviso en la pestaña del grupo (si está abierta) */

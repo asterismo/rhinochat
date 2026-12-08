@@ -20,6 +20,7 @@ typedef struct {
     gboolean want;          /* el usuario quiere estar adentro (rejoin) */
     gboolean pending;       /* mandamos la presencia de entrada, sin respuesta */
     GHashTable *occ;        /* nick -> Occupant */
+    GHashTable *members;    /* JIDs con afiliación (para OMEMO) */
 } MucRoom;
 
 static void occ_free(gpointer p)
@@ -34,6 +35,7 @@ static void room_free(gpointer p)
     MucRoom *r = p;
     g_free(r->room); g_free(r->nick); g_free(r->password); g_free(r->subject);
     g_hash_table_destroy(r->occ);
+    g_hash_table_destroy(r->members);
     g_free(r);
 }
 
@@ -86,6 +88,7 @@ void core_muc_join(const char *room, const char *nick, const char *password)
         r->room = key;
         r->occ = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
                                        occ_free);
+        r->members = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
         g_hash_table_insert(C.rooms, r->room, r);
     } else {
         g_free(key);
@@ -219,6 +222,58 @@ const char *core_muc_real_jid(const char *room, const char *nick)
     MucRoom *r = room_get(room);
     Occupant *o = r && nick ? g_hash_table_lookup(r->occ, nick) : NULL;
     return o ? o->jid : NULL;
+}
+
+static void members_got(const char *room, const char *affil, char **jids,
+                        char **reasons, const char *error, gpointer ud)
+{
+    MucRoom *r = room_get(room);
+    int i;
+    (void)affil; (void)reasons; (void)ud;
+    if (!r || error)
+        return;     /* sin permiso para ver la lista: sólo los presentes */
+    for (i = 0; jids[i]; i++)
+        g_hash_table_add(r->members, bare_of(jids[i]));
+}
+
+char **core_muc_real_jids(const char *room)
+{
+    MucRoom *r = room_get(room);
+    GHashTableIter it;
+    gpointer k, v;
+    GPtrArray *a;
+    GHashTable *seen;
+    if (!r || !r->joined)
+        return NULL;
+    a = g_ptr_array_new();
+    seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    g_hash_table_iter_init(&it, r->occ);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        Occupant *o = v;
+        char *b;
+        if (!o->jid) {
+            /* grupo anónimo: no se puede cifrar para todos */
+            g_hash_table_destroy(seen);
+            g_ptr_array_free(a, TRUE);
+            return NULL;
+        }
+        b = bare_of(o->jid);
+        if (g_strcmp0(b, C.own_bare) && !g_hash_table_contains(seen, b)) {
+            g_hash_table_add(seen, g_strdup(b));
+            g_ptr_array_add(a, b);
+        } else {
+            g_free(b);
+        }
+    }
+    g_hash_table_iter_init(&it, r->members);
+    while (g_hash_table_iter_next(&it, &k, NULL))
+        if (g_strcmp0(k, C.own_bare) && !g_hash_table_contains(seen, k)) {
+            g_hash_table_add(seen, g_strdup(k));
+            g_ptr_array_add(a, g_strdup(k));
+        }
+    g_hash_table_destroy(seen);
+    g_ptr_array_add(a, NULL);
+    return (char **)g_ptr_array_free(a, FALSE);
 }
 
 /* ------------------------------------------------------------------ */
@@ -560,10 +615,17 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
                               o->jid, FALSE);
     }
     if (self && !r->joined) {
+        static const char *const affs[] = { "member", "admin", "owner" };
+        int i;
         r->joined = TRUE;
         r->pending = FALSE;
         if (has_status(x, "201"))
             configure_instant(r);
+        /* miembros, aunque no estén conectados: a ellos también se les
+           cifra con OMEMO (si el grupo deja ver la lista) */
+        g_hash_table_remove_all(r->members);
+        for (i = 0; i < 3; i++)
+            core_muc_get_list(r->room, affs[i], members_got, NULL);
         if (C.cb.muc_state)
             C.cb.muc_state(r->room, TRUE, NULL);
     }
@@ -581,6 +643,7 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
     MucRoom *r = room_get(bare);
     const char *nick, *id;
     xmpp_stanza_t *c;
+    int enc = CORE_ENC_NONE;
 
     g_free(bare);
     if (!r)
@@ -600,6 +663,41 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
                 C.cb.muc_subject(r->room, nick, r->subject);
             return TRUE;
         }
+        {
+            xmpp_stanza_t *encx = xmpp_stanza_get_child_by_name_and_ns(st,
+                                      "encrypted", NS_OMEMO_LEGACY);
+            if (encx && body) {
+                /* OMEMO en grupo: se descifra con el JID real del autor */
+                const char *own_plain = core_omemo_sent_plain(xmpp_stanza_get_id(st));
+                const char *real = core_muc_real_jid(r->room, nick);
+                char *plain = NULL, *err = NULL;
+                gboolean own = r->nick && !strcmp(nick, r->nick);
+                xmpp_free(C.ctx, body);
+                body = NULL;
+                if (own && own_plain) {
+                    plain = g_strdup(own_plain);
+                    enc = CORE_ENC_OMEMO;
+                } else if (real) {
+                    char *rb = bare_of(real);
+                    plain = omemo_decrypt(encx, rb, &enc, &err);
+                    g_free(rb);
+                } else {
+                    enc = CORE_ENC_FAILED;
+                    err = g_strdup(_("the real address of the sender is not known"));
+                }
+                if (!plain && (enc == CORE_ENC_NONE || enc == CORE_ENC_DUPLICATE)) {
+                    g_free(err);
+                    return TRUE;
+                }
+                if (!plain)
+                    plain = g_strdup_printf(_("[OMEMO encrypted message that could "
+                                              "not be read: %s]"), err ? err : "?");
+                g_free(err);
+                body = xmpp_alloc(C.ctx, strlen(plain) + 1);
+                strcpy(body, plain);
+                g_free(plain);
+            }
+        }
         if (!body)
             return TRUE;
         /* id estable asignado por la sala si existe (XEP-0359) */
@@ -616,7 +714,7 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         if (C.cb.muc_message)
             C.cb.muc_message(r->room, nick, body, stanza_time(st, NULL), id,
                              xmpp_stanza_get_id(st), replace_id_of(st),
-                             r->nick && !strcmp(nick, r->nick), FALSE);
+                             r->nick && !strcmp(nick, r->nick), FALSE, enc);
         xmpp_free(C.ctx, body);
         return TRUE;
     }
@@ -627,7 +725,7 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         if (C.cb.muc_message)
             C.cb.muc_message(r->room, nick, body, stanza_time(st, NULL),
                              xmpp_stanza_get_id(st), xmpp_stanza_get_id(st),
-                             replace_id_of(st), FALSE, TRUE);
+                             replace_id_of(st), FALSE, TRUE, CORE_ENC_NONE);
     }
     if (body)
         xmpp_free(C.ctx, body);

@@ -11,6 +11,8 @@
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
 #include <glib/gstdio.h>
 #include "ui.h"
 #include "store.h"
@@ -40,6 +42,8 @@ typedef struct {
     GtkWidget *uploads;       /* filas de archivos subiéndose */
     GtkWidget *entry_sw;
     int entry_w;              /* ancho con el que se midió la entrada */
+    gboolean omemo;           /* cifrar lo que se manda */
+    GtkWidget *lock_img, *lock_btn;
 } Conv;
 
 static struct {
@@ -223,11 +227,12 @@ static void remember_out(Conv *c, const char *id, const char *body)
 
 static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
                      const char *body, gboolean history, gboolean priv,
-                     const char *id, int status, gboolean edited)
+                     const char *id, int status, gboolean edited, int enc)
 {
     MsgItem m;
     char *key = NULL, *ref = msg_ref(c, outgoing, nick, id);
     memset(&m, 0, sizeof m);
+    m.encryption = enc;
     m.ref = ref;
     m.status = status;
     m.edited = edited;
@@ -259,7 +264,7 @@ static void history_cb(const HistoryRow *r, gpointer ud)
 {
     Conv *c = ud;
     show_msg(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
-             r->msg_id, r->status, r->edited);
+             r->msg_id, r->status, r->edited, r->encryption);
     if (r->outgoing)
         remember_out(c, r->msg_id, r->body);
 }
@@ -297,6 +302,180 @@ static void on_edit_cancel(GtkButton *b, gpointer ud)
     gtk_widget_grab_focus(c->entry);
 }
 
+/* mensaje 1 a 1 enviado: historial y globo (o corrección del original) */
+static void sent_ok(Conv *c, const char *id, const char *orig,
+                    const char *text, int enc)
+{
+    char *mid = g_strdup(id);
+    if (orig) {
+        char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, mid);
+        history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
+        msgview_correct(c->mv, r1, r2, text);
+        remember_out(c, orig, text);
+        g_free(r1);
+        g_free(r2);
+    } else {
+        gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+        history_add_enc(app_account_jid(), c->bare, NULL, TRUE, now, text,
+                        mid, mid, enc);
+        show_msg(c, TRUE, now, NULL, text, FALSE, FALSE, mid, 0, FALSE, enc);
+        remember_out(c, mid, text);
+    }
+    buddy_recent_changed();
+    msgview_scroll_end(c->mv);
+    g_free(mid);
+}
+
+/* ------------------------------------------------------------------ */
+/* OMEMO                                                               */
+
+typedef struct {
+    char *bare, *text, *orig;
+} EncSend;
+
+static void enc_sent(const char *to, const char *id, const char *error,
+                     gpointer ud)
+{
+    EncSend *e = ud;
+    Conv *c = get_conv(e->bare, FALSE);
+    (void)to;
+    if (c && error) {
+        GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+        char *t = g_strdup_printf(_("Not sent with OMEMO: %s."), error);
+        msgview_info(c->mv, t, MSG_ERROR);
+        g_free(t);
+        /* que no se pierda lo escrito */
+        if (gtk_text_buffer_get_char_count(eb) == 0)
+            gtk_text_buffer_set_text(eb, e->text, -1);
+    } else if (c && id && !c->room) {
+        sent_ok(c, id, e->orig, e->text, CORE_ENC_OMEMO);
+    }
+    /* en grupos el mensaje se muestra cuando la sala lo devuelve */
+    g_free(e->bare); g_free(e->text); g_free(e->orig);
+    g_free(e);
+}
+
+static void send_encrypted(Conv *c, const char *text, const char *orig)
+{
+    EncSend *e;
+    char **jids = NULL;
+    if (c->room) {
+        jids = core_muc_real_jids(c->bare);
+        if (!jids) {
+            msgview_info(c->mv, _("OMEMO only works in groups where everyone "
+                                  "can see the real addresses (non-anonymous). "
+                                  "The message was not sent."), MSG_ERROR);
+            return;
+        }
+    }
+    e = g_new0(EncSend, 1);
+    e->bare = g_strdup(c->bare);
+    e->text = g_strdup(text);
+    e->orig = g_strdup(orig);
+    core_omemo_send(c->bare, (const char **)jids, text, c->room, orig,
+                    enc_sent, e);
+    g_strfreev(jids);
+}
+
+static char *omemo_key(Conv *c)
+{
+    return g_strdup_printf("omemo:%s", c->bare);
+}
+
+static void lock_update(Conv *c)
+{
+    GdkPixbuf *pb;
+    if (!c->lock_img)
+        return;
+    pb = c->omemo ? msgview_lock_pixbuf(16, TRUE, 0.20, 0.55, 0.25)
+                  : msgview_lock_pixbuf(16, FALSE, 0.55, 0.55, 0.55);
+    gtk_image_set_from_pixbuf(GTK_IMAGE(c->lock_img), pb);
+    g_object_unref(pb);
+    gtk_widget_set_tooltip_text(c->lock_btn, c->omemo
+        ? _("Encrypted with OMEMO (click for options and fingerprints)")
+        : _("Not encrypted (click to turn on OMEMO)"));
+}
+
+static void omemo_set(Conv *c, gboolean on, gboolean save)
+{
+    c->omemo = on;
+    if (save) {
+        char *k = omemo_key(c);
+        store_set_str(k, on ? "on" : "off");
+        g_free(k);
+    }
+    lock_update(c);
+}
+
+/* estado inicial: lo que eligió el usuario; si nunca eligió, cifrar con
+   los contactos que tienen OMEMO (como Conversations) */
+static void omemo_initial(Conv *c)
+{
+    char *k = omemo_key(c), *v = store_get_str(k);
+    if (v && *v)
+        c->omemo = !strcmp(v, "on");
+    else
+        c->omemo = !c->room && core_omemo_supported(c->bare);
+    g_free(v);
+    g_free(k);
+    lock_update(c);
+}
+
+static void omemo_auto_on(Conv *c)
+{
+    char *k = omemo_key(c), *v = store_get_str(k);
+    if (!(v && *v) && !c->omemo)
+        omemo_set(c, TRUE, FALSE);
+    g_free(v);
+    g_free(k);
+}
+
+void chat_omemo_devices(const char *jid)
+{
+    Conv *c = get_conv(jid, FALSE);
+    if (c && !c->room) {
+        char *k = omemo_key(c), *v = store_get_str(k);
+        if (!(v && *v) && !c->omemo && core_omemo_supported(jid))
+            omemo_set(c, TRUE, FALSE);
+        g_free(v);
+        g_free(k);
+    }
+    omemo_dialog_refresh(jid);
+}
+
+static void on_omemo_toggle(GtkCheckMenuItem *mi, gpointer ud)
+{
+    Conv *c = ud;
+    omemo_set(c, gtk_check_menu_item_get_active(mi), TRUE);
+    if (c->omemo && !c->room)
+        core_omemo_build_sessions(c->bare);
+}
+
+static void on_omemo_fps(GtkMenuItem *mi, gpointer ud)
+{
+    Conv *c = ud;
+    (void)mi;
+    omemo_dialog_show(c->bare, c->room);
+}
+
+static void on_lock_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    GtkWidget *m = gtk_menu_new(), *mi;
+    (void)b;
+    mi = gtk_check_menu_item_new_with_mnemonic(_("_Encrypt with OMEMO"));
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), c->omemo);
+    g_signal_connect(mi, "toggled", G_CALLBACK(on_omemo_toggle), c);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
+    mi = gtk_menu_item_new_with_mnemonic(_("OMEMO _fingerprints…"));
+    g_signal_connect(mi, "activate", G_CALLBACK(on_omemo_fps), c);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
+    gtk_widget_show_all(m);
+    g_signal_connect(m, "deactivate", G_CALLBACK(menu_destroy_later), NULL);
+    gtk_menu_popup(GTK_MENU(m), NULL, NULL, NULL, NULL, 0,
+                   gtk_get_current_event_time());
+}
+
 static void send_current(Conv *c)
 {
     GtkTextBuffer *eb = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
@@ -324,13 +503,20 @@ static void send_current(Conv *c)
         g_free(text);
         return;
     }
-    if (c->room) {
-        if (!core_muc_joined(c->bare)) {
-            msgview_info(c->mv, _("You are not in the group: the message was not sent."),
-                         MSG_ERROR);
-            g_free(text);
-            return;
-        }
+    if (c->room && !core_muc_joined(c->bare)) {
+        msgview_info(c->mv, _("You are not in the group: the message was not sent."),
+                     MSG_ERROR);
+        g_free(text);
+        return;
+    }
+    if (c->omemo) {
+        /* primero se limpia: si falla, enc_sent devuelve el texto */
+        char *orig = g_strdup(c->edit_id);
+        gtk_text_buffer_set_text(eb, "", -1);
+        edit_stop(c);
+        send_encrypted(c, text, orig);
+        g_free(orig);
+    } else if (c->room) {
         /* el grupo nos devuelve el mensaje (o la corrección): se muestra
            cuando vuelve */
         if (core_muc_send(c->bare, text, c->edit_id)) {
@@ -340,26 +526,10 @@ static void send_current(Conv *c)
     } else {
         char *orig = g_strdup(c->edit_id);
         id = core_send_message(c->bare, text, orig);
-        if (id && orig) {
-            char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, id);
-            history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
-            buddy_recent_changed();
-            msgview_correct(c->mv, r1, r2, text);
-            remember_out(c, orig, text);
-            g_free(r1);
-            g_free(r2);
+        if (id) {
+            sent_ok(c, id, orig, text, CORE_ENC_NONE);
             gtk_text_buffer_set_text(eb, "", -1);
             edit_stop(c);
-        } else if (id) {
-            gint64 now = g_get_real_time() / G_USEC_PER_SEC;
-            char *mid = g_strdup(id);
-            history_add(app_account_jid(), c->bare, NULL, TRUE, now, text,
-                        mid, mid);
-            show_msg(c, TRUE, now, NULL, text, FALSE, FALSE, mid, 0, FALSE);
-            buddy_recent_changed();
-            remember_out(c, mid, text);
-            g_free(mid);
-            gtk_text_buffer_set_text(eb, "", -1);
         }
         g_free(orig);
     }
@@ -647,6 +817,8 @@ typedef struct {
     gboolean room;
     gint64 size;
     GtkWidget *row, *bar, *lbl;
+    /* OMEMO: se sube una copia cifrada y la clave va en el mensaje */
+    char *enc_path, *frag;
 } Upload;
 
 static void upload_free(gpointer p)
@@ -654,6 +826,14 @@ static void upload_free(gpointer p)
     Upload *u = p;
     g_free(u->bare); g_free(u->path); g_free(u->name); g_free(u->ctype);
     g_free(u->get_url);
+    if (u->enc_path) {
+        g_unlink(u->enc_path);
+        g_free(u->enc_path);
+    }
+    if (u->frag) {
+        memset(u->frag, 0, strlen(u->frag));
+        g_free(u->frag);
+    }
     g_free(u);
 }
 
@@ -688,9 +868,21 @@ static void upload_done(const char *url, const char *path, const char *error,
         upload_fail(u, error);
         return;
     }
+    c = get_conv(u->bare, FALSE);
+    if (u->frag) {
+        /* archivo cifrado: aesgcm://servidor/ruta#ivclave, dentro de un
+           mensaje OMEMO (la clave nunca viaja sin cifrar) */
+        char *aes = g_strdup_printf("aesgcm%s#%s", u->get_url + 5, u->frag);
+        http_cache_put(aes, u->path);
+        if (c)
+            send_encrypted(c, aes, NULL);
+        memset(aes, 0, strlen(aes));
+        g_free(aes);
+        gtk_widget_destroy(u->row);    /* libera u */
+        return;
+    }
     /* lo que acabamos de subir ya lo tenemos: no hace falta bajarlo */
     http_cache_put(u->get_url, u->path);
-    c = get_conv(u->bare, FALSE);
     id = core_send_file(u->bare, u->get_url, u->room);
     if (!id) {
         upload_fail(u, _("the connection was lost"));
@@ -701,7 +893,8 @@ static void upload_done(const char *url, const char *path, const char *error,
         char *mid = g_strdup(id);
         history_add(app_account_jid(), u->bare, NULL, TRUE, now, u->get_url,
                     mid, mid);
-        show_msg(c, TRUE, now, NULL, u->get_url, FALSE, FALSE, mid, 0, FALSE);
+        show_msg(c, TRUE, now, NULL, u->get_url, FALSE, FALSE, mid, 0, FALSE,
+                 CORE_ENC_NONE);
         msgview_scroll_end(c->mv);
         buddy_recent_changed();
         g_free(mid);
@@ -724,11 +917,14 @@ static void slot_got(const char *put_url, const char *get_url, char **headers,
     }
     if (error) {
         upload_fail(u, error);
+    } else if (u->frag && g_ascii_strncasecmp(get_url, "https://", 8)) {
+        upload_fail(u, _("the server does not use HTTPS for files, so an "
+                         "encrypted file cannot be sent"));
     } else {
         u->get_url = g_strdup(get_url);
         gtk_progress_bar_set_text(GTK_PROGRESS_BAR(u->bar), NULL);
-        http_put(put_url, u->path, u->ctype, headers, G_OBJECT(row),
-                 upload_progress, upload_done, row);
+        http_put(put_url, u->enc_path ? u->enc_path : u->path, u->ctype,
+                 headers, G_OBJECT(row), upload_progress, upload_done, row);
     }
     g_object_unref(row);
 }
@@ -782,6 +978,27 @@ static void send_file(Conv *c, const char *path)
     g_free(ct);
     if (!u->ctype)
         u->ctype = g_strdup("application/octet-stream");
+    if (c->omemo) {
+        /* se cifra una copia; al servidor sólo llega eso */
+        char *tmpl = g_build_filename(g_get_tmp_dir(), "rhinochat-XXXXXX", NULL);
+        int fd = g_mkstemp_full(tmpl, O_RDWR, 0600);
+        if (fd >= 0)
+            close(fd);
+        if (fd < 0 || !http_encrypt_file(path, tmpl, &u->frag)) {
+            if (fd >= 0)
+                g_unlink(tmpl);
+            g_free(tmpl);
+            t = g_strdup_printf(_("%s could not be encrypted"), name);
+            msgview_info(c->mv, t, MSG_ERROR);
+            g_free(t);
+            upload_free(u);
+            return;
+        }
+        u->enc_path = tmpl;
+        u->size += 16;          /* la marca de autenticación */
+        g_free(u->ctype);
+        u->ctype = g_strdup("application/octet-stream");
+    }
 
     u->row = gtk_hbox_new(FALSE, 6);
     sz = g_format_size(u->size);
@@ -1011,6 +1228,14 @@ static Conv *conv_new(const char *bare)
     entry_fit(c);
     gtk_box_pack_start(GTK_BOX(entry_row), sw, TRUE, TRUE, 0);
     {
+        /* candado: cifrado OMEMO de esta conversación */
+        c->lock_btn = gtk_button_new();
+        c->lock_img = gtk_image_new();
+        gtk_container_add(GTK_CONTAINER(c->lock_btn), c->lock_img);
+        g_signal_connect(c->lock_btn, "clicked", G_CALLBACK(on_lock_clicked), c);
+        gtk_box_pack_start(GTK_BOX(entry_row), c->lock_btn, FALSE, FALSE, 0);
+    }
+    {
         /* adjuntar: imágenes, audios o cualquier archivo (XEP-0363) */
         GtkWidget *att = gtk_button_new();
         GtkWidget *ai = gtk_icon_theme_has_icon(gtk_icon_theme_get_default(),
@@ -1103,6 +1328,7 @@ static Conv *conv_new(const char *bare)
         c->joined_shown = core_muc_joined(bare);
     }
     history_load_last(app_account_jid(), bare, 50, history_cb, c);
+    omemo_initial(c);
     c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));
     g_hash_table_remove(W.closed_unread, bare);
     update_tab_label(c);
@@ -1179,15 +1405,19 @@ void chat_incoming(const CoreMsg *m)
     existed = c != NULL;
     if (!existed && !m->outgoing)
         chat_open(m->peer, FALSE); /* carga el historial previo */
-    if (!history_add(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
-                     m->id))
+    if (!history_add_enc(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
+                         m->id, m->encryption))
         return;
     buddy_recent_changed();
     c = get_conv(m->peer, FALSE);
     if (!c)
         return; /* enviado desde otro dispositivo: queda en el historial */
+    /* si nos escriben cifrado, respondemos cifrado (salvo que el usuario
+       lo haya apagado a mano) */
+    if (m->encryption == CORE_ENC_OMEMO || m->encryption == CORE_ENC_OMEMO_UNTRUSTED)
+        omemo_auto_on(c);
     show_msg(c, m->outgoing, m->ts, NULL, m->body, FALSE, FALSE, m->id, 0,
-             m->replace_id != NULL);
+             m->replace_id != NULL, m->encryption);
     if (m->outgoing) {
         remember_out(c, m->id, m->body);
     } else {
@@ -1351,7 +1581,8 @@ void chat_muc_occupant(const char *room, const char *nick, PresenceShow show,
 
 void chat_muc_message(const char *room, const char *nick, const char *body,
                       gint64 ts, const char *id, const char *msg_id,
-                      const char *replace_id, gboolean own, gboolean priv)
+                      const char *replace_id, gboolean own, gboolean priv,
+                      int enc)
 {
     Conv *c = get_conv(room, FALSE);
     const char *acc = app_account_jid();
@@ -1373,7 +1604,8 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
         if (in_db || in_view)
             return;
     }
-    if (!history_add(acc, room, *nick ? nick : NULL, own, ts, body, id, msg_id))
+    if (!history_add_enc(acc, room, *nick ? nick : NULL, own, ts, body, id,
+                         msg_id, enc))
         return;
     buddy_recent_changed();
     if (!c) {
@@ -1387,11 +1619,13 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
         }
         return;
     }
+    if (enc == CORE_ENC_OMEMO || enc == CORE_ENC_OMEMO_UNTRUSTED)
+        omemo_auto_on(c);
     if (!*nick)
         msgview_info(c->mv, body, MSG_INFO);   /* aviso de la sala */
     else
         show_msg(c, own, ts, nick, body, FALSE, priv, msg_id, 0,
-                 replace_id != NULL);
+                 replace_id != NULL, enc);
     if (own && !priv)
         remember_out(c, msg_id, body);
     if (!own)

@@ -25,7 +25,13 @@ typedef struct {
     int status;           /* enviados: 0 enviado, 1 recibido, 2 leído */
     gboolean edited;      /* corregido (XEP-0308) */
     gboolean autoload;    /* adjuntos: bajarlos solos (remitente conocido) */
+    int encryption;       /* CORE_ENC_*: candado al lado de la hora */
 } MsgItem;
+
+/* candado dibujado (no depende del tema de íconos ni de fuentes con
+   emoji). closed: cerrado/abierto; rgb: color. */
+GdkPixbuf *msgview_lock_pixbuf(int size, gboolean closed, double r, double g,
+                               double b);
 
 typedef enum { MSG_INFO, MSG_ERROR } MsgInfoKind;
 

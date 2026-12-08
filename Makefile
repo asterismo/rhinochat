@@ -13,21 +13,41 @@ LOCALEDIR ?= $(DATADIR)/locale
 DESTDIR ?=
 
 CC      ?= gcc
-PKGS     = gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0
+PKGS     = gtk+-2.0 libstrophe sqlite3 libcurl gstreamer-1.0 gstreamer-pbutils-1.0 libcrypto
 CFLAGS  ?= -O2 -g
 # flags propias aparte, para que CFLAGS="..." desde un SlackBuild no las pise
 ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-deprecated-declarations \
            -DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_66 \
            -DGLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_66 \
            -DRHINO_DATADIR=\"$(DATADIR)\" -DRHINO_LOCALEDIR=\"$(LOCALEDIR)\" \
+           -Ithird_party/libomemo-c -Ithird_party/protobuf-c \
            $(shell pkg-config --cflags $(PKGS))
 ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
-      src/http.c src/media.c src/viewer.c
+      src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/ui_omemo.c
 OBJ = $(SRC:.c=.o)
+
+# OMEMO: libomemo-c y protobuf-c vienen en third_party/ (ver su README) y
+# se compilan como biblioteca estática, con sus propias opciones
+OMEMO_DIR = third_party/libomemo-c
+CURVE_DIR = $(OMEMO_DIR)/curve25519
+OMEMO_SRC = $(wildcard $(OMEMO_DIR)/*.c) $(wildcard $(CURVE_DIR)/*.c) \
+            $(wildcard $(CURVE_DIR)/ed25519/*.c) \
+            $(wildcard $(CURVE_DIR)/ed25519/additions/*.c) \
+            $(wildcard $(CURVE_DIR)/ed25519/additions/generalized/*.c) \
+            $(wildcard $(CURVE_DIR)/ed25519/nacl_sha512/*.c) \
+            $(wildcard $(CURVE_DIR)/ed25519/tests/*.c) \
+            third_party/protobuf-c/protobuf-c/protobuf-c.c
+OMEMO_OBJ = $(OMEMO_SRC:.c=.o)
+OMEMO_CFLAGS = $(CFLAGS) -std=gnu99 -w -Ithird_party/protobuf-c -I$(OMEMO_DIR) \
+           -I$(CURVE_DIR) -I$(CURVE_DIR)/ed25519 \
+           -I$(CURVE_DIR)/ed25519/nacl_includes -I$(CURVE_DIR)/ed25519/additions \
+           -I$(CURVE_DIR)/ed25519/additions/generalized \
+           -I$(CURVE_DIR)/ed25519/sha512 -I$(CURVE_DIR)/ed25519/tests
+OMEMO_LIB = third_party/libomemo.a
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h \
       src/i18n.h
 
@@ -41,17 +61,24 @@ MSGFMT    := $(shell command -v msgfmt 2>/dev/null)
 ifeq ($(filter clean dist icons uninstall pot,$(MAKECMDGOALS)),)
 MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
 ifneq ($(strip $(MISSING)),)
-$(error Falta: $(MISSING)-- Slackware 15.0: todo viene incluido salvo libstrophe (slackbuild/build-all.sh lo compila). Debian/Ubuntu: sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev)
+$(error Falta: $(MISSING)-- Slackware 15.0: todo viene incluido salvo libstrophe (slackbuild/build-all.sh lo compila). Debian/Ubuntu: sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libssl-dev)
 endif
 endif
 
 all: $(APP) translations
 
-$(APP): $(OBJ)
-	$(CC) $(LDFLAGS) -o $@ $(OBJ) $(ALL_LIBS)
+$(APP): $(OBJ) $(OMEMO_LIB)
+	$(CC) $(LDFLAGS) -o $@ $(OBJ) $(OMEMO_LIB) $(ALL_LIBS)
 
 %.o: %.c $(HDR)
 	$(CC) $(ALL_CFLAGS) -c -o $@ $<
+
+third_party/%.o: third_party/%.c
+	$(CC) $(OMEMO_CFLAGS) -c -o $@ $<
+
+$(OMEMO_LIB): $(OMEMO_OBJ)
+	rm -f $@
+	$(AR) rcs $@ $(OMEMO_OBJ)
 
 # Traducciones: po/*.po -> locale/LANG/LC_MESSAGES/rhinochat.mo
 # (sin msgfmt se compila igual, solo que en inglés)
@@ -111,13 +138,13 @@ uninstall:
 	fi
 
 clean:
-	rm -f $(APP) $(OBJ)
+	rm -f $(APP) $(OBJ) $(OMEMO_OBJ) $(OMEMO_LIB)
 	rm -rf locale
 
 dist: clean
 	rm -rf /tmp/$(APP)-$(VERSION)
 	mkdir -p /tmp/$(APP)-$(VERSION)
-	cp -r Makefile README.md COPYING install.sh uninstall.sh src data po slackbuild \
+	cp -r Makefile README.md COPYING install.sh uninstall.sh src data po slackbuild third_party \
 		/tmp/$(APP)-$(VERSION)/
 	tar -C /tmp -czf $(APP)-$(VERSION).tar.gz $(APP)-$(VERSION)
 	rm -rf /tmp/$(APP)-$(VERSION)
