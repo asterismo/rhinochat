@@ -52,6 +52,16 @@ igual.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Buscar en el historial**
+- **Ctrl+F** busca en la conversación abierta y **Ctrl+Shift+F** en todas
+  (también desde el menú RhinoChat). Encuentra los mensajes que tienen
+  todas las palabras, sin importar mayúsculas ni tildes ("cancion"
+  encuentra "Canción"), incluidos los que llegaron cifrados con OMEMO.
+- A la izquierda, los resultados del más nuevo al más viejo, con el chat,
+  la fecha y un pedazo del mensaje. A la derecha, la conversación
+  alrededor del mensaje elegido, con los mismos globos y las palabras
+  resaltadas. "Abrir conversación" (o doble clic) lleva a ese chat.
+
 **Emojis**
 - Los emojis se ven **a color**, igual que en Conversations: RhinoChat trae
   la fuente Noto Color Emoji y la usa sólo para sí, sin instalarla en el
@@ -285,6 +295,7 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 - Enter envía y Shift+Enter agrega una línea.
 - ↑ con la entrada vacía corrige el último mensaje; Esc cancela.
 - Ctrl+W cierra la pestaña.
+- Ctrl+F busca en la conversación y Ctrl+Shift+F en todas.
 - Ctrl+M abre una conversación nueva, Ctrl+B agrega un contacto,
   Ctrl+G une o crea un grupo y Ctrl+P abre las preferencias.
 - En un grupo, doble clic sobre un participante lo menciona y clic derecho

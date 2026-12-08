@@ -39,6 +39,7 @@ typedef struct {
     int status;           /* MSG_SENT/RECEIVED/READ (sólo enviados) */
     gboolean edited;
     int encryption;       /* CORE_ENC_*: 0 sin cifrar, 1 OMEMO, ... */
+    gint64 id;            /* fila en la base (sólo history_load_around) */
 } HistoryRow;
 typedef void (*HistoryFn)(const HistoryRow *r, gpointer ud);
 
@@ -81,5 +82,28 @@ void store_room_set(const char *room, const char *nick, const char *name,
 void store_room_remove(const char *room);
 void history_load_last(const char *account, const char *peer, int n,
                        HistoryFn fn, gpointer ud);
+
+/* búsqueda: minúsculas y sin tildes ("cancion" encuentra "Canción") */
+char *text_fold(const char *s);                     /* g_free */
+void text_fold_char(gunichar c, GString *out);
+
+typedef struct {
+    gint64 id;
+    const char *peer;
+    gboolean outgoing;
+    gint64 ts;
+    const char *sender;
+    const char *body;
+    int encryption;
+} SearchHit;
+typedef void (*SearchFn)(const SearchHit *h, gpointer ud);
+
+/* mensajes con todas las palabras de query, del más nuevo al más viejo;
+   peer NULL = en todos los chats. Devuelve cuántos encontró. */
+int history_search(const char *account, const char *peer, const char *query,
+                   int limit, SearchFn fn, gpointer ud);
+/* el mensaje id con hasta n mensajes antes y n después */
+void history_load_around(const char *account, const char *peer, gint64 id,
+                         int n, HistoryFn fn, gpointer ud);
 
 #endif

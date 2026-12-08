@@ -84,6 +84,12 @@ static Conv *current_conv(void)
                                  GTK_NOTEBOOK(W.nb), n)), "conv");
 }
 
+const char *chat_current_peer(void)
+{
+    Conv *c = current_conv();
+    return c ? c->bare : NULL;
+}
+
 char *app_default_nick(void)
 {
     const char *j = app_account_jid(), *at;

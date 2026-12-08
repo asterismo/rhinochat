@@ -18,6 +18,7 @@
 #include "store.h"
 #include "i18n.h"
 #include "emoji.h"
+#include "search.h"
 
 #define AVATAR_SIZE 32
 #define MAX_ROWS 500
@@ -45,6 +46,9 @@ struct _MsgView {
     gboolean group;          /* chat de grupo: fondo más clarito */
     int box_w, box_h;
     GHashTable *refs;        /* ref -> fila (no propia) */
+    char *hl;                /* palabras buscadas a resaltar, o NULL */
+    GtkWidget *mark;         /* fila del resultado de la búsqueda */
+    guint mark_idle;
 };
 
 /* ------------------------------------------------------------------ */
@@ -290,6 +294,37 @@ static void on_adj_value(GtkAdjustment *a, MsgView *mv)
     gtk_widget_queue_draw(mv->vp);
 }
 
+void msgview_set_highlight(MsgView *mv, const char *query)
+{
+    g_free(mv->hl);
+    mv->hl = query && *query ? g_strdup(query) : NULL;
+}
+
+/* centrar la fila marcada, cuando GTK ya la ubicó */
+static gboolean mark_idle(gpointer ud)
+{
+    MsgView *mv = ud;
+    GtkAdjustment *a = gtk_viewport_get_vadjustment(GTK_VIEWPORT(mv->vp));
+    double page = gtk_adjustment_get_page_size(a), v;
+    mv->mark_idle = 0;
+    if (!mv->mark || mv->mark->allocation.y < 0)
+        return FALSE;
+    v = mv->mark->allocation.y - (page - mv->mark->allocation.height) / 2;
+    v = CLAMP(v, 0, MAX(0, gtk_adjustment_get_upper(a) - page));
+    mv->stick = FALSE;
+    gtk_adjustment_set_value(a, v);
+    return FALSE;
+}
+
+void msgview_scroll_to_mark(MsgView *mv)
+{
+    mv->stick = FALSE;
+    if (mv->mark_idle)
+        g_source_remove(mv->mark_idle);
+    /* después de que GTK reparta los tamaños */
+    mv->mark_idle = g_idle_add_full(G_PRIORITY_LOW, mark_idle, mv, NULL);
+}
+
 void msgview_scroll_end(MsgView *mv)
 {
     GtkAdjustment *a = gtk_viewport_get_vadjustment(GTK_VIEWPORT(mv->vp));
@@ -469,7 +504,8 @@ static void set_body(MsgView *mv, GtkWidget *body, const char *text,
         g_free(esc);
         g_free(nesc);
     } else {
-        markup = linkify(text);
+        /* en la búsqueda: palabras resaltadas (y enlaces sin clic) */
+        markup = mv->hl ? search_highlight(text, mv->hl) : linkify(text);
         vis = g_strdup(text);
     }
     full = dress(markup, big);
@@ -753,6 +789,12 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     g_object_set_data(G_OBJECT(al), "status", GINT_TO_POINTER(m->status));
     g_object_set_data(G_OBJECT(al), "edited", GINT_TO_POINTER(m->edited));
     update_meta(al);
+    if (m->mark) {
+        if (mv->mark)
+            g_object_remove_weak_pointer(G_OBJECT(mv->mark), (gpointer *)&mv->mark);
+        mv->mark = al;
+        g_object_add_weak_pointer(G_OBJECT(al), (gpointer *)&mv->mark);
+    }
     if (m->ref && *m->ref) {
         g_hash_table_replace(mv->refs, g_strdup(m->ref), al);
         g_signal_connect(al, "destroy", G_CALLBACK(on_row_destroy), mv);
@@ -834,6 +876,11 @@ void msgview_apply_style(MsgView *mv)
 static void mv_free(gpointer p)
 {
     MsgView *mv = p;
+    if (mv->mark_idle)
+        g_source_remove(mv->mark_idle);
+    if (mv->mark)
+        g_object_remove_weak_pointer(G_OBJECT(mv->mark), (gpointer *)&mv->mark);
+    g_free(mv->hl);
     g_free(mv->last_key);
     if (mv->refs)
         g_hash_table_destroy(mv->refs);

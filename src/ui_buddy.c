@@ -17,6 +17,7 @@
  */
 #include <string.h>
 #include <math.h>
+#include "search.h"
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
@@ -1077,6 +1078,18 @@ static GtkWidget *submenu(GtkWidget *bar, const char *label)
     return menu;
 }
 
+static void m_search(GtkMenuItem *mi, gpointer ud)
+{
+    (void)mi; (void)ud;
+    search_window_show(chat_current_peer());
+}
+
+static void m_search_all(GtkMenuItem *mi, gpointer ud)
+{
+    (void)mi; (void)ud;
+    search_window_show(NULL);
+}
+
 static GtkWidget *build_menu(GtkAccelGroup *ag)
 {
     GtkWidget *bar = gtk_menu_bar_new(), *menu, *mi;
@@ -1084,6 +1097,11 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     menu = submenu(bar, "_RhinoChat");
     add_item(menu, GTK_STOCK_DIALOG_AUTHENTICATION, _("_Account…"),
              G_CALLBACK(m_account), NULL, 0, 0);
+    add_item(menu, GTK_STOCK_FIND, _("_Search in This Chat…"),
+             G_CALLBACK(m_search), ag, GDK_f, GDK_CONTROL_MASK);
+    add_item(menu, GTK_STOCK_FIND, _("Search in _All Chats…"),
+             G_CALLBACK(m_search_all), ag, GDK_f, GDK_CONTROL_MASK | GDK_SHIFT_MASK);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     add_item(menu, GTK_STOCK_PREFERENCES, _("_Preferences…"),
              G_CALLBACK(m_prefs), ag, GDK_p, GDK_CONTROL_MASK);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
