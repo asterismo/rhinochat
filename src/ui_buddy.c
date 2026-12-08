@@ -15,7 +15,6 @@
 #include <string.h>
 #include <math.h>
 #include "ui.h"
-#include "family.h"
 #include "store.h"
 #include "avatar.h"
 #include "media.h"
@@ -1037,7 +1036,6 @@ static void m_add(GtkMenuItem *mi, gpointer ud)     { (void)mi; (void)ud; dialog
 static void m_newmsg(GtkMenuItem *mi, gpointer ud)  { (void)mi; (void)ud; dialog_new_message(); }
 static void m_join(GtkMenuItem *mi, gpointer ud)    { (void)mi; (void)ud; dialog_join_group(NULL); }
 static void m_about(GtkMenuItem *mi, gpointer ud)   { (void)mi; (void)ud; dialog_about(); }
-static void m_family(GtkMenuItem *mi, gpointer ud)  { (void)mi; (void)ud; family_show(GTK_WINDOW(buddy_window()), "rhinochat"); }
 static void b_join(GtkButton *b, gpointer ud)       { (void)b; (void)ud; dialog_join_group(NULL); }
 
 static void m_offline(GtkCheckMenuItem *mi, gpointer ud)
@@ -1105,8 +1103,6 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
                          G_CALLBACK(m_join), ag, GDK_g, GDK_CONTROL_MASK);
 
     menu = submenu(bar, _("_Help"));
-    add_item(menu, NULL, family_menu_label(), G_CALLBACK(m_family),
-             ag, FAMILY_ACCEL_KEY, FAMILY_ACCEL_MODS);
     add_item(menu, GTK_STOCK_ABOUT, _("_About"), G_CALLBACK(m_about),
              NULL, 0, 0);
     return bar;

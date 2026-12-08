@@ -1,5 +1,5 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR Sculptor Astro Soft
+# Copyright (C) YEAR Santiago Roland Alvarez (@asterismo)
 # This file is distributed under the same license as the rhinochat package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
@@ -1326,4 +1326,12 @@ msgstr ""
 
 #: src/viewer.c:231
 msgid "_Close"
+msgstr ""
+
+#: src/ui_dialogs.c
+msgid "Developed by Santiago Roland Alvarez (@asterismo)"
+msgstr ""
+
+#: src/ui_dialogs.c
+msgid "License: GNU GPL version 3 or later"
 msgstr ""

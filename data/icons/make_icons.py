@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# make_icons.py - dibuja los logos de la familia Sculptor Astro Soft
+# make_icons.py - dibuja los logos de la familia Santiago Roland Alvarez (@asterismo)
 # (LynxView, RhinoChat, PelicanMail, OtterNews y CrowFiler) en estilo
 # GNUstep / WindowMaker y genera el SVG y los PNG de este programa.
 #
@@ -16,7 +16,7 @@
 # Necesita rsvg-convert (Slackware: librsvg, en la serie l; Debian/Ubuntu:
 # librsvg2-bin) para pasar el SVG a PNG.
 #
-# Copyright (C) 2026 Sculptor Astro Soft. Logos: CC BY-SA 4.0
+# Copyright (C) 2026 Santiago Roland Alvarez (@asterismo). Logos: CC BY-SA 4.0
 import os
 
 LINE = 'stroke="#1c1c22" stroke-width="1" stroke-linejoin="round"'
@@ -244,7 +244,7 @@ def svg_text(key):
     for k, _title, d, b, sh in ICONS:
         if k == key:
             return (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
-                    f'<!-- {_title}: logo de Sculptor Astro Soft, CC BY-SA 4.0 -->'
+                    f'<!-- {_title}: logo de Santiago Roland Alvarez (@asterismo), CC BY-SA 4.0 -->'
                     f'<defs>{COMMON}{d}</defs>'
                     f'<g opacity=".38" filter="url(#sh)" transform="translate(2.2 2.6)">{sh}</g>'
                     f'{b}</svg>\n')

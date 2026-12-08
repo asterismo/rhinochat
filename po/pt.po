@@ -1,12 +1,12 @@
 # Portuguese translations for rhinochat.
-# Copyright (C) 2026 Sculptor Astro Soft
+# Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
 # This file is distributed under the same license as rhinochat.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
-"Last-Translator: Sculptor Astro Soft\n"
+"Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: Portuguese\n"
 "Language: pt\n"
 "MIME-Version: 1.0\n"
@@ -979,3 +979,11 @@ msgstr "_Salvar…"
 
 msgid "_Close"
 msgstr "_Fechar"
+
+#: src/ui_dialogs.c
+msgid "Developed by Santiago Roland Alvarez (@asterismo)"
+msgstr "Desenvolvido por Santiago Roland Alvarez (@asterismo)"
+
+#: src/ui_dialogs.c
+msgid "License: GNU GPL version 3 or later"
+msgstr "Licença: GNU GPL versão 3 ou posterior"

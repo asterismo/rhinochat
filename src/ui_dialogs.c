@@ -570,17 +570,21 @@ void dialog_cert_failed(const char *sha256, const char *subject,
 
 void dialog_about(void)
 {
-    static const char *authors[] = { "Sculptor Astro Soft", NULL };
+    /* toda la información en el recuadro principal, igual en los cinco
+     * programas: sin botones de créditos ni de licencia */
+    char *info = g_strdup_printf("%s\n%s", _("Developed by Santiago Roland Alvarez (@asterismo)"),
+                                 _("License: GNU GPL version 3 or later"));
     GdkPixbuf *logo = app_logo(128);
     gtk_show_about_dialog(GTK_WINDOW(buddy_window()),
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,
-        "comments", _("Simple, lightweight XMPP client, with GTK2 and libstrophe"),
-        "website", "https://github.com/asterismo/rhinochat",
-        "authors", authors,
         "logo", logo,
-        "license", _("GNU General Public License, version 3 or later"),
+        "comments", _("Simple, lightweight XMPP client, with GTK2 and libstrophe"),
+        "copyright", info,
+        "website", "https://github.com/asterismo",
+        "website-label", "github.com/asterismo",
         NULL);
+    g_free(info);
     if (logo)
         g_object_unref(logo);
 }

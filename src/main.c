@@ -2,7 +2,7 @@
  * RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
  * main.c: arranque y puente entre el núcleo XMPP y la interfaz.
  *
- * Copyright (C) 2026 Sculptor Astro Soft
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GPL-3.0-or-later
  */
 #include <string.h>
