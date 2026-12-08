@@ -38,7 +38,7 @@ MSGFMT    := $(shell command -v msgfmt 2>/dev/null)
 
 # Si falta alguna dependencia, avisar claro antes de compilar
 # (si no, pkg-config falla entero y el error aparece en un header de GLib)
-ifeq ($(filter clean dist uninstall pot,$(MAKECMDGOALS)),)
+ifeq ($(filter clean dist icons uninstall pot,$(MAKECMDGOALS)),)
 MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
 ifneq ($(strip $(MISSING)),)
 $(error Falta: $(MISSING)-- Slackware 15.0: todo viene incluido salvo libstrophe (slackbuild/build-all.sh lo compila). Debian/Ubuntu: sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev)
@@ -74,6 +74,11 @@ pot:
 		--msgid-bugs-address=https://github.com/asterismo/$(APP)/issues \
 		-o po/$(APP).pot $(SRC)
 	for l in $(LINGUAS); do msgmerge -q -U --backup=none po/$$l.po po/$(APP).pot; done
+
+# Regenera el logo (estilo GNUstep, igual en toda la familia) desde
+# data/icons/make_icons.py; necesita rsvg-convert
+icons:
+	python3 data/icons/make_icons.py
 
 install: all
 	install -Dm755 $(APP) $(DESTDIR)$(BINDIR)/$(APP)
@@ -117,4 +122,4 @@ dist: clean
 	tar -C /tmp -czf $(APP)-$(VERSION).tar.gz $(APP)-$(VERSION)
 	rm -rf /tmp/$(APP)-$(VERSION)
 
-.PHONY: all translations pot install uninstall clean dist
+.PHONY: all translations pot install uninstall clean dist icons
