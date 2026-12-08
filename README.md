@@ -15,7 +15,7 @@ poca memoria.
 
 ## La familia
 
-Seis programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
+Siete programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
 mismo instalador y las mismas traducciones. Andan bien en máquinas viejas y
 en Slackware 15.0 de 32 bits. Los logos son del mismo juego, en estilo
 GNUstep / WindowMaker: cada animal, de perfil, con su objeto. En la barra
@@ -30,6 +30,7 @@ animalito chico.
 | <img src="https://raw.githubusercontent.com/asterismo/otternews/main/data/icons/hicolor/48x48/apps/otternews-logo.png" width="32" alt=""> | [**OtterNews**](https://github.com/asterismo/otternews) | grupos de noticias (Usenet/NNTP) leídos como un foro |
 | <img src="https://raw.githubusercontent.com/asterismo/crowfiler/main/data/icons/hicolor/48x48/apps/crowfiler-logo.png" width="32" alt=""> | [**CrowFiler**](https://github.com/asterismo/crowfiler) | archivos, a medio camino entre ROX-Filer y PCManFM |
 | <img src="https://raw.githubusercontent.com/asterismo/owledit/main/data/icons/hicolor/48x48/apps/owledit-logo.png" width="32" alt=""> | [**OwlEdit**](https://github.com/asterismo/owledit) | editor de texto al estilo Geany, con edición en varias columnas |
+| <img src="https://raw.githubusercontent.com/asterismo/dogreader/main/data/icons/hicolor/48x48/apps/dogreader-logo.png" width="32" alt=""> | [**DogReader**](https://github.com/asterismo/dogreader) | lector de PDF liviano, para leer y corregir con comentarios |
 
 Todos se compilan con `make`, se instalan con `make install` y traen
 SlackBuild; los que ya tienen `./install.sh` y `./uninstall.sh` los usan
@@ -390,7 +391,7 @@ historial, los grupos ni los avatares.
 ## Ícono
 
 Hay dos dibujos, los dos en `data/icons/make_icons.py`, el mismo archivo en
-los seis programas de la familia, así todos siguen siendo del mismo juego
+los siete programas de la familia, así todos siguen siendo del mismo juego
 (estilo GNUstep / WindowMaker: luz arriba a la izquierda, sombra suave y
 contorno fino):
 
@@ -404,7 +405,7 @@ contorno fino):
 Para retocarlos se edita ese archivo y se corre `make icons`.
 Necesita `rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
 Debian/Ubuntu). `python3 data/icons/make_icons.py --hoja logos.png` dibuja
-los seis juntos, íconos y logos.
+los siete juntos, íconos y logos.
 
 ## Licencia
 
