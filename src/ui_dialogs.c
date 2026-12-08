@@ -11,6 +11,7 @@
  */
 #include <string.h>
 #include <stdarg.h>
+#include "files.h"
 #include "ui.h"
 #include "store.h"
 #include "msgview.h"
@@ -382,6 +383,16 @@ static void set_color_button(GtkWidget *cb, const char *key, const char *def)
     g_free(s);
 }
 
+static void on_files_dir(GtkFileChooserButton *b, gpointer ud)
+{
+    char *dir = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(b)), *err = NULL;
+    (void)ud;
+    if (dir && !files_set_root(dir, &err) && err)
+        dialog_error(gtk_widget_get_toplevel(GTK_WIDGET(b)), "%s", err);
+    g_free(err);
+    g_free(dir);
+}
+
 void dialog_prefs(void)
 {
     Prefs p;
@@ -456,6 +467,29 @@ void dialog_prefs(void)
                                          "applies to new messages.</small>"));
     gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(vb), l, FALSE, FALSE, 0);
+
+    {
+        /* carpeta de los adjuntos (una subcarpeta por chat) */
+        GtkWidget *fr = gtk_frame_new(_("Downloaded files")), *fv = gtk_vbox_new(FALSE, 6);
+        GtkWidget *fl = gtk_label_new(NULL), *fc;
+        char *root = files_root();
+        gtk_container_set_border_width(GTK_CONTAINER(fv), 8);
+        gtk_label_set_markup(GTK_LABEL(fl), _("<small>Images, audios and files are saved "
+                                              "here, in one folder per chat or group."
+                                              "</small>"));
+        gtk_label_set_line_wrap(GTK_LABEL(fl), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(fl), 0, 0.5);
+        g_mkdir_with_parents(root, 0700);
+        fc = gtk_file_chooser_button_new(_("Folder for downloaded files"),
+                                         GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER);
+        gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), root);
+        g_free(root);
+        g_signal_connect(fc, "file-set", G_CALLBACK(on_files_dir), NULL);
+        gtk_box_pack_start(GTK_BOX(fv), fc, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(fv), fl, FALSE, FALSE, 0);
+        gtk_container_add(GTK_CONTAINER(fr), fv);
+        gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
+    }
 
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(
         mode == 2 ? p.r_img : mode == 1 ? p.r_color : p.r_def), TRUE);

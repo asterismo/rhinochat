@@ -17,6 +17,8 @@
 #include "msgview.h"
 #include "emoji.h"
 #include "i18n.h"
+#include "files.h"
+#include "media.h"
 
 #define LIMIT 300
 #define CONTEXT 25
@@ -341,6 +343,8 @@ static void ctx_row(const HistoryRow *r, gpointer ud)
     }
     m.key = key;
     m.autoload = c->room || r->outgoing || buddy_is_contact(c->peer);
+    if (media_kind(r->body) != MEDIA_NONE)
+        files_assign(r->body, c->peer, r->ts);
     msgview_add(S.mv, &m);
     g_free(key);
 }

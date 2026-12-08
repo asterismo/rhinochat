@@ -130,7 +130,13 @@ gboolean store_init(char **error)
         "  edited INTEGER NOT NULL DEFAULT 0,"
         "  fold TEXT);"
         "CREATE INDEX IF NOT EXISTS idx_msg_peer ON messages(account, peer, ts);"
-        "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);";
+        "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);"
+        /* adjuntos: dónde quedó cada uno (relativo a la carpeta de archivos) */
+        "CREATE TABLE IF NOT EXISTS files ("
+        "  url TEXT PRIMARY KEY,"
+        "  peer TEXT NOT NULL,"
+        "  ts INTEGER NOT NULL,"
+        "  rel TEXT NOT NULL UNIQUE);";
     char *msg = NULL;
 
     migrate_from_corvus();
@@ -523,6 +529,66 @@ void history_load_around(const char *account, const char *peer, gint64 id,
         r.encryption = sqlite3_column_int(st, 8);
         fn(&r, ud);
     }
+    sqlite3_finalize(st);
+}
+
+/* ------------------------------------------------------------------ */
+/* adjuntos                                                            */
+
+char *store_file_rel(const char *url)
+{
+    sqlite3_stmt *st;
+    char *r = NULL;
+    if (!db || !url)
+        return NULL;
+    sqlite3_prepare_v2(db, "SELECT rel FROM files WHERE url=?", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, url, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW)
+        r = g_strdup((const char *)sqlite3_column_text(st, 0));
+    sqlite3_finalize(st);
+    return r;
+}
+
+gboolean store_file_rel_used(const char *rel)
+{
+    sqlite3_stmt *st;
+    gboolean r;
+    if (!db)
+        return FALSE;
+    sqlite3_prepare_v2(db, "SELECT 1 FROM files WHERE rel=?", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, rel, -1, SQLITE_TRANSIENT);
+    r = sqlite3_step(st) == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return r;
+}
+
+void store_file_add(const char *url, const char *peer, gint64 ts, const char *rel)
+{
+    sqlite3_stmt *st;
+    if (!db)
+        return;
+    sqlite3_prepare_v2(db, "INSERT OR IGNORE INTO files(url,peer,ts,rel) VALUES(?,?,?,?)",
+                       -1, &st, NULL);
+    sqlite3_bind_text(st, 1, url, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(st, 3, ts);
+    sqlite3_bind_text(st, 4, rel, -1, SQLITE_TRANSIENT);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
+}
+
+void history_scan_links(LinkScanFn fn, gpointer ud)
+{
+    sqlite3_stmt *st;
+    if (!db)
+        return;
+    sqlite3_prepare_v2(db,
+        "SELECT peer, ts, body FROM messages"
+        " WHERE (body LIKE 'http%' OR body LIKE 'aesgcm:%') AND body NOT LIKE '% %'"
+        " ORDER BY ts", -1, &st, NULL);
+    while (sqlite3_step(st) == SQLITE_ROW)
+        fn((const char *)sqlite3_column_text(st, 0), sqlite3_column_int64(st, 1),
+           (const char *)sqlite3_column_text(st, 2), ud);
     sqlite3_finalize(st);
 }
 

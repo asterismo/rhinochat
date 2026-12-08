@@ -83,6 +83,14 @@ void store_room_remove(const char *room);
 void history_load_last(const char *account, const char *peer, int n,
                        HistoryFn fn, gpointer ud);
 
+/* adjuntos: url -> ruta relativa a la carpeta de archivos */
+char *store_file_rel(const char *url);                  /* g_free o NULL */
+gboolean store_file_rel_used(const char *rel);
+void store_file_add(const char *url, const char *peer, gint64 ts, const char *rel);
+/* todos los mensajes que son sólo un enlace (para ordenar adjuntos viejos) */
+typedef void (*LinkScanFn)(const char *peer, gint64 ts, const char *body, gpointer ud);
+void history_scan_links(LinkScanFn fn, gpointer ud);
+
 /* búsqueda: minúsculas y sin tildes ("cancion" encuentra "Canción") */
 char *text_fold(const char *s);                     /* g_free */
 void text_fold_char(gunichar c, GString *out);

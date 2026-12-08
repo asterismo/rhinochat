@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-08 10:24-0300\n"
+"POT-Creation-Date: 2026-12-08 10:37-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: French\n"
@@ -16,23 +16,23 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
-#: src/main.c:81
+#: src/main.c:82
 msgid "The configured account is not valid."
 msgstr "Le compte configuré n'est pas valide."
 
-#: src/main.c:193
+#: src/main.c:194
 msgid "Show the XMPP traffic in the terminal"
 msgstr "Afficher le trafic XMPP dans le terminal"
 
-#: src/main.c:195
+#: src/main.c:196
 msgid "Show the version"
 msgstr "Afficher la version"
 
-#: src/main.c:221
+#: src/main.c:222
 msgid "- XMPP client"
 msgstr "- client XMPP"
 
-#: src/main.c:222
+#: src/main.c:223
 msgid "could not start GTK"
 msgstr "impossible de démarrer GTK"
 
@@ -56,7 +56,7 @@ msgstr "Indisponible"
 msgid "Do not disturb"
 msgstr "Ne pas déranger"
 
-#: src/core.c:118 src/ui_chat.c:1552
+#: src/core.c:118 src/ui_chat.c:1596
 msgid "Offline"
 msgstr "Hors ligne"
 
@@ -240,12 +240,12 @@ msgstr "le serveur n'a pas donné d'emplacement pour l'envoyer (%s)"
 msgid "your server does not offer file upload"
 msgstr "votre serveur ne propose pas l'envoi de fichiers"
 
-#: src/store.c:145
+#: src/store.c:151
 #, c-format
 msgid "Could not open %s: %s"
 msgstr "Impossible d'ouvrir %s : %s"
 
-#: src/store.c:153
+#: src/store.c:159
 #, c-format
 msgid "Error in the history database: %s"
 msgstr "Erreur dans la base de l'historique : %s"
@@ -307,7 +307,7 @@ msgstr "en attente d'autorisation"
 msgid "you are not in"
 msgstr "vous n'y êtes pas"
 
-#: src/ui_buddy.c:383 src/ui_chat.c:159
+#: src/ui_buddy.c:383 src/ui_chat.c:162
 #, c-format
 msgid "%d participant"
 msgid_plural "%d participants"
@@ -427,23 +427,23 @@ msgstr "À _propos"
 msgid "Status message (Enter to apply)"
 msgstr "Message d'état (Entrée pour appliquer)"
 
-#: src/ui_chat.c:153
+#: src/ui_chat.c:156
 msgid "You are not in the group"
 msgstr "Vous n'êtes pas dans le groupe"
 
-#: src/ui_chat.c:155
+#: src/ui_chat.c:158
 #, c-format
 msgid "%s  ·  %d participant"
 msgid_plural "%s  ·  %d participants"
 msgstr[0] "%s  ·  %d participant·e"
 msgstr[1] "%s  ·  %d participant·e·s"
 
-#: src/ui_chat.c:351
+#: src/ui_chat.c:356
 #, c-format
 msgid "Not sent with OMEMO: %s."
 msgstr "Non envoyé avec OMEMO : %s."
 
-#: src/ui_chat.c:372
+#: src/ui_chat.c:377
 msgid ""
 "OMEMO only works in groups where everyone can see the real addresses (non-"
 "anonymous). The message was not sent."
@@ -451,72 +451,72 @@ msgstr ""
 "OMEMO ne fonctionne que dans les groupes où chacun voit les adresses réelles "
 "(non anonymes). Le message n’a pas été envoyé."
 
-#: src/ui_chat.c:402
+#: src/ui_chat.c:407
 msgid "Encrypted with OMEMO (click for options and fingerprints)"
 msgstr "Chiffré avec OMEMO (cliquer pour les options et les empreintes)"
 
-#: src/ui_chat.c:403
+#: src/ui_chat.c:408
 msgid "Not encrypted (click to turn on OMEMO)"
 msgstr "Non chiffré (cliquer pour activer OMEMO)"
 
-#: src/ui_chat.c:473
+#: src/ui_chat.c:478
 msgid "_Encrypt with OMEMO"
 msgstr "_Chiffrer avec OMEMO"
 
-#: src/ui_chat.c:477
+#: src/ui_chat.c:482
 msgid "OMEMO _fingerprints…"
 msgstr "_Empreintes OMEMO…"
 
-#: src/ui_chat.c:501
+#: src/ui_chat.c:506
 msgid "No connection: the message was not sent."
 msgstr "Pas de connexion : le message n'a pas été envoyé."
 
-#: src/ui_chat.c:514
+#: src/ui_chat.c:519
 msgid "You are not in the group: the message was not sent."
 msgstr "Vous n'êtes pas dans le groupe : le message n'a pas été envoyé."
 
-#: src/ui_chat.c:713
+#: src/ui_chat.c:718
 msgid "Participants"
 msgstr "Participants"
 
-#: src/ui_chat.c:723
+#: src/ui_chat.c:728
 msgid "Double click: mention · Right click: information and administration"
 msgstr "Double-clic : mentionner · Clic droit : informations et administration"
 
-#: src/ui_chat.c:795
+#: src/ui_chat.c:800
 msgid "Double-click a contact or a group to chat"
 msgstr "Double-cliquez sur un contact ou un groupe pour discuter"
 
-#: src/ui_chat.c:851
+#: src/ui_chat.c:856
 #, c-format
 msgid "Could not send %s: %s"
 msgstr "Impossible d'envoyer %s : %s"
 
-#: src/ui_chat.c:895 src/core_omemo.c:600
+#: src/ui_chat.c:902 src/core_omemo.c:600
 msgid "the connection was lost"
 msgstr "la connexion a été perdue"
 
-#: src/ui_chat.c:928
+#: src/ui_chat.c:935
 msgid ""
 "the server does not use HTTPS for files, so an encrypted file cannot be sent"
 msgstr ""
 "le serveur n’utilise pas HTTPS pour les fichiers, un fichier chiffré ne peut "
 "donc pas être envoyé"
 
-#: src/ui_chat.c:955
+#: src/ui_chat.c:962
 #, c-format
 msgid "%s is not a file that can be sent"
 msgstr "%s n'est pas un fichier qui peut être envoyé"
 
-#: src/ui_chat.c:962
+#: src/ui_chat.c:969
 msgid "No connection: the file was not sent."
 msgstr "Pas de connexion : le fichier n'a pas été envoyé."
 
-#: src/ui_chat.c:963
+#: src/ui_chat.c:970
 msgid "The server is still being queried; try again in a few seconds."
 msgstr "Le serveur est encore interrogé ; réessayez dans quelques secondes."
 
-#: src/ui_chat.c:964
+#: src/ui_chat.c:971
 msgid ""
 "Your server does not allow file uploads (it lacks HTTP File Upload, "
 "XEP-0363)."
@@ -524,75 +524,83 @@ msgstr ""
 "Votre serveur ne permet pas l'envoi de fichiers (il manque HTTP File Upload, "
 "XEP-0363)."
 
-#: src/ui_chat.c:971
+#: src/ui_chat.c:978
 #, c-format
 msgid "%s weighs %s and your server accepts up to %s."
 msgstr "%s pèse %s et votre serveur accepte jusqu'à %s."
 
-#: src/ui_chat.c:998
+#: src/ui_chat.c:1005
 #, c-format
 msgid "%s could not be encrypted"
 msgstr "%s n’a pas pu être chiffré"
 
-#: src/ui_chat.c:1012
+#: src/ui_chat.c:1019
 #, c-format
 msgid "Sending %s (%s)"
 msgstr "Envoi de %s (%s)"
 
-#: src/ui_chat.c:1018
+#: src/ui_chat.c:1025
 msgid "asking for a slot…"
 msgstr "demande d'un emplacement…"
 
-#: src/ui_chat.c:1024
+#: src/ui_chat.c:1031
 msgid "Cancel the upload"
 msgstr "Annuler l'envoi"
 
-#: src/ui_chat.c:1041
+#: src/ui_chat.c:1048
 msgid "Attach Files"
 msgstr "Joindre des fichiers"
 
-#: src/ui_chat.c:1043 src/ui_chat.c:1285
+#: src/ui_chat.c:1050 src/ui_chat.c:1329
 msgid "_Send"
 msgstr "_Envoyer"
 
-#: src/ui_chat.c:1053
+#: src/ui_chat.c:1060
 msgid "All files"
 msgstr "Tous les fichiers"
 
-#: src/ui_chat.c:1057 src/ui_dialogs.c:414
+#: src/ui_chat.c:1064 src/ui_dialogs.c:425 src/gallery.c:458
 msgid "Images"
 msgstr "Images"
 
-#: src/ui_chat.c:1061 src/media.c:119
+#: src/ui_chat.c:1068 src/media.c:119
 msgid "Audio"
 msgstr "Audio"
 
-#: src/ui_chat.c:1198 src/ui_profile.c:407
+#: src/ui_chat.c:1217 src/ui_profile.c:407
 msgid "Group Information"
 msgstr "Informations sur le groupe"
 
-#: src/ui_chat.c:1199
+#: src/ui_chat.c:1218
 msgid "Contact Information"
 msgstr "Informations sur le contact"
 
-#: src/ui_chat.c:1213
+#: src/ui_chat.c:1241
+msgid "Search in this chat (Ctrl+F)"
+msgstr "Rechercher dans cette conversation (Ctrl+F)"
+
+#: src/ui_chat.c:1251
+msgid "Images and files from this chat"
+msgstr "Images et fichiers de cette conversation"
+
+#: src/ui_chat.c:1257
 msgid "Options ▾"
 msgstr "Options ▾"
 
-#: src/ui_chat.c:1216
+#: src/ui_chat.c:1260
 msgid "Group options and administration"
 msgstr "Options et administration du groupe"
 
-#: src/ui_chat.c:1267
+#: src/ui_chat.c:1311
 msgid "Insert emoji"
 msgstr "Insérer un émoji"
 
-#: src/ui_chat.c:1279
+#: src/ui_chat.c:1323
 msgid "Attach files (you can also drag them into the conversation)"
 msgstr ""
 "Joindre des fichiers (vous pouvez aussi les glisser dans la conversation)"
 
-#: src/ui_chat.c:1296
+#: src/ui_chat.c:1340
 msgid ""
 "<small><b>✎ Correcting the last message</b>  (Enter to send, Esc to cancel)</"
 "small>"
@@ -600,62 +608,62 @@ msgstr ""
 "<small><b>✎ Correction du dernier message</b>  (Entrée pour envoyer, Échap "
 "pour annuler)</small>"
 
-#: src/ui_chat.c:1304
+#: src/ui_chat.c:1348
 msgid "Cancel the correction"
 msgstr "Annuler la correction"
 
-#: src/ui_chat.c:1337
+#: src/ui_chat.c:1381
 msgid "Close conversation (Ctrl+W)"
 msgstr "Fermer la conversation (Ctrl+W)"
 
-#: src/ui_chat.c:1497 src/ui_chat.c:1501
+#: src/ui_chat.c:1541 src/ui_chat.c:1545
 #, c-format
 msgid "Error: %s"
 msgstr "Erreur : %s"
 
-#: src/ui_chat.c:1550
+#: src/ui_chat.c:1594
 msgid "Connected"
 msgstr "Connecté"
 
-#: src/ui_chat.c:1576
+#: src/ui_chat.c:1620
 msgid "You joined the group"
 msgstr "Vous avez rejoint le groupe"
 
-#: src/ui_chat.c:1578
+#: src/ui_chat.c:1622
 msgid "You left the group"
 msgstr "Vous avez quitté le groupe"
 
-#: src/ui_chat.c:1695
+#: src/ui_chat.c:1739
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr "%s a changé le sujet : %s"
 
-#: src/ui_chat.c:1696
+#: src/ui_chat.c:1740
 #, c-format
 msgid "Topic: %s"
 msgstr "Sujet : %s"
 
-#: src/ui_dialogs.c:101
+#: src/ui_dialogs.c:102
 msgid "XMPP Account"
 msgstr "Compte XMPP"
 
-#: src/ui_dialogs.c:101 src/ui_dialogs.c:178
+#: src/ui_dialogs.c:102 src/ui_dialogs.c:179
 msgid "_Connect"
 msgstr "Se _connecter"
 
-#: src/ui_dialogs.c:103 src/ui_dialogs.c:209
+#: src/ui_dialogs.c:104 src/ui_dialogs.c:210
 msgid "_Address (JID):"
 msgstr "_Adresse (JID) :"
 
-#: src/ui_dialogs.c:104 src/ui_dialogs.c:186 src/ui_dialogs.c:261
+#: src/ui_dialogs.c:105 src/ui_dialogs.c:187 src/ui_dialogs.c:262
 msgid "_Password:"
 msgstr "_Mot de passe :"
 
-#: src/ui_dialogs.c:106
+#: src/ui_dialogs.c:107
 msgid "_Remember password"
 msgstr "_Retenir le mot de passe"
 
-#: src/ui_dialogs.c:109
+#: src/ui_dialogs.c:110
 msgid ""
 "It is stored in ~/.config/rhinochat/rhinochat.conf with permissions 0600 "
 "(not encrypted)."
@@ -663,110 +671,110 @@ msgstr ""
 "Il est stocké dans ~/.config/rhinochat/rhinochat.conf avec les permissions "
 "0600 (non chiffré)."
 
-#: src/ui_dialogs.c:112
+#: src/ui_dialogs.c:113
 msgid "Re_source:"
 msgstr "Res_source :"
 
-#: src/ui_dialogs.c:114
+#: src/ui_dialogs.c:115
 msgid "_Advanced"
 msgstr "_Avancé"
 
-#: src/ui_dialogs.c:116
+#: src/ui_dialogs.c:117
 msgid "_Server:"
 msgstr "_Serveur :"
 
-#: src/ui_dialogs.c:118
+#: src/ui_dialogs.c:119
 msgid "Leave empty to use the domain's DNS SRV records"
 msgstr "Laisser vide pour utiliser les enregistrements DNS SRV du domaine"
 
-#: src/ui_dialogs.c:119
+#: src/ui_dialogs.c:120
 msgid "_Port:"
 msgstr "_Port :"
 
-#: src/ui_dialogs.c:121
+#: src/ui_dialogs.c:122
 msgid "0 = default port (5222)"
 msgstr "0 = port par défaut (5222)"
 
-#: src/ui_dialogs.c:143
+#: src/ui_dialogs.c:144
 msgid "The address must look like user@server"
 msgstr "L'adresse doit avoir la forme utilisateur@serveur"
 
-#: src/ui_dialogs.c:178
+#: src/ui_dialogs.c:179
 msgid "Password"
 msgstr "Mot de passe"
 
-#: src/ui_dialogs.c:180
+#: src/ui_dialogs.c:181
 #, c-format
 msgid "Enter the password for <b>%s</b>"
 msgstr "Saisissez le mot de passe de <b>%s</b>"
 
-#: src/ui_dialogs.c:207
+#: src/ui_dialogs.c:208
 msgid "Add Contact"
 msgstr "Ajouter un contact"
 
-#: src/ui_dialogs.c:210
+#: src/ui_dialogs.c:211
 msgid "_Alias (optional):"
 msgstr "_Alias (facultatif) :"
 
-#: src/ui_dialogs.c:211
+#: src/ui_dialogs.c:212
 msgid "_Group (optional):"
 msgstr "_Groupe (facultatif) :"
 
-#: src/ui_dialogs.c:233
+#: src/ui_dialogs.c:234
 msgid "New Message"
 msgstr "Nouveau message"
 
-#: src/ui_dialogs.c:233 src/search.c:536
+#: src/ui_dialogs.c:234 src/search.c:540
 msgid "_Open Conversation"
 msgstr "_Ouvrir la conversation"
 
-#: src/ui_dialogs.c:235
+#: src/ui_dialogs.c:236
 msgid "_To (JID):"
 msgstr "_À (JID) :"
 
-#: src/ui_dialogs.c:256
+#: src/ui_dialogs.c:257
 msgid "Join or Create a Group"
 msgstr "Rejoindre ou créer un groupe"
 
-#: src/ui_dialogs.c:256 src/ui_profile.c:411 src/ui_groupadmin.c:396
+#: src/ui_dialogs.c:257 src/ui_profile.c:411 src/ui_groupadmin.c:396
 msgid "_Join"
 msgstr "_Rejoindre"
 
-#: src/ui_dialogs.c:258
+#: src/ui_dialogs.c:259
 msgid "_Group:"
 msgstr "_Groupe :"
 
-#: src/ui_dialogs.c:259
+#: src/ui_dialogs.c:260
 msgid "_Your nickname:"
 msgstr "_Votre pseudo :"
 
-#: src/ui_dialogs.c:260
+#: src/ui_dialogs.c:261
 msgid "_Name in the list:"
 msgstr "_Nom dans la liste :"
 
-#: src/ui_dialogs.c:271
+#: src/ui_dialogs.c:272
 #, c-format
 msgid "Full address (room@%s) or just the room name to use %s"
 msgstr ""
 "Adresse complète (salon@%s) ou seulement le nom du salon pour utiliser %s"
 
-#: src/ui_dialogs.c:271
+#: src/ui_dialogs.c:272
 msgid "server"
 msgstr "serveur"
 
-#: src/ui_dialogs.c:272
+#: src/ui_dialogs.c:273
 msgid "the group server of your account"
 msgstr "le serveur de groupes de votre compte"
 
-#: src/ui_dialogs.c:275
+#: src/ui_dialogs.c:276
 msgid "Only if the group has a password"
 msgstr "Seulement si le groupe a un mot de passe"
 
-#: src/ui_dialogs.c:276
+#: src/ui_dialogs.c:277
 msgid "Join _automatically when connecting"
 msgstr "Rejoindre _automatiquement à la connexion"
 
-#: src/ui_dialogs.c:281
+#: src/ui_dialogs.c:282
 msgid ""
 "<small>If the group does not exist, it is created and you become its owner.</"
 "small>"
@@ -774,51 +782,51 @@ msgstr ""
 "<small>Si le groupe n'existe pas, il est créé et vous en devenez "
 "propriétaire.</small>"
 
-#: src/ui_dialogs.c:393
+#: src/ui_dialogs.c:404
 msgid "Preferences"
 msgstr "Préférences"
 
-#: src/ui_dialogs.c:399
+#: src/ui_dialogs.c:410
 msgid "Conversation background"
 msgstr "Fond des conversations"
 
-#: src/ui_dialogs.c:404
+#: src/ui_dialogs.c:415
 msgid "_Default (the theme's gray)"
 msgstr "_Par défaut (le gris du thème)"
 
-#: src/ui_dialogs.c:406
+#: src/ui_dialogs.c:417
 msgid "_Color:"
 msgstr "_Couleur :"
 
-#: src/ui_dialogs.c:408
+#: src/ui_dialogs.c:419
 msgid "_Image:"
 msgstr "_Image :"
 
-#: src/ui_dialogs.c:411
+#: src/ui_dialogs.c:422
 msgid "Choose a background image"
 msgstr "Choisir une image de fond"
 
-#: src/ui_dialogs.c:421
+#: src/ui_dialogs.c:432
 msgid "_Tile it (instead of scaling)"
 msgstr "_Répéter en mosaïque (au lieu d'ajuster)"
 
-#: src/ui_dialogs.c:432
+#: src/ui_dialogs.c:443
 msgid "Bubbles"
 msgstr "Bulles"
 
-#: src/ui_dialogs.c:436
+#: src/ui_dialogs.c:447
 msgid "Color of your messages:"
 msgstr "Couleur de vos messages :"
 
-#: src/ui_dialogs.c:443
+#: src/ui_dialogs.c:454
 msgid "Other people's bubbles in _pastel colors (one per person)"
 msgstr "Bulles des autres en couleurs _pastel (une par personne)"
 
-#: src/ui_dialogs.c:447
+#: src/ui_dialogs.c:458
 msgid "Show _avatars next to the messages"
 msgstr "Afficher les _avatars à côté des messages"
 
-#: src/ui_dialogs.c:454
+#: src/ui_dialogs.c:465
 msgid ""
 "<small>Changes show right away. Showing or hiding avatars applies to new "
 "messages.</small>"
@@ -826,12 +834,26 @@ msgstr ""
 "<small>Les modifications s'affichent tout de suite. Afficher ou masquer les "
 "avatars s'applique aux nouveaux messages.</small>"
 
-#: src/ui_dialogs.c:506
+#: src/ui_dialogs.c:473
+msgid "Downloaded files"
+msgstr "Fichiers téléchargés"
+
+#: src/ui_dialogs.c:477
+msgid ""
+"<small>Images, audios and files are saved here, in one folder per chat or "
+"group.</small>"
+msgstr "<small>Les images, audios et fichiers sont enregistrés ici, un dossier par conversation ou groupe.</small>"
+
+#: src/ui_dialogs.c:483
+msgid "Folder for downloaded files"
+msgstr "Dossier des fichiers téléchargés"
+
+#: src/ui_dialogs.c:540
 #, c-format
 msgid "%s wants to add you to their contact list"
 msgstr "%s veut vous ajouter à sa liste de contacts"
 
-#: src/ui_dialogs.c:509
+#: src/ui_dialogs.c:543
 msgid ""
 "If you authorize it, they will see when you are online. You will also ask "
 "for authorization to see their status."
@@ -839,23 +861,23 @@ msgstr ""
 "Si vous l'autorisez, cette personne verra quand vous êtes en ligne. Une "
 "autorisation lui sera aussi demandée pour voir son état."
 
-#: src/ui_dialogs.c:511
+#: src/ui_dialogs.c:545
 msgid "_Deny"
 msgstr "_Refuser"
 
-#: src/ui_dialogs.c:512
+#: src/ui_dialogs.c:546
 msgid "_Authorize"
 msgstr "_Autoriser"
 
-#: src/ui_dialogs.c:513
+#: src/ui_dialogs.c:547
 msgid "Authorization Request"
 msgstr "Demande d'autorisation"
 
-#: src/ui_dialogs.c:552
+#: src/ui_dialogs.c:586
 msgid "The server certificate could not be verified"
 msgstr "Le certificat du serveur n'a pas pu être vérifié"
 
-#: src/ui_dialogs.c:555
+#: src/ui_dialogs.c:589
 #, c-format
 msgid ""
 "Reason: %s\n"
@@ -882,23 +904,23 @@ msgstr ""
 "l'empreinte avec celle du serveur avant de l'accepter. Si l'empreinte change "
 "à l'avenir, RhinoChat vous redemandera."
 
-#: src/ui_dialogs.c:560
+#: src/ui_dialogs.c:594
 msgid "unknown"
 msgstr "inconnue"
 
-#: src/ui_dialogs.c:563
+#: src/ui_dialogs.c:597
 msgid "_Trust this certificate"
 msgstr "_Faire confiance à ce certificat"
 
-#: src/ui_dialogs.c:565
+#: src/ui_dialogs.c:599
 msgid "Untrusted Certificate"
 msgstr "Certificat non fiable"
 
-#: src/ui_dialogs.c:579
+#: src/ui_dialogs.c:613
 msgid "License: GNU GPL version 3 or later"
 msgstr "Licence : GNU GPL version 3 ou ultérieure"
 
-#: src/ui_dialogs.c:585
+#: src/ui_dialogs.c:619
 msgid "Lightweight GTK2 XMPP client"
 msgstr "Client XMPP léger en GTK2"
 
@@ -1301,61 +1323,61 @@ msgstr "_Retirer"
 msgid "Removes the person from this list (for example, unbans them)"
 msgstr "Retire la personne de cette liste (par exemple, lève son bannissement)"
 
-#: src/http.c:207 src/http.c:214
+#: src/http.c:217 src/http.c:224
 msgid "the file is too big for the server"
 msgstr "le fichier est trop gros pour le serveur"
 
-#: src/http.c:208
+#: src/http.c:218
 msgid "the server rejected the upload"
 msgstr "le serveur a refusé l'envoi"
 
-#: src/http.c:211
+#: src/http.c:221
 msgid "access denied"
 msgstr "accès refusé"
 
-#: src/http.c:212
+#: src/http.c:222
 msgid "the file is no longer on the server"
 msgstr "le fichier n'est plus sur le serveur"
 
-#: src/http.c:213
+#: src/http.c:223
 msgid "the file has expired"
 msgstr "le fichier a expiré"
 
-#: src/http.c:341
+#: src/http.c:351
 msgid "could not read the file"
 msgstr "impossible de lire le fichier"
 
-#: src/http.c:360
+#: src/http.c:370
 msgid "could not write to the cache"
 msgstr "impossible d'écrire dans le cache"
 
-#: src/http.c:378
+#: src/http.c:388
 msgid "the file is too big to download automatically"
 msgstr "le fichier est trop gros pour être téléchargé automatiquement"
 
-#: src/http.c:384
+#: src/http.c:394
 #, c-format
 msgid "the server answered %ld"
 msgstr "le serveur a répondu %ld"
 
-#: src/http.c:398
+#: src/http.c:409
 msgid "the encrypted file is incomplete"
 msgstr "le fichier chiffré est incomplet"
 
-#: src/http.c:405
+#: src/http.c:416
 msgid "the encrypted file could not be decrypted (wrong key or damaged)"
 msgstr ""
 "le fichier n’a pas pu être déchiffré (clé erronée ou fichier endommagé)"
 
-#: src/http.c:415
+#: src/http.c:426
 msgid "could not save to the cache"
 msgstr "impossible d'enregistrer dans le cache"
 
-#: src/http.c:462
+#: src/http.c:474
 msgid "could not start the transfer"
 msgstr "impossible de démarrer le transfert"
 
-#: src/http.c:522
+#: src/http.c:543
 msgid "the encrypted link is not valid"
 msgstr "le lien chiffré n’est pas valide"
 
@@ -1655,50 +1677,108 @@ msgstr "Résultats de la recherche"
 msgid "Search emoji by name"
 msgstr "Rechercher des émojis par nom"
 
-#: src/search.c:207
+#: src/search.c:209
 msgid "You"
 msgstr "Vous"
 
-#: src/search.c:256
+#: src/search.c:258
 msgid "Type at least two letters."
 msgstr "Saisissez au moins deux lettres."
 
-#: src/search.c:261
+#: src/search.c:263
 msgid "No messages found."
 msgstr "Aucun message trouvé."
 
-#: src/search.c:263
+#: src/search.c:265
 #, c-format
 msgid "Showing the newest %d messages; add more words to narrow the search."
-msgstr "Affichage des %d messages les plus récents ; ajoutez des mots pour affiner la recherche."
+msgstr ""
+"Affichage des %d messages les plus récents ; ajoutez des mots pour affiner "
+"la recherche."
 
-#: src/search.c:268
+#: src/search.c:270
 #, c-format
 msgid "%d message found."
 msgid_plural "%d messages found."
 msgstr[0] "%d message trouvé."
 msgstr[1] "%d messages trouvés."
 
-#: src/search.c:442
+#: src/search.c:446
 msgid "All chats"
 msgstr "Toutes les conversations"
 
-#: src/search.c:446
+#: src/search.c:450
 #, c-format
 msgid "Only in %s"
 msgstr "Seulement dans %s"
 
-#: src/search.c:470
+#: src/search.c:474
 msgid "Search Chat History"
 msgstr "Rechercher dans l'historique"
 
-#: src/search.c:484
+#: src/search.c:488
 msgid "_Search:"
 msgstr "_Rechercher :"
 
-#: src/search.c:488
+#: src/search.c:492
 msgid "Words to look for. Case and accents don't matter."
 msgstr "Mots à rechercher. Majuscules et accents sans importance."
+
+#: src/files.c:61
+#, c-format
+msgid ""
+"The files already downloaded stay in %s; move them by hand if you want them "
+"in the new folder."
+msgstr "Les fichiers déjà téléchargés restent dans %s ; déplacez-les à la main si vous les voulez dans le nouveau dossier."
+
+#: src/gallery.c:288
+msgid "Open with Another Application"
+msgstr "Ouvrir avec une autre application"
+
+#: src/gallery.c:293
+msgid "Open Folder"
+msgstr "Ouvrir le dossier"
+
+#: src/gallery.c:344
+msgid "No images yet."
+msgstr "Pas encore d'images."
+
+#: src/gallery.c:345
+msgid "No audios yet."
+msgstr "Pas encore d'audios."
+
+#: src/gallery.c:346
+msgid "No PDF files yet."
+msgstr "Pas encore de fichiers PDF."
+
+#: src/gallery.c:347
+msgid "No other files yet."
+msgstr "Pas encore d'autres fichiers."
+
+#: src/gallery.c:349
+msgid "Attachments from this chat show up here once they are downloaded."
+msgstr "Les pièces jointes de cette conversation apparaissent ici une fois téléchargées."
+
+#: src/gallery.c:458
+msgid "Audios"
+msgstr "Audios"
+
+#: src/gallery.c:458
+msgid "PDF"
+msgstr "PDF"
+
+#: src/gallery.c:459
+msgid "Other"
+msgstr "Autres"
+
+#: src/gallery.c:577
+#, c-format
+msgid "Files from %s"
+msgstr "Fichiers de %s"
+
+#: src/gallery.c:612
+msgid "Open _Folder"
+msgstr "Ouvrir le _dossier"
 
 #~ msgid "GNU General Public License, version 3 or later"
 #~ msgstr "GNU General Public License, version 3 ou ultérieure"
