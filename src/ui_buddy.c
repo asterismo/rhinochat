@@ -11,6 +11,9 @@
  *   +-------------------+----------------------------------+
  *
  * La disposición es fija a propósito: no hay ventanas separadas.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <math.h>

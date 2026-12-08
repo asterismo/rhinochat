@@ -1,6 +1,9 @@
 /*
  * RhinoChat - msgview.h: vista de mensajes con globos (estilo Delta Chat)
  * sobre un fondo configurable (color o imagen fija).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_MSGVIEW_H
 #define RHINO_MSGVIEW_H

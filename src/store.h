@@ -1,5 +1,8 @@
 /*
  * RhinoChat - store.h: configuración (GKeyFile) e historial local (SQLite).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_STORE_H
 #define RHINO_STORE_H

@@ -5,6 +5,9 @@
  * Regla: los diálogos que se abren desde callbacks del núcleo XMPP
  * (autorización, certificado, errores) NO usan gtk_dialog_run(), para
  * no anidar el main loop dentro de libstrophe.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <stdarg.h>
@@ -572,14 +575,14 @@ void dialog_about(void)
 {
     /* toda la información en el recuadro principal, igual en los cinco
      * programas: sin botones de créditos ni de licencia */
-    char *info = g_strdup_printf("%s\n%s", _("Developed by Santiago Roland Alvarez (@asterismo)"),
+    char *info = g_strdup_printf("%s\n%s", "Copyright © 2026 Santiago Roland Alvarez (@asterismo)",
                                  _("License: GNU GPL version 3 or later"));
     GdkPixbuf *logo = app_logo(128);
     gtk_show_about_dialog(GTK_WINDOW(buddy_window()),
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,
         "logo", logo,
-        "comments", _("Simple, lightweight XMPP client, with GTK2 and libstrophe"),
+        "comments", _("Lightweight GTK2 XMPP client"),
         "copyright", info,
         "website", "https://github.com/asterismo",
         "website-label", "github.com/asterismo",

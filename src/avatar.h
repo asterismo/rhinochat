@@ -3,6 +3,9 @@
  *
  * Caché en ~/.cache/rhinochat/avatars/<sha1> + index.ini (jid -> sha1).
  * Si alguien no tiene avatar se genera un círculo de color con su inicial.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_AVATAR_H
 #define RHINO_AVATAR_H

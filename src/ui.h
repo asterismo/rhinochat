@@ -1,6 +1,9 @@
 /*
  * RhinoChat - ui.h: interfaz GTK2. Una sola ventana fija:
  * a la izquierda Contactos/Grupos, a la derecha las conversaciones.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_UI_H
 #define RHINO_UI_H

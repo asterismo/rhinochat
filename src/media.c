@@ -7,6 +7,9 @@
  *   a la vez. Usa GStreamer (playbin), que viene en Slackware 15.
  * - Video y otros archivos: tarjeta con el nombre; clic para bajar y abrir.
  * Clic derecho en cualquiera: abrir, guardar como, copiar el enlace.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <glib/gstdio.h>

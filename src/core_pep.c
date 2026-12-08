@@ -2,6 +2,9 @@
  * RhinoChat - core_pep.c: capacidades (XEP-0115), versión (XEP-0092),
  * información pública vCard (XEP-0054) y avatares por PEP (XEP-0084)
  * y por vCard (XEP-0153).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include "core_priv.h"

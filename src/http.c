@@ -4,6 +4,9 @@
  * Cada transferencia corre en su propio hilo con un curl "easy" (así la
  * ventana nunca se congela) y el resultado vuelve al hilo de GTK con
  * g_idle_add. Las descargas quedan en ~/.cache/rhinochat/files.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <stdio.h>

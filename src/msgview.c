@@ -6,6 +6,9 @@
  * en su expose-event, antes de que GTK dibuje las etiquetas de adentro.
  * El fondo de la conversación se pinta en la ventana del GtkViewport y
  * queda fijo al desplazarse (como en Delta Chat o Conversations).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <math.h>

@@ -4,6 +4,9 @@
  *
  * Las ventanas no son modales: la información llega de la red de a poco
  * y se va completando sola.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include "ui.h"

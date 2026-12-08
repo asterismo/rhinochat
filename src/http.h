@@ -1,6 +1,9 @@
 /*
  * RhinoChat - http.h: descargas (con caché en disco) y subidas HTTP con
  * libcurl, en hilos aparte. Los resultados se entregan en el hilo de GTK.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_HTTP_H
 #define RHINO_HTTP_H

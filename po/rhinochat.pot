@@ -930,7 +930,7 @@ msgid "Untrusted Certificate"
 msgstr ""
 
 #: src/ui_dialogs.c:578
-msgid "Simple, lightweight XMPP client, with GTK2 and libstrophe"
+msgid "Lightweight GTK2 XMPP client"
 msgstr ""
 
 #: src/ui_dialogs.c:582
@@ -1326,10 +1326,6 @@ msgstr ""
 
 #: src/viewer.c:231
 msgid "_Close"
-msgstr ""
-
-#: src/ui_dialogs.c
-msgid "Developed by Santiago Roland Alvarez (@asterismo)"
 msgstr ""
 
 #: src/ui_dialogs.c

@@ -3,6 +3,9 @@
  * de la lista, eliminar) y administración de participantes (XEP-0045):
  * echar, banear, voz, moderador, miembro, administrador y dueño, y las
  * listas de baneados, miembros, administradores y dueños.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include "ui.h"

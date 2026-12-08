@@ -291,6 +291,7 @@ los cinco juntos.
 
 ## Licencia
 
-Código: GPL-3.0 o posterior (ver `COPYING`). Logo, un rinoceronte en estilo GNUstep
-(`data/rhinochat.svg` y `data/icons/`, dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0. Es compatible con libomemo-c, que es
-GPL-3.0.
+Código: GNU GPL v3 o posterior (ver `COPYING`). Copyright © 2026 Santiago Roland Alvarez (@asterismo).
+Logo, un rinoceronte en estilo GNUstep (`data/rhinochat.svg` y `data/icons/`,
+dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0. Es compatible con
+libomemo-c, que es GPL-3.0.

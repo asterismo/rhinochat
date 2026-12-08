@@ -3,7 +3,11 @@
  * main.c: arranque y puente entre el núcleo XMPP y la interfaz.
  *
  * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
- * Licencia: GPL-3.0-or-later
+ *
+ * Este programa es software libre: podés redistribuirlo y/o modificarlo
+ * bajo los términos de la Licencia Pública General GNU publicada por la
+ * Free Software Foundation, versión 3 o (a tu elección) cualquier
+ * versión posterior. Se distribuye SIN NINGUNA GARANTÍA. Ver COPYING.
  */
 #include <string.h>
 #include <locale.h>

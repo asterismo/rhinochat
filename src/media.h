@@ -2,6 +2,9 @@
  * RhinoChat - media.h: adjuntos dentro de los globos. Imágenes y GIF
  * animados (que se mueven solos), audios que se escuchan ahí mismo
  * (GStreamer) y una tarjeta para el resto de los archivos.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_MEDIA_H
 #define RHINO_MEDIA_H

@@ -5,6 +5,9 @@
  *
  * libstrophe no tiene hilo propio: lo "bombeamos" desde un temporizador
  * de GLib con xmpp_run_once(). Todo corre en un solo hilo.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <errno.h>

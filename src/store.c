@@ -3,6 +3,9 @@
  *
  * Configuración: ~/.config/rhinochat/rhinochat.conf  (permisos 0600)
  * Historial:     ~/.local/share/rhinochat/history.db (permisos 0600)
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <sys/stat.h>

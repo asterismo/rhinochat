@@ -1,6 +1,9 @@
 /*
  * RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
  * core.h: núcleo XMPP, sin dependencias de GTK (solo GLib).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_CORE_H
 #define RHINO_CORE_H

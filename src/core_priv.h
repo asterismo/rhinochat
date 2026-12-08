@@ -1,6 +1,9 @@
 /*
  * RhinoChat - core_priv.h: estado y utilidades internas del núcleo XMPP,
  * compartidas entre core.c, core_pep.c y core_muc.c. No usar desde la UI.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #ifndef RHINO_CORE_PRIV_H
 #define RHINO_CORE_PRIV_H

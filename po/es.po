@@ -690,8 +690,8 @@ msgstr "_Confiar en este certificado"
 msgid "Untrusted Certificate"
 msgstr "Certificado no confiable"
 
-msgid "Simple, lightweight XMPP client, with GTK2 and libstrophe"
-msgstr "Cliente XMPP liviano y simple, en GTK2 y libstrophe"
+msgid "Lightweight GTK2 XMPP client"
+msgstr "Cliente XMPP liviano en GTK2"
 
 msgid "GNU General Public License, version 3 or later"
 msgstr "GNU General Public License, versión 3 o posterior"
@@ -979,10 +979,6 @@ msgstr "_Guardar…"
 
 msgid "_Close"
 msgstr "_Cerrar"
-
-#: src/ui_dialogs.c
-msgid "Developed by Santiago Roland Alvarez (@asterismo)"
-msgstr "Desarrollado por Santiago Roland Alvarez (@asterismo)"
 
 #: src/ui_dialogs.c
 msgid "License: GNU GPL version 3 or later"

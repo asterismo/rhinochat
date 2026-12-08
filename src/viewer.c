@@ -3,6 +3,9 @@
  * emergente. La imagen se ajusta a la ventana (sin agrandarla de más),
  * los GIF se animan, y abajo sólo hay "Guardar…" y "Cerrar".
  * Teclas: Esc o Q cierran, Ctrl+S guarda.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <glib/gstdio.h>

@@ -6,6 +6,9 @@
  * se agrega a la derecha la lista de participantes.
  *
  * Enter envía, Shift+Enter agrega una línea, Ctrl+W cierra la pestaña.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <glib/gstdio.h>

@@ -4,6 +4,9 @@
  * (disco#items + disco#info); para mandar un archivo se le pide un
  * "slot" (una dirección PUT y otra GET) y después se manda el enlace con
  * jabber:x:oob (XEP-0066), como hacen Conversations, Dino y Gajim.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include "core_priv.h"

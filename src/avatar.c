@@ -2,6 +2,9 @@
  * RhinoChat - avatar.c: caché de avatares (XEP-0084 / XEP-0153) y avatares
  * generados. Los datos que llegan por la red se verifican contra su SHA-1
  * antes de guardarlos, y el nombre de archivo es siempre ese hash.
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include <math.h>

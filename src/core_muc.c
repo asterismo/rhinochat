@@ -1,6 +1,9 @@
 /*
  * RhinoChat - core_muc.c: chats grupales (MUC, XEP-0045) y marcadores de
  * grupos guardados en el servidor (XEP-0402).
+ *
+ * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
+ * Licencia: GNU GPL v3 o posterior. Ver COPYING.
  */
 #include <string.h>
 #include "core_priv.h"
