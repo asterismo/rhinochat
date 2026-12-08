@@ -153,9 +153,12 @@ PAGE_DEFS = (lg("paper", "#ffffff", "#dfe3e8") + lg("fold", "#e8ecf0", "#b9c0c8"
 # ---- CrowFiler: cuervo con la carpeta en el pico -----------------------
 crow_defs = (FOLDER_DEFS + rg("crow", "#5b6478", "#14161d", .35, .25, .85)
              + lg("beak", "#b8c0c9", "#4b535e"))
-crow_head = ('M9 30 C8 17 17 9 28 9 C37 9 42 15 43 22 L44 30 C43 40 36 46 30 50 '
-             'C28 55 22 58 15 58 C13 50 10 42 9 30 Z')
+# cabeza alargada con la frente que baja hacia el pico, cuello y pecho
+crow_head = ('M11 27 C10 17 17 10 26 10 C32 10 36 13 39 18 L44 30 '
+             'C41 36 37 39 34 41 C32 44 32 48 34 52 C36 56 37 59 37 62 L9 62 '
+             'C8 55 11 50 15 46 C17 42 14 37 12 33 C11 31 11 29 11 27 Z')
 crow = (f'<path d="{crow_head}" fill="url(#crow)" {LINE}/>'
+        '<path d="M14 50 C20 47 26 48 31 52" stroke="#6f7b96" stroke-width="1.1" fill="none" opacity=".6" stroke-linecap="round"/>'
         '<path d="M15 16 C20 11 28 10 33 12" stroke="#9aa6c8" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>'
         '<path d="M16 22 C17 18 20 15 24 14" stroke="#c9d2ee" stroke-width="1.2" fill="none" opacity=".5" stroke-linecap="round"/>'
         # pico
