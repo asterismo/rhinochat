@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # make_icons.py - dibuja los íconos y los logos de la familia Santiago Roland
 # Alvarez (@asterismo) (LynxView, RhinoChat, PelicanMail, OtterNews,
-# CrowFiler y OwlEdit) en estilo GNUstep / WindowMaker y genera los SVG y
+# CrowFiler, OwlEdit y DogReader) en estilo GNUstep / WindowMaker y genera los SVG y
 # los PNG de este programa.
 #
-# Es el mismo archivo en los seis repos, así siguen siendo del mismo juego.
+# Es el mismo archivo en los siete repos, así siguen siendo del mismo juego.
 # De cada programa salen dos dibujos:
 #   - el ÍCONO (PROGRAMA.svg/.png): lo que hace el programa en grande (la
 #     carpeta, el sobre, el globo...) y el animalito chico abajo a la
@@ -21,7 +21,7 @@
 #
 # Uso (desde la raíz del proyecto):  make icons
 #                               o:  python3 data/icons/make_icons.py [PROGRAMA]
-#     python3 data/icons/make_icons.py --hoja hoja.png   los seis juntos
+#     python3 data/icons/make_icons.py --hoja hoja.png   los siete juntos
 #                                                       (íconos y logos)
 # Necesita rsvg-convert (Slackware: librsvg, en la serie l; Debian/Ubuntu:
 # librsvg2-bin) para pasar el SVG a PNG.
@@ -161,6 +161,33 @@ def pencil(x, y, rot=-55, L=24):
 PAGE_DEFS = (lg("paper", "#ffffff", "#dfe3e8") + lg("fold", "#e8ecf0", "#b9c0c8", 0, 0, 1, 1)
              + lg("pbody", "#ffd54a", "#e09a12") + lg("ferr", "#e6e9ec", "#8e959c"))
 
+
+def pdfpage(x, y, w=22, h=27, rot=6):
+    """Hoja de PDF: texto gris, un renglón resaltado, una tilde roja y una notita amarilla."""
+    t = f'transform="rotate({rot} {x + w / 2} {y + h / 2})"'
+    rows = ""
+    for i in range(6):
+        yy = y + 6 + i * 3.1
+        ln = w - 8 - (5 if i in (2, 5) else 0)
+        if i == 2:   # el renglón resaltado
+            rows += f'<rect x="{x + 2.5}" y="{yy - 1.3}" width="{ln + 1}" height="2.6" fill="#ffe14a" opacity=".85"/>'
+        rows += f'<path d="M{x + 3} {yy} h{ln}" stroke="#7d848c" stroke-width="1.1" stroke-linecap="round"/>'
+    return (f'<g {t}>'
+            f'<path d="M{x} {y} h{w - 6} l6 6 v{h - 6} h{-w} z" fill="url(#rpaper)" {LINE}/>'
+            f'<path d="M{x + w - 6} {y} v6 h6" fill="url(#rfold)" {LINE}/>'
+            f'<rect x="{x + 2.5}" y="{y + 1.8}" width="8" height="2.6" rx=".6" fill="#c8283a"/>'
+            + rows
+            # la tilde de corrección
+            + f'<path d="M{x + w - 9} {y + h - 7} l2.5 3 l5 -7" stroke="#d0202e" stroke-width="1.8" '
+              'fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+            # la notita (un comentario)
+            + f'<path d="M{x + w - 5} {y + 9} h8 v6 l-2 2 h-6 z" fill="url(#rnote)" {LINE}/>'
+            + '</g>')
+
+
+PDF_DEFS = (lg("rpaper", "#ffffff", "#dfe3e8") + lg("rfold", "#e8ecf0", "#b9c0c8", 0, 0, 1, 1)
+            + lg("rnote", "#fff6a8", "#f1c935"))
+
 # ---- CrowFiler: cuervo con la carpeta en el pico -----------------------
 crow_defs = (FOLDER_DEFS + rg("crow", "#5b6478", "#14161d", .35, .25, .85)
              + lg("beak", "#b8c0c9", "#4b535e"))
@@ -298,6 +325,32 @@ owl = (# penachos (las «orejas»)
 owl_sh = (f'<path d="{owl_head}"/>'
           '<rect x="36" y="36" width="21" height="25" transform="rotate(7 46.5 48.5)"/>')
 
+# ---- DogReader: perro de orejas caídas, collar rojo, con la hoja de PDF -
+dog_defs = (PDF_DEFS + rg("dog", "#e8b878", "#a86a2e", .38, .3, .85) + lg("dear", "#8a5428", "#4a2a12")
+            + lg("dmuz", "#fff6e6", "#e6d2b4"))
+dog_head = ('M8 34 C7 24 13 17 22 16 C30 15 36 18 40 23 L50 26.5 C53 27.5 53.5 31 51 32.5 '
+            'C47 35 42 36 38 36.5 C35 41 29 44 22 44 C14 44 8.5 40 8 34 Z')
+dog = (f'<path d="M11 42 C9 50 9 57 10 62 L30 62 C29 56 28 49 26 43 Z" fill="url(#dog)" {LINE}/>'
+       f'<path d="{dog_head}" fill="url(#dog)" {LINE}/>'
+       # hocico claro, nariz y lengua
+       '<path d="M37 25 C41 24 47 25.5 50 26.5 C53 27.5 53.5 31 51 32.5 C47 35 42 36 38.5 36.4 '
+       'C35.5 34.5 35 28 37 25 Z" fill="url(#dmuz)"/>'
+       f'<ellipse cx="51" cy="28.6" rx="2.4" ry="1.9" fill="#1a120c" {LINE}/>'
+       '<ellipse cx="50.2" cy="28" rx=".8" ry=".45" fill="#fff" opacity=".7"/>'
+       '<path d="M50.6 30.5 C50 32.6 47.6 33.4 45.4 33.2" stroke="#4a2a12" stroke-width=".9" fill="none"/>'
+       '<path d="M44 33.6 C45 36 47.5 36.5 48.5 34.5" fill="#e0606e" stroke="#6b1f2a" stroke-width=".6"/>'
+       # la oreja caída
+       f'<path d="M16 18 C10 20 7.5 28 9.5 36 C10.5 39.5 14 40.5 16.5 38 C18.5 32 19.5 25 22 18.5 Z" '
+       f'fill="url(#dear)" {LINE}/>'
+       # collar rojo con la chapita
+       '<path d="M11 44.5 C16 47.5 22 48 27.5 45.5" stroke="#c8283a" stroke-width="3" fill="none" stroke-linecap="round"/>'
+       '<circle cx="20" cy="48.6" r="1.8" fill="#ffd54a" stroke="#8a6a10" stroke-width=".6"/>'
+       '<path d="M22 19.5 C26 17.5 31 17 35 18.5" stroke="#fff0d8" stroke-width="1.3" fill="none" '
+       'opacity=".75" stroke-linecap="round"/>'
+       + eye(32, 23.5, 2.3, "#1a0e06", "#fbf1e0")
+       + pdfpage(36, 34, 22, 27, 6))
+dog_sh = f'<path d="{dog_head}"/><rect x="36" y="34" width="22" height="27" transform="rotate(6 47 47.5)"/>'
+
 # ---- íconos: el objeto grande y el animalito chico ---------------------
 
 def thick(svg, width):
@@ -332,6 +385,8 @@ def big_object(key):
         elif key == "owledit":
             r = (page(0, 0, 22, 25, 2) + pencil(24, 10, 118, 22),
                  '<rect width="22" height="25"/>', (0, 0, 25, 25))
+        elif key == "dogreader":
+            r = pdfpage(0, 0, 22, 27, 2), '<rect width="22" height="27"/>', (0, 0, 25, 27)
         else:
             raise SystemExit("programa desconocido: %s" % key)
     finally:
@@ -347,6 +402,7 @@ ANIMAL = {
     "pelicanmail": pel.replace(envelope(35, 30, 22, 14, -8), ""),
     "otternews": otter.replace(newspaper(35, 38, 24, 19, 7), ""),
     "owledit": owl.replace(page(36, 36, 21, 25, 7), "").replace(pencil(59.5, 38, 125, 23), ""),
+    "dogreader": dog.replace(pdfpage(36, 34, 22, 27, 6), ""),
 }
 
 
@@ -357,6 +413,7 @@ ICONS = [
     ("otternews", "OtterNews", otter_defs, otter, otter_sh),
     ("crowfiler", "CrowFiler", crow_defs, crow, crow_sh),
     ("owledit", "OwlEdit", owl_defs, owl, owl_sh),
+    ("dogreader", "DogReader", dog_defs, dog, dog_sh),
 ]
 
 APP = "rhinochat"          # el programa de este repo
