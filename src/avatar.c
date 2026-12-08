@@ -16,7 +16,6 @@
 static struct {
     char *dir, *index_path;
     GKeyFile *index;          /* [avatars] jid=sha1 */
-    GHashTable *orig;         /* sha1 -> GdkPixbuf original */
     GHashTable *scaled;       /* "key|size|show" -> GdkPixbuf */
     GHashTable *pep_seen;     /* jids que publican por PEP (prioridad) */
     GHashTable *inflight;     /* "jid|hash" pedidos en curso */
@@ -43,8 +42,6 @@ void avatar_init(AvatarChangedFn changed)
     A.index_path = g_build_filename(A.dir, "index.ini", NULL);
     A.index = g_key_file_new();
     g_key_file_load_from_file(A.index, A.index_path, 0, NULL);
-    A.orig = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
-                                   g_object_unref);
     A.scaled = g_hash_table_new_full(g_str_hash, g_str_equal, g_free,
                                      g_object_unref);
     A.pep_seen = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
@@ -54,7 +51,6 @@ void avatar_init(AvatarChangedFn changed)
 
 void avatar_shutdown(void)
 {
-    g_hash_table_destroy(A.orig);
     g_hash_table_destroy(A.scaled);
     g_hash_table_destroy(A.pep_seen);
     g_hash_table_destroy(A.inflight);
@@ -119,23 +115,39 @@ static char *file_for(const char *hash)
     return g_build_filename(A.dir, hash, NULL);
 }
 
-static GdkPixbuf *load_orig(const char *hash)
+/* lee el avatar ya achicado a lo que hace falta (el lado corto = size):
+   no se guarda el original en memoria (eran hasta 256 KB por avatar, y en
+   un grupo grande se juntan cientos) */
+static GdkPixbuf *load_at(const char *hash, int size)
 {
-    GdkPixbuf *pb = g_hash_table_lookup(A.orig, hash);
-    if (!pb) {
-        char *f = file_for(hash);
-        pb = gdk_pixbuf_new_from_file_at_scale(f, 256, 256, TRUE, NULL);
-        g_free(f);
-        if (pb)
-            g_hash_table_insert(A.orig, g_strdup(hash), pb);
+    char *f = file_for(hash);
+    int w = 0, h = 0;
+    GdkPixbuf *pb = NULL;
+    if (gdk_pixbuf_get_file_info(f, &w, &h) && w > 0 && h > 0) {
+        int side = MIN(w, h);
+        if (side > size) {
+            w = (int)((double)w * size / side + 0.5);
+            h = (int)((double)h * size / side + 0.5);
+        }
+        pb = gdk_pixbuf_new_from_file_at_scale(f, MAX(w, 1), MAX(h, 1), FALSE, NULL);
     }
+    g_free(f);
     return pb;
+}
+
+/* tope a la caché de escalados (se regeneran rápido si hacen falta) */
+static void scaled_insert(char *ck, GdkPixbuf *pb)
+{
+    if (g_hash_table_size(A.scaled) > 600)
+        g_hash_table_remove_all(A.scaled);
+    g_hash_table_insert(A.scaled, ck, pb);
 }
 
 gboolean avatar_has_image(const char *key)
 {
-    char *h = hash_for(key);
-    gboolean r = h && load_orig(h);
+    char *h = hash_for(key), *f = h ? file_for(h) : NULL;
+    gboolean r = f && gdk_pixbuf_get_file_info(f, NULL, NULL) != NULL;
+    g_free(f);
     g_free(h);
     return r;
 }
@@ -279,9 +291,11 @@ GdkPixbuf *avatar_get(const char *key, const char *label, int size)
     GdkPixbuf *pb = g_hash_table_lookup(A.scaled, ck);
     if (!pb) {
         char *h = key ? hash_for(key) : NULL;
-        GdkPixbuf *o = h ? load_orig(h) : NULL;
+        GdkPixbuf *o = h ? load_at(h, size) : NULL;
         pb = o ? round_crop(o, size) : generated(key, label, size);
-        g_hash_table_insert(A.scaled, ck, pb);
+        if (o)
+            g_object_unref(o);
+        scaled_insert(ck, pb);
         g_free(h);
     } else {
         g_free(ck);
@@ -338,7 +352,7 @@ GdkPixbuf *avatar_get_status(const char *key, const char *label, int size,
                     p[3] = (guchar)MAX(p[3], ring * 255);
                 }
         }
-        g_hash_table_insert(A.scaled, ck, pb);
+        scaled_insert(ck, pb);
     } else {
         g_free(ck);
     }
@@ -373,7 +387,6 @@ static gboolean store_image(const char *bare, const char *hash,
     f = file_for(hash);
     g_file_set_contents(f, (const char *)data, len, NULL);
     g_free(f);
-    g_hash_table_remove(A.orig, hash);
     set_mapping(bare, hash);
     return TRUE;
 }

@@ -383,6 +383,25 @@ static void set_color_button(GtkWidget *cb, const char *key, const char *def)
     g_free(s);
 }
 
+static void on_rows_changed(GtkSpinButton *sb, gpointer ud)
+{
+    (void)ud;
+    store_set_int("msg_rows", gtk_spin_button_get_value_as_int(sb));
+    chat_apply_style();
+}
+
+static void on_sleep_toggled(GtkToggleButton *tb, gpointer ud)
+{
+    store_set_int("sleep_tabs", gtk_toggle_button_get_active(tb));
+    gtk_widget_set_sensitive(GTK_WIDGET(ud), gtk_toggle_button_get_active(tb));
+}
+
+static void on_sleep_minutes(GtkSpinButton *sb, gpointer ud)
+{
+    (void)ud;
+    store_set_int("sleep_minutes", gtk_spin_button_get_value_as_int(sb));
+}
+
 static void on_files_dir(GtkFileChooserButton *b, gpointer ud)
 {
     char *dir = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(b)), *err = NULL;
@@ -487,6 +506,46 @@ void dialog_prefs(void)
         g_signal_connect(fc, "file-set", G_CALLBACK(on_files_dir), NULL);
         gtk_box_pack_start(GTK_BOX(fv), fc, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(fv), fl, FALSE, FALSE, 0);
+        gtk_container_add(GTK_CONTAINER(fr), fv);
+        gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
+    }
+    {
+        /* memoria: para que ande bien en máquinas viejas */
+        GtkWidget *fr = gtk_frame_new(_("Memory")), *fv = gtk_vbox_new(FALSE, 6);
+        GtkWidget *h1 = gtk_hbox_new(FALSE, 6), *h2 = gtk_hbox_new(FALSE, 6);
+        GtkWidget *rows, *chk, *mins, *note;
+        gboolean on = store_get_int("sleep_tabs", 1);
+        gtk_container_set_border_width(GTK_CONTAINER(fv), 8);
+        gtk_box_pack_start(GTK_BOX(h1), gtk_label_new(_("Messages kept on screen in each "
+                                                        "conversation:")), FALSE, FALSE, 0);
+        rows = gtk_spin_button_new_with_range(50, 2000, 50);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(rows),
+                                  CLAMP(store_get_int("msg_rows", 300), 50, 2000));
+        g_signal_connect(rows, "value-changed", G_CALLBACK(on_rows_changed), NULL);
+        gtk_box_pack_start(GTK_BOX(h1), rows, FALSE, FALSE, 0);
+        chk = gtk_check_button_new_with_mnemonic(_("_Free conversations you are not "
+                                                   "looking at after"));
+        mins = gtk_spin_button_new_with_range(1, 1440, 1);
+        gtk_spin_button_set_value(GTK_SPIN_BUTTON(mins),
+                                  CLAMP(store_get_int("sleep_minutes", 10), 1, 1440));
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), on);
+        gtk_widget_set_sensitive(mins, on);
+        g_signal_connect(chk, "toggled", G_CALLBACK(on_sleep_toggled), mins);
+        g_signal_connect(mins, "value-changed", G_CALLBACK(on_sleep_minutes), NULL);
+        gtk_box_pack_start(GTK_BOX(h2), chk, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(h2), mins, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(h2), gtk_label_new(_("minutes")), FALSE, FALSE, 0);
+        note = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(note), _("<small>Fewer messages on screen and freed "
+                                                "conversations use less memory. Older "
+                                                "messages stay in the history and in the "
+                                                "search; a freed conversation reloads when "
+                                                "you go back to it.</small>"));
+        gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(note), 0, 0.5);
+        gtk_box_pack_start(GTK_BOX(fv), h1, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(fv), h2, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(fv), note, FALSE, FALSE, 0);
         gtk_container_add(GTK_CONTAINER(fr), fv);
         gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
     }

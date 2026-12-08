@@ -635,8 +635,30 @@ static gboolean on_bus(GstBus *bus, GstMessage *m, gpointer ud)
     return TRUE;
 }
 
+/* GStreamer se inicia recién con el primer audio (son 4-6 MB que no hacen
+   falta si nunca se escucha nada) */
+static gboolean gst_ready(void)
+{
+    static gboolean tried;
+    if (!tried) {
+        GError *e = NULL;
+        tried = TRUE;
+        if (!gst_init_check(NULL, NULL, &e)) {
+            g_warning("GStreamer no disponible: %s", e ? e->message : "?");
+            g_clear_error(&e);
+            gst_ok = FALSE;
+        }
+    }
+    return gst_ok;
+}
+
 static void player_play(Audio *a)
 {
+    if (!A.pb && !gst_ready()) {
+        a->error = g_strdup(_("GStreamer has no playbin (gst-plugins-base)"));
+        audio_label(a, 0);
+        return;
+    }
     if (!A.pb) {
         GstBus *bus;
         A.pb = gst_element_factory_make("playbin", "rhinochat-audio");
@@ -695,6 +717,8 @@ static void discover(Audio *a)
 {
     GList *l;
     if (!A.disc) {
+        if (!gst_ready())
+            return;
         A.disc = gst_discoverer_new(5 * GST_SECOND, NULL);
         if (!A.disc)
             return;
@@ -973,17 +997,19 @@ GtkWidget *media_widget(const char *url, MediaKind kind, gboolean autoload)
 void media_init(int *argc, char ***argv)
 {
     GSList *fl = gdk_pixbuf_get_formats(), *l;
-    GError *e = NULL;
     for (l = fl; l; l = l->next)
         if (!strcmp(gdk_pixbuf_format_get_name(l->data), "webp"))
             webp_ok = TRUE;
     g_slist_free(fl);
-    gst_ok = gst_init_check(argc, argv, &e);
-    if (!gst_ok) {
-        g_warning("GStreamer no disponible: %s", e ? e->message : "?");
-        g_clear_error(&e);
-    }
+    (void)argc; (void)argv;
+    gst_ok = TRUE;   /* se confirma al primer audio (gst_ready) */
     http_init();
+}
+
+gboolean media_playing_in(GtkWidget *root)
+{
+    return A.cur && A.playing && A.cur->box && root &&
+           (A.cur->box == root || gtk_widget_is_ancestor(A.cur->box, root));
 }
 
 void media_shutdown(void)

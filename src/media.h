@@ -37,6 +37,9 @@ GtkWidget *media_widget(const char *url, MediaKind kind, gboolean autoload);
    alguien pasa a ser contacto) */
 void media_load_pending(GtkWidget *root);
 
+/* ¿está sonando un audio dentro de root? */
+gboolean media_playing_in(GtkWidget *root);
+
 /* abrir un archivo local con la aplicación del sistema */
 void media_open_path(const char *path);
 

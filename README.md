@@ -298,6 +298,26 @@ make
 Después de cambiar textos en el código, `make pot` actualiza la plantilla
 y los `.po`.
 
+## Memoria
+
+RhinoChat está pensado para andar bien en máquinas viejas (Slackware 15
+de 32 bits con 4 GB). Conectado y con un chat abierto ocupa unos 40-50 MB
+en total, de los que unos 10 MB son propios: el resto son bibliotecas que
+comparte con las demás apps GTK2. Para que no crezca con el uso:
+
+- Los avatares se leen ya achicados al tamaño en que se muestran y no se
+  guarda el original (importa en grupos grandes).
+- Los adjuntos se bajan de a 3 a la vez, empezando por los más nuevos.
+- GStreamer se inicia recién con el primer audio.
+- La galería sólo tiene en memoria las miniaturas que se ven; las que
+  quedan lejos vuelven a ser un ícono.
+- La memoria que se libera (al cerrar pestañas, la galería, la búsqueda, y
+  cada 10 minutos) se le devuelve al sistema.
+- En Preferencias → Memoria: cuántos mensajes se guardan en pantalla por
+  conversación (300 por defecto) y liberar las conversaciones que no estás
+  mirando después de unos minutos (10 por defecto); se vuelven a cargar
+  del historial al volver.
+
 ## Uso
 
 ```sh

@@ -541,6 +541,7 @@ gboolean omemo_store_open(const char *account)
     g_free(path);
     sqlite3_exec(O.db,
         "PRAGMA journal_mode=WAL;"
+        "PRAGMA cache_size=-512;"   /* 512 KB de caché (por defecto 2 MB) */
         "CREATE TABLE IF NOT EXISTS own(account TEXT PRIMARY KEY, device INTEGER,"
         "  pub BLOB, priv BLOB);"
         "CREATE TABLE IF NOT EXISTS prekeys(account TEXT, id INTEGER, record BLOB,"

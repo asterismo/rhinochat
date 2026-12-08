@@ -10,6 +10,9 @@
  * versión posterior. Se distribuye SIN NINGUNA GARANTÍA. Ver COPYING.
  */
 #include <string.h>
+#ifdef __GLIBC__
+#include <malloc.h>   /* malloc_trim, mallopt */
+#endif
 #include <locale.h>
 #include <signal.h>
 #include <glib-unix.h>
@@ -202,6 +205,35 @@ static void on_avatar_changed(const char *bare)
     profile_avatar_changed(bare);
 }
 
+/* ------------------------------------------------------------------ */
+/* memoria                                                             */
+
+static guint trim_id;
+
+static gboolean trim_now(gpointer ud)
+{
+    (void)ud;
+    trim_id = 0;
+#ifdef __GLIBC__
+    malloc_trim(0);   /* devolverle al sistema lo que se liberó */
+#endif
+    return FALSE;
+}
+
+void app_trim_memory(void)
+{
+    /* un poco después: GTK termina de destruir los widgets en idles */
+    if (!trim_id)
+        trim_id = g_timeout_add_seconds(2, trim_now, NULL);
+}
+
+static gboolean trim_periodic(gpointer ud)
+{
+    (void)ud;
+    app_trim_memory();
+    return TRUE;
+}
+
 int main(int argc, char **argv)
 {
     static gboolean debug, version;
@@ -234,6 +266,11 @@ int main(int argc, char **argv)
                 return 0;
             }
     }
+#ifdef __GLIBC__
+    /* con varios hilos (descargas) glibc arma una reserva por hilo y no
+       devuelve la memoria; dos alcanzan */
+    mallopt(M_ARENA_MAX, 2);
+#endif
     emoji_init();   /* antes de GTK: registra la fuente de emojis a color */
     if (!gtk_init_with_args(&argc, &argv, _("- XMPP client"), entries, GETTEXT_PACKAGE, &err)) {
         g_printerr("%s\n", err ? err->message : _("could not start GTK"));
@@ -262,6 +299,7 @@ int main(int argc, char **argv)
     media_init(&argc, &argv);
     files_init();
     files_migrate();   /* una sola vez: adjuntos viejos a sus carpetas */
+    g_timeout_add_seconds(600, trim_periodic, NULL);
 
     memset(&cb, 0, sizeof cb);
     cb.state_changed = on_state;

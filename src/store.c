@@ -115,6 +115,7 @@ gboolean store_init(char **error)
     char *dbpath;
     const char *schema =
         "PRAGMA journal_mode=WAL;"
+        "PRAGMA cache_size=-512;"   /* 512 KB de caché (por defecto 2 MB) */
         "CREATE TABLE IF NOT EXISTS messages ("
         "  id INTEGER PRIMARY KEY,"
         "  account TEXT NOT NULL,"

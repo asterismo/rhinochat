@@ -27,6 +27,8 @@ GdkPixbuf *app_logo(int size);         /* el ícono: el globo con el rinoceronte
 GdkPixbuf *app_brand_logo(int size);   /* el logo: el rinoceronte grande (nueva referencia) */
 void app_set_session_password(const char *pw);
 void app_account_saved(const char *old_jid);
+/* devolver al sistema la memoria liberada (al cerrar pestañas, ventanas) */
+void app_trim_memory(void);
 
 /* ---- ui_buddy.c: ventana, contactos y grupos ---- */
 GtkWidget *buddy_window_create(void);

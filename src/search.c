@@ -436,6 +436,7 @@ static void on_destroy(GtkWidget *w, gpointer ud)
     g_free(S.query);
     g_free(S.ctx_peer);
     memset(&S, 0, sizeof S);
+    app_trim_memory();
 }
 
 static void fill_scope(const char *peer)

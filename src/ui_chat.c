@@ -44,6 +44,7 @@ typedef struct {
     char *edit_id;            /* corrigiendo este mensaje (NULL: no) */
     GtkWidget *edit_bar;
     GtkWidget *uploads;       /* filas de archivos subiéndose */
+    gint64 last_seen;         /* última vez que fue la pestaña visible */
     GtkWidget *entry_sw;
     int entry_w;              /* ancho con el que se midió la entrada */
     gboolean omemo;           /* cifrar lo que se manda */
@@ -560,6 +561,7 @@ void chat_close(const char *bare)
         gtk_notebook_remove_page(GTK_NOTEBOOK(W.nb), n);
     update_placeholder();
     update_title();
+    app_trim_memory();
 }
 
 static gboolean on_entry_key(GtkWidget *w, GdkEventKey *ev, gpointer ud)
@@ -742,11 +744,52 @@ static GtkWidget *build_occupants(Conv *c)
 /* ------------------------------------------------------------------ */
 /* panel                                                               */
 
+/* ------------------------------------------------------------------ */
+/* liberar las pestañas que no se miran (preferencia sleep_tabs)        */
+
+static void conv_wake(Conv *c)
+{
+    c->last_seen = g_get_monotonic_time() / G_USEC_PER_SEC;
+    if (!msgview_asleep(c->mv))
+        return;
+    msgview_wake(c->mv);
+    history_load_last(app_account_jid(), c->bare, 50, history_cb, c);
+    msgview_scroll_end(c->mv);
+}
+
+static gboolean sleep_check(gpointer ud)
+{
+    gint64 now = g_get_monotonic_time() / G_USEC_PER_SEC;
+    int mins = CLAMP(store_get_int("sleep_minutes", 10), 1, 1440);
+    Conv *cur = current_conv();
+    GHashTableIter it;
+    gpointer k, v;
+    gboolean freed = FALSE;
+    (void)ud;
+    if (cur)
+        cur->last_seen = now;
+    if (!W.convs || !store_get_int("sleep_tabs", 1))
+        return TRUE;
+    g_hash_table_iter_init(&it, W.convs);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        Conv *c = v;
+        if (c == cur || msgview_asleep(c->mv) || now - c->last_seen < mins * 60 ||
+            media_playing_in(c->page))
+            continue;
+        msgview_sleep(c->mv);
+        freed = TRUE;
+    }
+    if (freed)
+        app_trim_memory();
+    return TRUE;
+}
+
 static void on_switch_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
 {
     Conv *c = g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(nb, n)), "conv");
     (void)page; (void)ud;
     if (c) {
+        conv_wake(c);
         mark_read(c);
         gtk_widget_grab_focus(c->entry);
     }
@@ -775,6 +818,7 @@ static void update_placeholder(void)
 GtkWidget *chat_panel_create(GtkWidget *toplevel)
 {
     W.convs = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, conv_free);
+    g_timeout_add_seconds(60, sleep_check, NULL);
     W.closed_unread = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     W.win = toplevel;
     W.box = gtk_vbox_new(FALSE, 0);
@@ -1404,6 +1448,7 @@ static Conv *conv_new(const char *bare)
         core_muc_foreach(bare, fill_occ, c->bare);
         c->joined_shown = core_muc_joined(bare);
     }
+    c->last_seen = g_get_monotonic_time() / G_USEC_PER_SEC;
     history_load_last(app_account_jid(), bare, 50, history_cb, c);
     omemo_initial(c);
     c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));

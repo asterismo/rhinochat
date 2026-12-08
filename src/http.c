@@ -42,6 +42,7 @@ struct _HttpJob {
     gpointer prog_ud;
     GWeakRef prog_owner;
     volatile gint cancelled;
+    guint seq;               /* orden de pedido: se baja primero lo último */
     int last_permille;
     char *error;             /* lo escribe el hilo antes de terminar */
     /* aesgcm:// (archivos cifrados de OMEMO): url real y clave */
@@ -54,6 +55,7 @@ struct _HttpJob {
 static struct {
     char *dir;
     GHashTable *fetching;    /* url -> HttpJob* (descargas en curso) */
+    GThreadPool *pool;       /* descargas, 3 a la vez */
 } H;
 
 static HttpJob *job_ref(HttpJob *j)
@@ -82,12 +84,18 @@ static void job_unref(HttpJob *j)
     g_free(j);
 }
 
+static void pool_run(gpointer data, gpointer ud);
+static gint pool_sort(gconstpointer a, gconstpointer b, gpointer ud);
+
 void http_init(void)
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     H.dir = g_build_filename(g_get_user_cache_dir(), "rhinochat", "files", NULL);
     g_mkdir_with_parents(H.dir, 0700);
     H.fetching = g_hash_table_new(g_str_hash, g_str_equal);
+    H.pool = g_thread_pool_new(pool_run, NULL, 3, FALSE, NULL);
+    if (H.pool)
+        g_thread_pool_set_sort_function(H.pool, pool_sort, NULL);
 }
 
 void http_shutdown(void)
@@ -465,8 +473,30 @@ static void add_waiter(HttpJob *j, GObject *owner, HttpDoneFn fn, gpointer ud)
     j->waiters = g_list_append(j->waiters, w);
 }
 
+static void pool_run(gpointer data, gpointer ud)
+{
+    (void)ud;
+    job_thread(data);
+}
+
+/* lo pedido último primero: es lo que está al final de la conversación */
+static gint pool_sort(gconstpointer a, gconstpointer b, gpointer ud)
+{
+    const HttpJob *x = a, *y = b;
+    (void)ud;
+    return x->seq > y->seq ? -1 : x->seq < y->seq ? 1 : 0;
+}
+
 static void start(HttpJob *j)
 {
+    /* descargas: de a pocas (cada una abre su conexión TLS y carga los
+       certificados; un chat con 50 fotos abría 50 a la vez) */
+    if (!j->put && H.pool) {
+        static guint seq;
+        j->seq = ++seq;
+        g_thread_pool_push(H.pool, job_ref(j), NULL);
+        return;
+    }
     GThread *t = g_thread_try_new("rhinochat-http", job_thread, job_ref(j), NULL);
     if (t) {
         g_thread_unref(t);

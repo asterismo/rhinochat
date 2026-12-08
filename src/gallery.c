@@ -5,7 +5,10 @@
  * si se borra algo desde CrowFiler, desaparece de acá. Cuatro pestañas
  * (Imágenes, Audios, PDF, Otros), cada una agrupada por mes, del más
  * nuevo al más viejo. Las miniaturas se arman de a una en segundo plano
- * y quedan en ~/.cache/rhinochat/thumbs para la próxima vez.
+ * y quedan en ~/.cache/rhinochat/thumbs para la próxima vez. En memoria
+ * sólo están las que se ven (y un poco más): al desplazarse, las que salen
+ * de la vista vuelven a ser un ícono, así una carpeta con mil fotos no
+ * ocupa más que una con treinta.
  *
  * Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
  * Licencia: GNU GPL v3 o posterior. Ver COPYING.
@@ -41,7 +44,8 @@ typedef struct {
     GtkWidget *win, *nb, *pages[N_CATS], *tabs[N_CATS], *info;
     GList *views;               /* GtkIconView de todas las secciones */
     GQueue *thumbs;             /* GtkTreeRowReference pendientes */
-    guint thumb_idle;
+    guint thumb_idle, vis_timer;
+    GdkPixbuf *ph;              /* ícono de imagen mientras no hay miniatura */
     GFileMonitor *mon;          /* se actualiza sola al llegar archivos */
     guint mon_timer;
 } Gallery;
@@ -180,7 +184,9 @@ static gboolean thumb_step(gpointer ud)
         GtkTreePath *p = gtk_tree_row_reference_get_path(ref);
         GtkTreeIter it;
         char *path = NULL;
-        if (gtk_tree_model_get_iter(m, &it, p)) {
+        gboolean done = FALSE;
+        if (gtk_tree_model_get_iter(m, &it, p) &&
+            (gtk_tree_model_get(m, &it, COL_THUMB_DONE, &done, -1), !done)) {
             GdkPixbuf *pb;
             gtk_tree_model_get(m, &it, COL_PATH, &path, -1);
             pb = make_thumb(path);
@@ -322,7 +328,14 @@ static GtkWidget *new_view(Gallery *g, GtkListStore *ls, int cat)
 {
     GtkWidget *iv = gtk_icon_view_new_with_model(GTK_TREE_MODEL(ls));
     gboolean img = cat == CAT_IMAGE;
-    gtk_icon_view_set_pixbuf_column(GTK_ICON_VIEW(iv), COL_PIX);
+    if (img) {
+        /* tamaño fijo: así nada salta cuando una miniatura entra o sale */
+        GtkCellRenderer *r = gtk_cell_renderer_pixbuf_new();
+        gtk_cell_renderer_set_fixed_size(r, THUMB + 4, THUMB + 4);
+        gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(iv), r, FALSE);
+        gtk_cell_layout_add_attribute(GTK_CELL_LAYOUT(iv), r, "pixbuf", COL_PIX);
+    } else
+        gtk_icon_view_set_pixbuf_column(GTK_ICON_VIEW(iv), COL_PIX);
     if (!img)
         gtk_icon_view_set_markup_column(GTK_ICON_VIEW(iv), COL_TEXT);
     gtk_icon_view_set_tooltip_column(GTK_ICON_VIEW(iv), COL_TIP);
@@ -353,6 +366,90 @@ static GtkWidget *empty_label(int cat)
     gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER);
     g_free(m);
     return l;
+}
+
+/* miniaturas sólo para lo que se ve (con un margen); las que quedaron
+   lejos vuelven a ser el ícono y su memoria se libera */
+#define VIS_MARGIN 300
+
+static void update_visible(Gallery *g)
+{
+    GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(
+        GTK_SCROLLED_WINDOW(g->pages[CAT_IMAGE]));
+    double top = gtk_adjustment_get_value(adj) - VIS_MARGIN;
+    double bottom = gtk_adjustment_get_value(adj) + gtk_adjustment_get_page_size(adj) + VIS_MARGIN;
+    gboolean shown = gtk_notebook_get_current_page(GTK_NOTEBOOK(g->nb)) == CAT_IMAGE;
+    GList *l;
+
+    while (!g_queue_is_empty(g->thumbs))
+        gtk_tree_row_reference_free(g_queue_pop_head(g->thumbs));
+    for (l = g->views; l; l = l->next) {
+        GtkWidget *iv = l->data;
+        GtkTreeModel *m = gtk_icon_view_get_model(GTK_ICON_VIEW(iv));
+        GHashTable *want = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+        GtkTreeIter it;
+        gboolean ok;
+        int y0, y1, x, y;
+        if (!GPOINTER_TO_INT(g_object_get_data(G_OBJECT(iv), "img")))
+            continue;
+        y0 = (int)MAX(0, top - iv->allocation.y);
+        y1 = (int)MIN(iv->allocation.height, bottom - iv->allocation.y);
+        if (shown && y1 > y0)
+            for (y = y0; y < y1; y += 24)
+                for (x = 8; x < iv->allocation.width; x += 24) {
+                    GtkTreePath *p = gtk_icon_view_get_path_at_pos(GTK_ICON_VIEW(iv), x, y);
+                    if (p) {
+                        g_hash_table_add(want, gtk_tree_path_to_string(p));
+                        gtk_tree_path_free(p);
+                    }
+                }
+        for (ok = gtk_tree_model_get_iter_first(m, &it); ok;
+             ok = gtk_tree_model_iter_next(m, &it)) {
+            GtkTreePath *p = gtk_tree_model_get_path(m, &it);
+            char *ps = gtk_tree_path_to_string(p);
+            gboolean done = FALSE;
+            gtk_tree_model_get(m, &it, COL_THUMB_DONE, &done, -1);
+            if (g_hash_table_contains(want, ps)) {
+                if (!done)
+                    g_queue_push_tail(g->thumbs, gtk_tree_row_reference_new(m, p));
+            } else if (done) {
+                gtk_list_store_set(GTK_LIST_STORE(m), &it, COL_PIX, g->ph,
+                                   COL_THUMB_DONE, FALSE, -1);
+            }
+            g_free(ps);
+            gtk_tree_path_free(p);
+        }
+        g_hash_table_destroy(want);
+    }
+    if (!g_queue_is_empty(g->thumbs) && !g->thumb_idle)
+        g->thumb_idle = g_idle_add(thumb_step, g);
+}
+
+static gboolean vis_timeout(gpointer ud)
+{
+    Gallery *g = ud;
+    g->vis_timer = 0;
+    update_visible(g);
+    return FALSE;
+}
+
+static void schedule_visible(Gallery *g)
+{
+    if (g->vis_timer)
+        g_source_remove(g->vis_timer);
+    g->vis_timer = g_timeout_add(120, vis_timeout, g);
+}
+
+static void on_scrolled(GtkAdjustment *a, gpointer ud)
+{
+    (void)a;
+    schedule_visible(ud);
+}
+
+static void on_switch_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
+{
+    (void)nb; (void)page; (void)n;
+    schedule_visible(ud);
 }
 
 static char *size_text(goffset s)
@@ -434,18 +531,12 @@ static void fill(Gallery *g)
         tip = g_markup_printf_escaped("<b>%s</b>\n%s · %s", it->name, date, sz);
         text = g_markup_printf_escaped("%s\n<span size=\"small\" foreground=\"#777777\">%s · %s</span>",
                                        it->name, date, sz);
-        pb = file_icon(it->path, cat);
+        pb = cat == CAT_IMAGE ? (g->ph ? g_object_ref(g->ph) : NULL) : file_icon(it->path, cat);
         gtk_list_store_append(cur[cat], &ti);
         gtk_list_store_set(cur[cat], &ti, COL_PIX, pb, COL_TEXT, text, COL_PATH, it->path,
                            COL_TIP, tip, COL_THUMB_DONE, FALSE, -1);
         if (pb)
             g_object_unref(pb);
-        if (cat == CAT_IMAGE) {
-            GtkTreePath *p = gtk_tree_model_get_path(GTK_TREE_MODEL(cur[cat]), &ti);
-            g_queue_push_tail(g->thumbs,
-                              gtk_tree_row_reference_new(GTK_TREE_MODEL(cur[cat]), p));
-            gtk_tree_path_free(p);
-        }
         g_free(tip);
         g_free(text);
         g_free(date);
@@ -468,8 +559,7 @@ static void fill(Gallery *g)
     tl = g_markup_printf_escaped("<span size=\"small\" foreground=\"#777777\">%s</span>", g->dir);
     gtk_label_set_markup(GTK_LABEL(g->info), tl);
     g_free(tl);
-    if (!g_queue_is_empty(g->thumbs))
-        g->thumb_idle = g_idle_add(thumb_step, g);
+    schedule_visible(g);
 }
 
 static gboolean mon_refill(gpointer ud)
@@ -498,6 +588,10 @@ static void on_dir_changed(GFileMonitor *m, GFile *f, GFile *o, GFileMonitorEven
 
 static void gallery_free(Gallery *g)
 {
+    if (g->vis_timer)
+        g_source_remove(g->vis_timer);
+    if (g->ph)
+        g_object_unref(g->ph);
     if (g->mon_timer)
         g_source_remove(g->mon_timer);
     if (g->mon) {
@@ -518,12 +612,19 @@ static void gallery_free(Gallery *g)
 static void on_destroy(GtkWidget *w, gpointer ud)
 {
     Gallery *g = ud;
+    /* que el desarmado de la ventana no vuelva a llamarnos */
+    g_signal_handlers_disconnect_by_data(gtk_scrolled_window_get_vadjustment(
+        GTK_SCROLLED_WINDOW(g->pages[CAT_IMAGE])), g);
+    g_signal_handlers_disconnect_by_data(g->nb, g);
+    if (g->mon)
+        g_signal_handlers_disconnect_by_data(g->mon, g);
     int width, height;
     gtk_window_get_size(GTK_WINDOW(w), &width, &height);
     store_set_int("gallery_w", width);
     store_set_int("gallery_h", height);
     g_hash_table_remove(open_galleries, g->peer);
     gallery_free(g);
+    app_trim_memory();
 }
 
 static void on_folder(GtkButton *b, gpointer ud)
@@ -571,6 +672,10 @@ void gallery_show(const char *peer)
     g->peer = g_strdup(peer);
     g->dir = files_chat_dir(peer);
     g->thumbs = g_queue_new();
+    {
+        static const char *names[] = { "image-x-generic", "gtk-file", NULL };
+        g->ph = themed(names, ICON);
+    }
     g_hash_table_insert(open_galleries, g->peer, g);
 
     g->win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -596,8 +701,15 @@ void gallery_show(const char *peer)
         gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(g->pages[cat]),
                                        GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
             g->tabs[cat] = gtk_label_new(NULL);
+        if (cat == CAT_IMAGE) {
+            GtkAdjustment *adj = gtk_scrolled_window_get_vadjustment(
+                GTK_SCROLLED_WINDOW(g->pages[cat]));
+            g_signal_connect(adj, "value-changed", G_CALLBACK(on_scrolled), g);
+            g_signal_connect(adj, "changed", G_CALLBACK(on_scrolled), g);
+        }
         gtk_notebook_append_page(GTK_NOTEBOOK(g->nb), g->pages[cat], g->tabs[cat]);
     }
+    g_signal_connect(g->nb, "switch-page", G_CALLBACK(on_switch_page), g);
     gtk_box_pack_start(GTK_BOX(vb), g->nb, TRUE, TRUE, 0);
 
     bottom = gtk_hbox_new(FALSE, 6);

@@ -21,7 +21,7 @@
 #include "search.h"
 
 #define AVATAR_SIZE 32
-#define MAX_ROWS 500
+#define DEFAULT_ROWS 300
 #define GROUP_SECS 300
 
 struct _MsgView {
@@ -47,6 +47,8 @@ struct _MsgView {
     int box_w, box_h;
     GHashTable *refs;        /* ref -> fila (no propia) */
     char *hl;                /* palabras buscadas a resaltar, o NULL */
+    int max_rows;            /* globos que se guardan (preferencia msg_rows) */
+    gboolean asleep;         /* vista liberada: no se agrega nada */
     GtkWidget *mark;         /* fila del resultado de la búsqueda */
     guint mark_idle;
 };
@@ -387,7 +389,7 @@ static void trim_rows(MsgView *mv)
     GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box));
     int n = g_list_length(rows);
     GList *l = rows;
-    while (n-- > MAX_ROWS && l) {
+    while (n-- > mv->max_rows && l) {
         gtk_widget_destroy(l->data);
         l = l->next;
     }
@@ -431,7 +433,7 @@ static GtkWidget *bubble_new(MsgView *mv, int kind)
     return b;
 }
 
-void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind)
+static void info_row(MsgView *mv, const char *text, MsgInfoKind kind)
 {
     GtkWidget *row = gtk_hbox_new(FALSE, 0);
     GtkWidget *b = bubble_new(mv, kind == MSG_ERROR ? 3 : 2);
@@ -451,6 +453,12 @@ void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind)
     g_free(m);
     g_free(mv->last_key);
     mv->last_key = NULL; /* corta el agrupamiento */
+}
+
+void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind)
+{
+    if (!mv->asleep)
+        info_row(mv, text, kind);
 }
 
 static gboolean on_avatar_click(GtkWidget *w, GdkEventButton *ev, MsgView *mv)
@@ -661,6 +669,30 @@ void msgview_set_status(MsgView *mv, const char *ref, int status,
     g_list_free(rows);
 }
 
+void msgview_sleep(MsgView *mv)
+{
+    GList *rows = gtk_container_get_children(GTK_CONTAINER(mv->box)), *l;
+    for (l = rows; l; l = l->next)
+        gtk_widget_destroy(l->data);   /* sus refs se van con on_row_destroy */
+    g_list_free(rows);
+    g_free(mv->last_key);
+    mv->last_key = NULL;
+    mv->last_day = -1;
+    mv->last_ts = 0;
+    mv->asleep = TRUE;
+}
+
+gboolean msgview_asleep(MsgView *mv)
+{
+    return mv->asleep;
+}
+
+void msgview_wake(MsgView *mv)
+{
+    mv->asleep = FALSE;
+    mv->stick = TRUE;
+}
+
 void msgview_add(MsgView *mv, const MsgItem *m)
 {
     GDateTime *dt = g_date_time_new_from_unix_local(m->ts);
@@ -669,6 +701,11 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     GtkWidget *row, *b, *vb, *body, *tl, *al;
     MediaKind kind;
     char *tm;
+
+    if (mv->asleep) {
+        g_date_time_unref(dt);
+        return;   /* está en el historial: se verá al volver a la pestaña */
+    }
 
     if (day != mv->last_day) {
         GDateTime *now = g_date_time_new_now_local();
@@ -845,6 +882,7 @@ void msgview_apply_style(MsgView *mv)
     mv->bg_tile = store_get_int("bg_tile", 0);
     mv->show_avatars = store_get_int("show_avatars", 1);
     mv->pastel = store_get_int("pastel", 1);
+    mv->max_rows = CLAMP(store_get_int("msg_rows", DEFAULT_ROWS), 50, 2000);
     parse_color(mv->bg_mode == 0 ? NULL : col, MSGVIEW_DEFAULT_BG,
                 &mv->bg_r, &mv->bg_g, &mv->bg_b);
     parse_color(out, MSGVIEW_DEFAULT_OUT, &mv->out_r, &mv->out_g, &mv->out_b);

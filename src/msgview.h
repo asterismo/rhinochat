@@ -58,6 +58,11 @@ void msgview_scroll_end(MsgView *mv);
 void msgview_set_highlight(MsgView *mv, const char *query);
 /* mostrar centrado el mensaje agregado con mark = TRUE */
 void msgview_scroll_to_mark(MsgView *mv);
+/* liberar los globos de una pestaña que no se mira (se ignora lo que se
+   agregue hasta msgview_wake; después hay que recargar el historial) */
+void msgview_sleep(MsgView *mv);
+gboolean msgview_asleep(MsgView *mv);
+void msgview_wake(MsgView *mv);
 /* bajar los adjuntos que esperaban un clic (el remitente ahora es contacto) */
 void msgview_load_media(MsgView *mv);
 
