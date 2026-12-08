@@ -26,6 +26,7 @@ typedef struct {
     gboolean edited;      /* corregido (XEP-0308) */
     gboolean autoload;    /* adjuntos: bajarlos solos (remitente conocido) */
     int encryption;       /* CORE_ENC_*: candado al lado de la hora */
+    gboolean mark;        /* resultado de una búsqueda: ver scroll_to_mark */
 } MsgItem;
 
 /* candado dibujado (no depende del tema de íconos ni de fuentes con
@@ -53,6 +54,10 @@ void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind);
 void msgview_avatar_changed(MsgView *mv, const char *key);
 void msgview_apply_style(MsgView *mv);   /* relee el fondo de las preferencias */
 void msgview_scroll_end(MsgView *mv);
+/* resaltar estas palabras en los mensajes que se agreguen después */
+void msgview_set_highlight(MsgView *mv, const char *query);
+/* mostrar centrado el mensaje agregado con mark = TRUE */
+void msgview_scroll_to_mark(MsgView *mv);
 /* bajar los adjuntos que esperaban un clic (el remitente ahora es contacto) */
 void msgview_load_media(MsgView *mv);
 

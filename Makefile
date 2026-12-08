@@ -28,7 +28,8 @@ SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
       src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/ui_omemo.c \
-      src/emoji.c src/emoji_data.c
+      src/emoji.c src/emoji_data.c src/search.c \
+      src/files.c src/gallery.c
 OBJ = $(SRC:.c=.o)
 
 # OMEMO: libomemo-c y protobuf-c vienen en third_party/ (ver su README) y
@@ -50,7 +51,7 @@ OMEMO_CFLAGS = $(CFLAGS) -std=gnu99 -w -Ithird_party/protobuf-c -I$(OMEMO_DIR) \
            -I$(CURVE_DIR)/ed25519/sha512 -I$(CURVE_DIR)/ed25519/tests
 OMEMO_LIB = third_party/libomemo.a
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h \
-      src/i18n.h src/emoji.h src/emoji_data.h
+      src/i18n.h src/emoji.h src/emoji_data.h src/search.h src/files.h src/gallery.h
 
 ICON_SIZES = 16 22 24 32 48 64 128 256
 LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)

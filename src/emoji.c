@@ -304,22 +304,7 @@ static void build_index(void)
                             (gpointer)&emoji_table[i]);
 }
 
-/* minúsculas y sin tildes, para buscar "pais" y encontrar "país" */
-static char *fold(const char *s)
-{
-    char *cf = g_utf8_casefold(s, -1);
-    char *nfd = g_utf8_normalize(cf, -1, G_NORMALIZE_NFD);
-    GString *o = g_string_new(NULL);
-    const char *p;
-    for (p = nfd; p && *p; p = g_utf8_next_char(p)) {
-        gunichar c = g_utf8_get_char(p);
-        if (g_unichar_type(c) != G_UNICODE_NON_SPACING_MARK)
-            g_string_append_unichar(o, c);
-    }
-    g_free(cf);
-    g_free(nfd);
-    return g_string_free(o, FALSE);
-}
+#define fold text_fold
 
 static gboolean matches(const EmojiEntry *e, char **terms)
 {

@@ -15,6 +15,8 @@
 #include <limits.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
+#include "files.h"
+#include <gio/gio.h>
 #include "http.h"
 #include "i18n.h"
 
@@ -31,7 +33,7 @@ typedef struct _HttpJob HttpJob;
 struct _HttpJob {
     gint ref;
     gboolean put;
-    char *url, *file, *ctype, *tmp;
+    char *url, *file, *ctype, *tmp, *dest;
     char **headers;
     gint64 max_bytes, got;
     FILE *fp;
@@ -72,7 +74,7 @@ static void job_unref(HttpJob *j)
     }
     g_list_free(j->waiters);
     g_weak_ref_clear(&j->prog_owner);
-    g_free(j->url); g_free(j->file); g_free(j->ctype); g_free(j->tmp);
+    g_free(j->url); g_free(j->file); g_free(j->ctype); g_free(j->tmp); g_free(j->dest);
     g_free(j->real_url);
     memset(j->key, 0, sizeof j->key);
     g_free(j->error);
@@ -113,7 +115,7 @@ static char *url_ext(const char *url)
     return g_string_free(s, FALSE);
 }
 
-char *http_cache_path(const char *url)
+char *http_legacy_path(const char *url)
 {
     char *sum = g_compute_checksum_for_string(G_CHECKSUM_SHA1, url, -1);
     char *ext = url_ext(url);
@@ -121,6 +123,12 @@ char *http_cache_path(const char *url)
     char *p = g_build_filename(H.dir, name, NULL);
     g_free(sum); g_free(ext); g_free(name);
     return p;
+}
+
+char *http_cache_path(const char *url)
+{
+    char *p = files_path(url);
+    return p ? p : http_legacy_path(url);
 }
 
 gboolean http_is_cached(const char *url)
@@ -133,8 +141,10 @@ gboolean http_is_cached(const char *url)
 
 void http_cache_put(const char *url, const char *src_path)
 {
-    char *dst = http_cache_path(url), *data = NULL;
+    char *dst = http_cache_path(url), *data = NULL, *dir = g_path_get_dirname(dst);
     gsize len;
+    g_mkdir_with_parents(dir, 0700);
+    g_free(dir);
     if (g_file_get_contents(src_path, &data, &len, NULL))
         g_file_set_contents(dst, data, len, NULL);
     g_free(data);
@@ -392,7 +402,8 @@ out:
             g_unlink(j->tmp);
         } else if (j->aes) {
             /* archivo cifrado: AES-256-GCM, la marca de 16 bytes al final */
-            char *dst = http_cache_path(j->url), *data = NULL;
+            const char *dst = j->dest;
+            char *data = NULL;
             gsize len = 0;
             if (!g_file_get_contents(j->tmp, &data, &len, NULL) || len < 16) {
                 j->error = g_strdup(_("the encrypted file is incomplete"));
@@ -408,12 +419,13 @@ out:
             }
             g_free(data);
             g_unlink(j->tmp);
-            g_free(dst);
-        } else {
-            char *dst = http_cache_path(j->url);
-            if (g_rename(j->tmp, dst) != 0)
+        } else if (g_rename(j->tmp, j->dest) != 0) {
+            /* otro disco: copiar */
+            GFile *a = g_file_new_for_path(j->tmp), *b = g_file_new_for_path(j->dest);
+            if (!g_file_move(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, NULL))
                 j->error = g_strdup(_("could not save to the cache"));
-            g_free(dst);
+            g_object_unref(a);
+            g_object_unref(b);
         }
     }
     curl_slist_free_all(hl);
@@ -425,7 +437,7 @@ out:
 static gboolean job_done_idle(gpointer p)
 {
     HttpJob *j = p;
-    char *path = j->put ? g_strdup(j->file) : http_cache_path(j->url);
+    char *path = g_strdup(j->put ? j->file : j->dest);
     GList *l;
     if (!j->put)
         g_hash_table_remove(H.fetching, j->url);
@@ -514,7 +526,16 @@ void http_fetch(const char *url, gint64 max_bytes, GObject *owner,
     j = g_new0(HttpJob, 1);
     j->ref = 1;
     j->url = g_strdup(url);
-    j->tmp = g_strdup_printf("%s.part%u", path, g_random_int());
+    {
+        /* lo parcial queda en la caché; al terminar va a la carpeta del chat */
+        char *dir = g_path_get_dirname(path);
+        char *sum = g_compute_checksum_for_string(G_CHECKSUM_SHA1, url, -1);
+        g_mkdir_with_parents(dir, 0700);
+        j->tmp = g_strdup_printf("%s/%s.part%u", H.dir, sum, g_random_int());
+        g_free(sum);
+        g_free(dir);
+    }
+    j->dest = g_strdup(path);
     j->max_bytes = max_bytes;
     g_weak_ref_init(&j->prog_owner, NULL);
     add_waiter(j, owner, fn, ud);

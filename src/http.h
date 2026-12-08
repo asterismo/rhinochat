@@ -19,8 +19,10 @@ typedef void (*HttpProgressFn)(double frac, gpointer ud);
 void http_init(void);
 void http_shutdown(void);
 
-/* ~/.cache/rhinochat/files/<sha1 de la url>.<ext> (g_free) */
+/* dónde queda bajada una url: su lugar en la carpeta del chat (files.c)
+   o, si no se asignó, ~/.cache/rhinochat/files/<sha1>.<ext> (g_free) */
 char *http_cache_path(const char *url);
+char *http_legacy_path(const char *url);   /* siempre la de la caché */
 gboolean http_is_cached(const char *url);
 /* deja un archivo propio en la caché de una url (al subir, para no tener
    que volver a bajar lo que acabamos de mandar) */

@@ -13,6 +13,7 @@
 #include <locale.h>
 #include <signal.h>
 #include <glib-unix.h>
+#include "files.h"
 #include "emoji.h"
 #include "ui.h"
 #include "store.h"
@@ -243,6 +244,8 @@ int main(int argc, char **argv)
     refresh_account_jid();
     avatar_init(on_avatar_changed);
     media_init(&argc, &argv);
+    files_init();
+    files_migrate();   /* una sola vez: adjuntos viejos a sus carpetas */
 
     memset(&cb, 0, sizeof cb);
     cb.state_changed = on_state;

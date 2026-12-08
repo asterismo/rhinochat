@@ -67,6 +67,47 @@ static void migrate_from_corvus(void)
     }
 }
 
+/* ------------------------------------------------------------------ */
+/* texto "plegado" para buscar: minúsculas y sin tildes                */
+
+void text_fold_char(gunichar c, GString *out)
+{
+    char buf[8], *cf, *nfd;
+    const char *p;
+    int n = g_unichar_to_utf8(c, buf);
+    cf = g_utf8_casefold(buf, n);
+    nfd = g_utf8_normalize(cf, -1, G_NORMALIZE_NFD);
+    for (p = nfd; p && *p; p = g_utf8_next_char(p)) {
+        gunichar d = g_utf8_get_char(p);
+        GUnicodeType t = g_unichar_type(d);
+        if (t != G_UNICODE_NON_SPACING_MARK && t != G_UNICODE_ENCLOSING_MARK)
+            g_string_append_unichar(out, d);
+    }
+    g_free(cf);
+    g_free(nfd);
+}
+
+char *text_fold(const char *s)
+{
+    GString *o = g_string_new(NULL);
+    const char *p;
+    if (s && g_utf8_validate(s, -1, NULL))
+        for (p = s; *p; p = g_utf8_next_char(p))
+            text_fold_char(g_utf8_get_char(p), o);
+    return g_string_free(o, FALSE);
+}
+
+static void sql_fold(sqlite3_context *ctx, int argc, sqlite3_value **argv)
+{
+    const char *t = (const char *)sqlite3_value_text(argv[0]);
+    (void)argc;
+    if (!t) {
+        sqlite3_result_null(ctx);
+        return;
+    }
+    sqlite3_result_text(ctx, text_fold(t), -1, g_free);
+}
+
 gboolean store_init(char **error)
 {
     char *cdir = g_build_filename(g_get_user_config_dir(), "rhinochat", NULL);
@@ -86,9 +127,16 @@ gboolean store_init(char **error)
         "  sender TEXT,"
         "  msg_id TEXT,"
         "  status INTEGER NOT NULL DEFAULT 0,"
-        "  edited INTEGER NOT NULL DEFAULT 0);"
+        "  edited INTEGER NOT NULL DEFAULT 0,"
+        "  fold TEXT);"
         "CREATE INDEX IF NOT EXISTS idx_msg_peer ON messages(account, peer, ts);"
-        "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);";
+        "CREATE INDEX IF NOT EXISTS idx_msg_sid ON messages(account, peer, stanza_id);"
+        /* adjuntos: dónde quedó cada uno (relativo a la carpeta de archivos) */
+        "CREATE TABLE IF NOT EXISTS files ("
+        "  url TEXT PRIMARY KEY,"
+        "  peer TEXT NOT NULL,"
+        "  ts INTEGER NOT NULL,"
+        "  rel TEXT NOT NULL UNIQUE);";
     char *msg = NULL;
 
     migrate_from_corvus();
@@ -105,6 +153,8 @@ gboolean store_init(char **error)
         goto fail;
     }
     g_chmod(dbpath, 0600);
+    sqlite3_create_function(db, "rhino_fold", 1, SQLITE_UTF8 | SQLITE_DETERMINISTIC,
+                            NULL, sql_fold, NULL, NULL);
     if (sqlite3_exec(db, schema, NULL, NULL, &msg) != SQLITE_OK) {
         *error = g_strdup_printf(_("Error in the history database: %s"), msg);
         sqlite3_free(msg);
@@ -138,12 +188,19 @@ gboolean store_init(char **error)
                          NULL, NULL, NULL);
             sqlite3_exec(db, "PRAGMA user_version=2", NULL, NULL, NULL);
         }
+        if (ver < 3) {
+            /* búsqueda: el texto en minúsculas y sin tildes (se llena al
+               buscar los que falten, ver history_search) */
+            sqlite3_exec(db, "ALTER TABLE messages ADD COLUMN fold TEXT",
+                         NULL, NULL, NULL);
+            sqlite3_exec(db, "PRAGMA user_version=3", NULL, NULL, NULL);
+        }
         sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_msg_mid"
                      " ON messages(account, peer, msg_id)", NULL, NULL, NULL);
     }
     sqlite3_prepare_v2(db,
         "INSERT INTO messages(account,peer,outgoing,ts,body,stanza_id,sender,"
-        "msg_id,encryption) VALUES(?,?,?,?,?,?,?,?,?)", -1, &st_insert, NULL);
+        "msg_id,encryption,fold) VALUES(?,?,?,?,?,?,?,?,?,rhino_fold(?5))", -1, &st_insert, NULL);
     /* en grupos el mismo id puede volver como propio o ajeno (reflejo) */
     sqlite3_prepare_v2(db,
         "SELECT 1 FROM messages WHERE account=? AND peer=? AND stanza_id=?"
@@ -355,9 +412,184 @@ void history_load_last(const char *account, const char *peer, int n,
         r.status = sqlite3_column_int(st_last, 5);
         r.edited = sqlite3_column_int(st_last, 6) != 0;
         r.encryption = sqlite3_column_int(st_last, 7);
+        r.id = 0;
         fn(&r, ud);
     }
     sqlite3_reset(st_last);
+}
+
+/* LIKE con comodines escapados */
+static char *like_pattern(const char *folded)
+{
+    GString *g = g_string_new("%");
+    const char *p;
+    for (p = folded; *p; p++) {
+        if (*p == '%' || *p == '_' || *p == '\\')
+            g_string_append_c(g, '\\');
+        g_string_append_c(g, *p);
+    }
+    g_string_append_c(g, '%');
+    return g_string_free(g, FALSE);
+}
+
+int history_search(const char *account, const char *peer, const char *query,
+                   int limit, SearchFn fn, gpointer ud)
+{
+    char *fq, **terms;
+    GString *sql;
+    sqlite3_stmt *st = NULL;
+    int i, nt = 0, arg, count = 0;
+    if (!db || !account || !query)
+        return 0;
+    fq = text_fold(query);
+    terms = g_strsplit_set(fq, " \t\n", -1);
+    g_free(fq);
+    /* mensajes guardados por una versión vieja, sin texto plegado */
+    sqlite3_exec(db, "UPDATE messages SET fold=rhino_fold(body) WHERE fold IS NULL",
+                 NULL, NULL, NULL);
+    sql = g_string_new("SELECT id, peer, outgoing, ts, sender, body, encryption"
+                       " FROM messages WHERE account=?1");
+    if (peer)
+        g_string_append(sql, " AND peer=?2");
+    arg = 3;
+    for (i = 0; terms[i] && nt < 8; i++)
+        if (*terms[i]) {
+            g_string_append_printf(sql, " AND fold LIKE ?%d ESCAPE '\\'", arg++);
+            nt++;
+        }
+    g_string_append_printf(sql, " ORDER BY ts DESC, id DESC LIMIT %d", limit);
+    if (nt && sqlite3_prepare_v2(db, sql->str, -1, &st, NULL) == SQLITE_OK) {
+        sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+        if (peer)
+            sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+        arg = 3;
+        for (i = 0; terms[i] && arg < 3 + nt; i++)
+            if (*terms[i])
+                sqlite3_bind_text(st, arg++, like_pattern(terms[i]), -1, g_free);
+        while (sqlite3_step(st) == SQLITE_ROW) {
+            SearchHit h;
+            h.id = sqlite3_column_int64(st, 0);
+            h.peer = (const char *)sqlite3_column_text(st, 1);
+            h.outgoing = sqlite3_column_int(st, 2) != 0;
+            h.ts = sqlite3_column_int64(st, 3);
+            h.sender = (const char *)sqlite3_column_text(st, 4);
+            h.body = (const char *)sqlite3_column_text(st, 5);
+            h.encryption = sqlite3_column_int(st, 6);
+            count++;
+            fn(&h, ud);
+        }
+    }
+    if (st)
+        sqlite3_finalize(st);
+    g_string_free(sql, TRUE);
+    g_strfreev(terms);
+    return count;
+}
+
+void history_load_around(const char *account, const char *peer, gint64 id,
+                         int n, HistoryFn fn, gpointer ud)
+{
+    sqlite3_stmt *st;
+    gint64 ts;
+    if (!db || !account || !peer)
+        return;
+    sqlite3_prepare_v2(db, "SELECT ts FROM messages WHERE id=?", -1, &st, NULL);
+    sqlite3_bind_int64(st, 1, id);
+    if (sqlite3_step(st) != SQLITE_ROW) {
+        sqlite3_finalize(st);
+        return;
+    }
+    ts = sqlite3_column_int64(st, 0);
+    sqlite3_finalize(st);
+#define COLS " id, outgoing, ts, sender, body, msg_id, status, edited, encryption "
+    sqlite3_prepare_v2(db,
+        "SELECT * FROM ("
+        " SELECT" COLS "FROM messages WHERE account=?1 AND peer=?2"
+        " AND (ts<?3 OR (ts=?3 AND id<=?4)) ORDER BY ts DESC, id DESC LIMIT ?5)"
+        " UNION ALL SELECT * FROM ("
+        " SELECT" COLS "FROM messages WHERE account=?1 AND peer=?2"
+        " AND (ts>?3 OR (ts=?3 AND id>?4)) ORDER BY ts ASC, id ASC LIMIT ?5)"
+        " ORDER BY ts ASC, id ASC", -1, &st, NULL);
+#undef COLS
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(st, 3, ts);
+    sqlite3_bind_int64(st, 4, id);
+    sqlite3_bind_int(st, 5, n);
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        HistoryRow r;
+        r.id = sqlite3_column_int64(st, 0);
+        r.outgoing = sqlite3_column_int(st, 1) != 0;
+        r.ts = sqlite3_column_int64(st, 2);
+        r.sender = (const char *)sqlite3_column_text(st, 3);
+        r.body = (const char *)sqlite3_column_text(st, 4);
+        r.msg_id = (const char *)sqlite3_column_text(st, 5);
+        r.status = sqlite3_column_int(st, 6);
+        r.edited = sqlite3_column_int(st, 7) != 0;
+        r.encryption = sqlite3_column_int(st, 8);
+        fn(&r, ud);
+    }
+    sqlite3_finalize(st);
+}
+
+/* ------------------------------------------------------------------ */
+/* adjuntos                                                            */
+
+char *store_file_rel(const char *url)
+{
+    sqlite3_stmt *st;
+    char *r = NULL;
+    if (!db || !url)
+        return NULL;
+    sqlite3_prepare_v2(db, "SELECT rel FROM files WHERE url=?", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, url, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW)
+        r = g_strdup((const char *)sqlite3_column_text(st, 0));
+    sqlite3_finalize(st);
+    return r;
+}
+
+gboolean store_file_rel_used(const char *rel)
+{
+    sqlite3_stmt *st;
+    gboolean r;
+    if (!db)
+        return FALSE;
+    sqlite3_prepare_v2(db, "SELECT 1 FROM files WHERE rel=?", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, rel, -1, SQLITE_TRANSIENT);
+    r = sqlite3_step(st) == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return r;
+}
+
+void store_file_add(const char *url, const char *peer, gint64 ts, const char *rel)
+{
+    sqlite3_stmt *st;
+    if (!db)
+        return;
+    sqlite3_prepare_v2(db, "INSERT OR IGNORE INTO files(url,peer,ts,rel) VALUES(?,?,?,?)",
+                       -1, &st, NULL);
+    sqlite3_bind_text(st, 1, url, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(st, 3, ts);
+    sqlite3_bind_text(st, 4, rel, -1, SQLITE_TRANSIENT);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
+}
+
+void history_scan_links(LinkScanFn fn, gpointer ud)
+{
+    sqlite3_stmt *st;
+    if (!db)
+        return;
+    sqlite3_prepare_v2(db,
+        "SELECT peer, ts, body FROM messages"
+        " WHERE (body LIKE 'http%' OR body LIKE 'aesgcm:%') AND body NOT LIKE '% %'"
+        " ORDER BY ts", -1, &st, NULL);
+    while (sqlite3_step(st) == SQLITE_ROW)
+        fn((const char *)sqlite3_column_text(st, 0), sqlite3_column_int64(st, 1),
+           (const char *)sqlite3_column_text(st, 2), ud);
+    sqlite3_finalize(st);
 }
 
 void history_recent(const char *account, int n, RecentFn fn, gpointer ud)
@@ -391,7 +623,7 @@ gboolean history_correct(const char *account, const char *peer,
         return FALSE;
     /* "sender IS ?" compara también NULL (chats 1 a 1) */
     sqlite3_prepare_v2(db,
-        "UPDATE messages SET body=?, edited=1 WHERE account=? AND peer=?"
+        "UPDATE messages SET body=?1, fold=rhino_fold(?1), edited=1 WHERE account=? AND peer=?"
         " AND outgoing=? AND sender IS ? AND msg_id=?", -1, &st, NULL);
     sqlite3_bind_text(st, 1, body, -1, SQLITE_TRANSIENT);
     sqlite3_bind_text(st, 2, account, -1, SQLITE_TRANSIENT);

@@ -14,6 +14,9 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <glib/gstdio.h>
+#include "gallery.h"
+#include "search.h"
+#include "files.h"
 #include "ui.h"
 #include "store.h"
 #include "avatar.h"
@@ -82,6 +85,12 @@ static Conv *current_conv(void)
         return NULL;
     return g_object_get_data(G_OBJECT(gtk_notebook_get_nth_page(
                                  GTK_NOTEBOOK(W.nb), n)), "conv");
+}
+
+const char *chat_current_peer(void)
+{
+    Conv *c = current_conv();
+    return c ? c->bare : NULL;
 }
 
 char *app_default_nick(void)
@@ -256,6 +265,8 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
        se pide un clic (bajarlos les revelaría nuestra dirección IP) */
     m.autoload = c->room || outgoing || buddy_is_contact(c->bare);
     m.key = key;
+    if (media_kind(body) != MEDIA_NONE)
+        files_assign(body, c->bare, ts);   /* su lugar en la carpeta del chat */
     msgview_add(c->mv, &m);
     g_free(key);
     g_free(ref);
@@ -874,6 +885,7 @@ static void upload_done(const char *url, const char *path, const char *error,
         /* archivo cifrado: aesgcm://servidor/ruta#ivclave, dentro de un
            mensaje OMEMO (la clave nunca viaja sin cifrar) */
         char *aes = g_strdup_printf("aesgcm%s#%s", u->get_url + 5, u->frag);
+        files_assign(aes, u->bare, g_get_real_time() / G_USEC_PER_SEC);
         http_cache_put(aes, u->path);
         if (c)
             send_encrypted(c, aes, NULL);
@@ -883,6 +895,7 @@ static void upload_done(const char *url, const char *path, const char *error,
         return;
     }
     /* lo que acabamos de subir ya lo tenemos: no hace falta bajarlo */
+    files_assign(u->get_url, u->bare, g_get_real_time() / G_USEC_PER_SEC);
     http_cache_put(u->get_url, u->path);
     id = core_send_file(u->bare, u->get_url, u->room);
     if (!id) {
@@ -1144,6 +1157,18 @@ static void on_emoji_picked(const char *emoji, gpointer ud)
     gtk_widget_grab_focus(c->entry);
 }
 
+static void on_search_clicked(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    search_window_show(((Conv *)ud)->bare);
+}
+
+static void on_gallery_clicked(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    gallery_show(((Conv *)ud)->bare);
+}
+
 static void on_emoji_clicked(GtkButton *b, gpointer ud)
 {
     Conv *c = ud;
@@ -1203,6 +1228,31 @@ static Conv *conv_new(const char *bare)
     gtk_box_pack_start(GTK_BOX(htext), c->head_name, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(head), htext, TRUE, TRUE, 0);
+    {
+        /* buscar en este chat y galería de adjuntos */
+        static const char *gal_icons[] = { "folder-pictures", "image-x-generic", NULL };
+        GtkWidget *sb = gtk_button_new(), *gb = gtk_button_new(), *gi = NULL;
+        GtkIconTheme *t = gtk_icon_theme_get_default();
+        int k;
+        gtk_container_add(GTK_CONTAINER(sb),
+                          gtk_image_new_from_stock(GTK_STOCK_FIND, GTK_ICON_SIZE_LARGE_TOOLBAR));
+        gtk_button_set_relief(GTK_BUTTON(sb), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(sb), FALSE);
+        gtk_widget_set_tooltip_text(sb, _("Search in this chat (Ctrl+F)"));
+        g_signal_connect(sb, "clicked", G_CALLBACK(on_search_clicked), c);
+        for (k = 0; gal_icons[k] && !gi; k++)
+            if (gtk_icon_theme_has_icon(t, gal_icons[k]))
+                gi = gtk_image_new_from_icon_name(gal_icons[k], GTK_ICON_SIZE_LARGE_TOOLBAR);
+        if (!gi)
+            gi = gtk_image_new_from_stock(GTK_STOCK_DIRECTORY, GTK_ICON_SIZE_LARGE_TOOLBAR);
+        gtk_container_add(GTK_CONTAINER(gb), gi);
+        gtk_button_set_relief(GTK_BUTTON(gb), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(gb), FALSE);
+        gtk_widget_set_tooltip_text(gb, _("Images and files from this chat"));
+        g_signal_connect(gb, "clicked", G_CALLBACK(on_gallery_clicked), c);
+        gtk_box_pack_start(GTK_BOX(head), sb, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(head), gb, FALSE, FALSE, 0);
+    }
     if (c->room) {
         GtkWidget *ob = gtk_button_new_with_label(_("Options \342\226\276"));
         gtk_button_set_relief(GTK_BUTTON(ob), GTK_RELIEF_NONE);

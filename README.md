@@ -52,6 +52,16 @@ igual.
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
 
+**Buscar en el historial**
+- **Ctrl+F** busca en la conversación abierta y **Ctrl+Shift+F** en todas
+  (también desde el menú RhinoChat). Encuentra los mensajes que tienen
+  todas las palabras, sin importar mayúsculas ni tildes ("cancion"
+  encuentra "Canción"), incluidos los que llegaron cifrados con OMEMO.
+- A la izquierda, los resultados del más nuevo al más viejo, con el chat,
+  la fecha y un pedazo del mensaje. A la derecha, la conversación
+  alrededor del mensaje elegido, con los mismos globos y las palabras
+  resaltadas. "Abrir conversación" (o doble clic) lleva a ese chat.
+
 **Emojis**
 - Los emojis se ven **a color**, igual que en Conversations: RhinoChat trae
   la fuente Noto Color Emoji y la usa sólo para sí, sin instalarla en el
@@ -101,7 +111,18 @@ igual.
   avisa si el archivo supera el máximo que acepta.
 - Los adjuntos se bajan solos en grupos y de tus contactos. Los de
   desconocidos esperan un clic, porque bajarlos les revela tu dirección IP.
-  Se guardan en `~/.cache/rhinochat/files`.
+- **Una carpeta por chat**: los adjuntos (los que llegan y los que mandás)
+  se guardan en `~/RhinoChat/<dirección del contacto o del grupo>/`, con
+  la fecha adelante y el nombre original: `2026-10-03_foto-luna.jpg`. Así
+  se encuentran fácil también desde CrowFiler. La carpeta se cambia en
+  Preferencias. Al actualizar, los adjuntos bajados antes se ordenan solos
+  en sus carpetas.
+- **Galería**: el ícono de carpeta en la cabecera de cada chat abre sus
+  archivos en pestañas **Imágenes**, **Audios**, **PDF** y **Otros**,
+  agrupados por mes, del más nuevo al más viejo. Doble clic abre la
+  imagen en el visor (o el archivo con su aplicación); "Abrir carpeta" la
+  abre en CrowFiler si está instalado, o en el administrador de archivos
+  del sistema. Se actualiza sola cuando llega algo nuevo.
 
 **Administración de grupos**
 - Clic derecho sobre un participante: echar, banear (con motivo), dar o
@@ -285,6 +306,8 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 - Enter envía y Shift+Enter agrega una línea.
 - ↑ con la entrada vacía corrige el último mensaje; Esc cancela.
 - Ctrl+W cierra la pestaña.
+- Ctrl+F busca en la conversación y Ctrl+Shift+F en todas (también la
+  lupa de la cabecera).
 - Ctrl+M abre una conversación nueva, Ctrl+B agrega un contacto,
   Ctrl+G une o crea un grupo y Ctrl+P abre las preferencias.
 - En un grupo, doble clic sobre un participante lo menciona y clic derecho
@@ -298,7 +321,9 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 | `~/.local/share/rhinochat/history.db`    | historial SQLite (0600)         |
 | `~/.local/share/rhinochat/omemo.db`      | claves OMEMO (0600)             |
 | `~/.cache/rhinochat/avatars/`            | avatares (nombre = SHA-1)       |
-| `~/.cache/rhinochat/files/`              | adjuntos bajados                |
+| `~/RhinoChat/<chat>/`                    | adjuntos, una carpeta por chat o grupo |
+| `~/.cache/rhinochat/files/`              | descargas en curso              |
+| `~/.cache/rhinochat/thumbs/`             | miniaturas de la galería        |
 | `$PREFIX/share/rhinochat/fonts/`         | fuente de emojis (instalada con el programa) |
 
 Si marcás "Recordar contraseña", se guarda **sin cifrar** en `rhinochat.conf`,
