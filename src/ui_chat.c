@@ -787,7 +787,7 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel)
     {
         /* sin conversaciones: el rinoceronte y una ayuda */
         GtkWidget *img, *lbl;
-        GdkPixbuf *logo = app_logo(160);
+        GdkPixbuf *logo = app_brand_logo(160);
         W.placeholder = gtk_vbox_new(FALSE, 10);
         img = logo ? gtk_image_new_from_pixbuf(logo) : gtk_image_new();
         if (logo)

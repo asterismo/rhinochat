@@ -611,7 +611,7 @@ void dialog_about(void)
      * programas: sin botones de créditos ni de licencia */
     char *info = g_strdup_printf("%s\n%s", "Copyright © 2026 Santiago Roland Alvarez (@asterismo)",
                                  _("License: GNU GPL version 3 or later"));
-    GdkPixbuf *logo = app_logo(128);
+    GdkPixbuf *logo = app_brand_logo(128);
     gtk_show_about_dialog(GTK_WINDOW(buddy_window()),
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,

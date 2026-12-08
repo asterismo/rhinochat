@@ -84,9 +84,9 @@ void app_connect(void)
     store_account_clear(&acc);
 }
 
-/* El logo es pixel art: se carga el PNG de la grilla adecuada (16, 24, 32
-   o 48) y, si se pide más grande, se amplía por un múltiplo entero SIN
-   suavizar, para que los píxeles queden nítidos. Se busca en la carpeta
+/* El ícono: se carga el PNG del tamaño más cercano por debajo (16 a 256,
+   todos dibujados desde el SVG) y, si se pide más grande, se amplía por un
+   múltiplo entero. Se busca en la carpeta
    instalada o en "data/icons" junto al ejecutable (para probar sin instalar). */
 static char *exe_dir;
 
@@ -106,7 +106,7 @@ static GdkPixbuf *load_icon_png(int grid)
 
 GdkPixbuf *app_logo(int size)
 {
-    static const int grids[] = { 48, 32, 24, 16 };
+    static const int grids[] = { 256, 128, 64, 48, 32, 24, 22, 16 };
     GdkPixbuf *base, *out;
     int grid = 16, k;
     guint i;
@@ -124,6 +124,22 @@ GdkPixbuf *app_logo(int size)
     out = gdk_pixbuf_scale_simple(base, grid * k, grid * k, GDK_INTERP_NEAREST);
     g_object_unref(base);
     return out;
+}
+
+/* El logo de la marca (el rinoceronte grande con el globo), para el
+   Acerca de y la ventana sin conversaciones. El ícono de las ventanas es
+   otro: el globo grande con el rinoceronte chico (app_logo). */
+GdkPixbuf *app_brand_logo(int size)
+{
+    char *f = g_strdup_printf("%s/icons/hicolor/256x256/apps/rhinochat-logo.png", RHINO_DATADIR);
+    GdkPixbuf *pb;
+    if (!g_file_test(f, G_FILE_TEST_EXISTS) && exe_dir) {
+        g_free(f);
+        f = g_strdup_printf("%s/data/icons/rhinochat-logo-256.png", exe_dir);
+    }
+    pb = gdk_pixbuf_new_from_file_at_size(f, size, size, NULL);
+    g_free(f);
+    return pb ? pb : app_logo(size);
 }
 
 static void set_window_icons(void)

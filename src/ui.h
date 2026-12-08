@@ -23,7 +23,8 @@ void app_connect(void);
 void app_quit(void);
 const char *app_account_jid(void);
 char *app_default_nick(void);          /* parte local del JID (g_free) */
-GdkPixbuf *app_logo(int size);         /* el rinoceronte (nueva referencia o NULL) */
+GdkPixbuf *app_logo(int size);         /* el ícono: el globo con el rinoceronte chico */
+GdkPixbuf *app_brand_logo(int size);   /* el logo: el rinoceronte grande (nueva referencia) */
 void app_set_session_password(const char *pw);
 void app_account_saved(const char *old_jid);
 
