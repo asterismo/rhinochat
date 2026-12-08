@@ -15,18 +15,22 @@ poca memoria.
 
 ## La familia Sculptor Astro Soft
 
-Tres programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
+Cinco programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
 mismo instalador y las mismas traducciones. Andan bien en máquinas viejas y
-en Slackware 15.0 de 32 bits.
+en Slackware 15.0 de 32 bits. Los logos son del mismo juego, en estilo
+GNUstep / WindowMaker: cada animal, de perfil, con su objeto.
 
 | | Programa | Para qué |
 |---|---|---|
 | <img src="https://raw.githubusercontent.com/asterismo/lynxview/main/data/icons/hicolor/48x48/apps/lynxview.png" width="32" alt=""> | [**LynxView**](https://github.com/asterismo/lynxview) | visor de imágenes al estilo IrfanView |
 | <img src="https://raw.githubusercontent.com/asterismo/rhinochat/main/data/icons/rhinochat-48.png" width="32" alt=""> | [**RhinoChat**](https://github.com/asterismo/rhinochat) | mensajería XMPP (Jabber) al estilo Pidgin |
 | <img src="https://raw.githubusercontent.com/asterismo/pelicanmail/main/data/icons/hicolor/48x48/apps/pelicanmail.png" width="32" alt=""> | [**PelicanMail**](https://github.com/asterismo/pelicanmail) | correo al estilo Sylpheed, con OpenPGP |
+| <img src="https://raw.githubusercontent.com/asterismo/otternews/main/data/icons/hicolor/48x48/apps/otternews.png" width="32" alt=""> | [**OtterNews**](https://github.com/asterismo/otternews) | grupos de noticias (Usenet/NNTP) leídos como un foro |
+| <img src="https://raw.githubusercontent.com/asterismo/crowfiler/main/data/icons/hicolor/48x48/apps/crowfiler.png" width="32" alt=""> | [**CrowFiler**](https://github.com/asterismo/crowfiler) | archivos, a medio camino entre ROX-Filer y PCManFM |
 
-Los tres se instalan igual (`./install.sh`), se desinstalan igual
-(`./uninstall.sh`) y traen SlackBuild.
+Todos se compilan con `make`, se instalan con `make install` y traen
+SlackBuild; los que ya tienen `./install.sh` y `./uninstall.sh` los usan
+igual.
 
 ## Qué hace (versión 0.3.0)
 
@@ -293,8 +297,19 @@ primera vez, mueve solo `~/.config/corvus`, `~/.local/share/corvus` y
 `~/.cache/corvus` a sus equivalentes `rhinochat`, sin perder la cuenta, el
 historial, los grupos ni los avatares.
 
+## Ícono
+
+El logo está dibujado en `data/icons/make_icons.py`, el mismo archivo en los
+cinco programas de la familia, así todos siguen siendo del mismo juego
+(estilo GNUstep / WindowMaker: luz arriba a la izquierda, sombra suave,
+contorno fino y el animal de perfil con su objeto). Para retocarlo se edita
+ahí y se corre `make icons`, que escribe el SVG y los PNG de 16 a 256 px.
+Necesita `rsvg-convert` (librsvg, serie l de Slackware; `librsvg2-bin` en
+Debian/Ubuntu). `python3 data/icons/make_icons.py --hoja logos.png` dibuja
+los cinco juntos.
+
 ## Licencia
 
-Código: GPL-3.0 o posterior (ver `COPYING`). Logo, un rinoceronte en pixel art
-(`data/rhinochat.svg` y `data/icons/`): CC BY-SA 4.0. Es compatible con libomemo-c, que es
+Código: GPL-3.0 o posterior (ver `COPYING`). Logo, un rinoceronte en estilo GNUstep
+(`data/rhinochat.svg` y `data/icons/`, dibujados en `data/icons/make_icons.py`): CC BY-SA 4.0. Es compatible con libomemo-c, que es
 GPL-3.0.
