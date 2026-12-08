@@ -1,5 +1,5 @@
 # SOME DESCRIPTIVE TITLE.
-# Copyright (C) YEAR Sculptor Astro Soft
+# Copyright (C) YEAR Santiago Roland Alvarez (@asterismo)
 # This file is distributed under the same license as the rhinochat package.
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #

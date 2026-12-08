@@ -1,12 +1,12 @@
 # French translations for rhinochat.
-# Copyright (C) 2026 Sculptor Astro Soft
+# Copyright (C) 2026 Santiago Roland Alvarez (@asterismo)
 # This file is distributed under the same license as rhinochat.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
-"Last-Translator: Sculptor Astro Soft\n"
+"Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: French\n"
 "Language: fr\n"
 "MIME-Version: 1.0\n"
