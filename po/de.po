@@ -979,3 +979,11 @@ msgstr "_Speichern…"
 
 msgid "_Close"
 msgstr "_Schließen"
+
+#: src/ui_dialogs.c
+msgid "Developed by Santiago Roland Alvarez (@asterismo)"
+msgstr "Entwickelt von Santiago Roland Alvarez (@asterismo)"
+
+#: src/ui_dialogs.c
+msgid "License: GNU GPL version 3 or later"
+msgstr "Lizenz: GNU GPL Version 3 oder neuer"

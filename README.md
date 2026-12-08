@@ -13,25 +13,6 @@ izquierda y las conversaciones en pestañas a la derecha.
 Está pensado para Slackware 15.0 de **32 y 64 bits** y para máquinas con
 poca memoria.
 
-## La familia Sculptor Astro Soft
-
-Cinco programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
-mismo instalador y las mismas traducciones. Andan bien en máquinas viejas y
-en Slackware 15.0 de 32 bits. Los logos son del mismo juego, en estilo
-GNUstep / WindowMaker: cada animal, de perfil, con su objeto.
-
-| | Programa | Para qué |
-|---|---|---|
-| <img src="https://raw.githubusercontent.com/asterismo/lynxview/main/data/icons/hicolor/48x48/apps/lynxview.png" width="32" alt=""> | [**LynxView**](https://github.com/asterismo/lynxview) | visor de imágenes al estilo IrfanView |
-| <img src="https://raw.githubusercontent.com/asterismo/rhinochat/main/data/icons/rhinochat-48.png" width="32" alt=""> | [**RhinoChat**](https://github.com/asterismo/rhinochat) | mensajería XMPP (Jabber) al estilo Pidgin |
-| <img src="https://raw.githubusercontent.com/asterismo/pelicanmail/main/data/icons/hicolor/48x48/apps/pelicanmail.png" width="32" alt=""> | [**PelicanMail**](https://github.com/asterismo/pelicanmail) | correo al estilo Sylpheed, con OpenPGP |
-| <img src="https://raw.githubusercontent.com/asterismo/otternews/main/data/icons/hicolor/48x48/apps/otternews.png" width="32" alt=""> | [**OtterNews**](https://github.com/asterismo/otternews) | grupos de noticias (Usenet/NNTP) leídos como un foro |
-| <img src="https://raw.githubusercontent.com/asterismo/crowfiler/main/data/icons/hicolor/48x48/apps/crowfiler.png" width="32" alt=""> | [**CrowFiler**](https://github.com/asterismo/crowfiler) | archivos, a medio camino entre ROX-Filer y PCManFM |
-
-Todos se compilan con `make`, se instalan con `make install` y traen
-SlackBuild; los que ya tienen `./install.sh` y `./uninstall.sh` los usan
-igual.
-
 ## Qué hace (versión 0.3.0)
 
 **Ventana y listas**

@@ -1327,3 +1327,11 @@ msgstr ""
 #: src/viewer.c:231
 msgid "_Close"
 msgstr ""
+
+#: src/ui_dialogs.c
+msgid "Developed by Santiago Roland Alvarez (@asterismo)"
+msgstr ""
+
+#: src/ui_dialogs.c
+msgid "License: GNU GPL version 3 or later"
+msgstr ""

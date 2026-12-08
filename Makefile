@@ -26,10 +26,10 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
-      src/http.c src/media.c src/viewer.c src/family.c
+      src/http.c src/media.c src/viewer.c
 OBJ = $(SRC:.c=.o)
 HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h \
-      src/i18n.h src/family.h
+      src/i18n.h
 
 ICON_SIZES = 16 22 24 32 48 64 128 256
 LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)
