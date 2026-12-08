@@ -1,23 +1,34 @@
 #!/usr/bin/env python3
-# make_icons.py - dibuja los logos de la familia Santiago Roland Alvarez (@asterismo)
-# (LynxView, RhinoChat, PelicanMail, OtterNews, CrowFiler y OwlEdit) en
-# estilo GNUstep / WindowMaker y genera el SVG y los PNG de este programa.
+# make_icons.py - dibuja los íconos y los logos de la familia Santiago Roland
+# Alvarez (@asterismo) (LynxView, RhinoChat, PelicanMail, OtterNews,
+# CrowFiler y OwlEdit) en estilo GNUstep / WindowMaker y genera los SVG y
+# los PNG de este programa.
 #
-# Es el mismo archivo en los seis repos, así los logos siguen siendo del
-# mismo juego. Reglas comunes:
-#   - lienzo de 64x64, luz arriba a la izquierda y sombra suave abajo a la
-#     derecha; contorno fino oscuro, degradés cortos y brillos blancos;
-#   - el animal de perfil mirando a la derecha, atrás a la izquierda, y su
-#     objeto adelante, abajo a la derecha.
+# Es el mismo archivo en los seis repos, así siguen siendo del mismo juego.
+# De cada programa salen dos dibujos:
+#   - el ÍCONO (PROGRAMA.svg/.png): lo que hace el programa en grande (la
+#     carpeta, el sobre, el globo...) y el animalito chico abajo a la
+#     izquierda, asomando por el borde. Es el de la ventana, la barra de
+#     tareas, el menú y el dock de WindowMaker: ahí se tiene que entender
+#     qué programa es. De 16 a 24 px va sin el animalito (sería una mancha).
+#   - el LOGO (PROGRAMA-logo.svg/.png): el animal grande con su objeto. Va
+#     en Ayuda → Acerca de y en los README.
+# Reglas comunes: lienzo de 64x64, luz arriba a la izquierda y sombra suave
+# abajo a la derecha; contorno fino oscuro, degradés cortos y brillos
+# blancos. En el logo, el animal de perfil mirando a la derecha y su objeto
+# adelante, abajo a la derecha. En el ícono, unos 6 px de aire alrededor,
+# como los íconos GNUstep dentro de la baldosa de WindowMaker.
 #
 # Uso (desde la raíz del proyecto):  make icons
 #                               o:  python3 data/icons/make_icons.py [PROGRAMA]
 #     python3 data/icons/make_icons.py --hoja hoja.png   los seis juntos
+#                                                       (íconos y logos)
 # Necesita rsvg-convert (Slackware: librsvg, en la serie l; Debian/Ubuntu:
 # librsvg2-bin) para pasar el SVG a PNG.
 #
 # Copyright (C) 2026 Santiago Roland Alvarez (@asterismo). Logos: CC BY-SA 4.0
 import os
+import re
 
 LINE = 'stroke="#1c1c22" stroke-width="1" stroke-linejoin="round"'
 
@@ -153,9 +164,12 @@ PAGE_DEFS = (lg("paper", "#ffffff", "#dfe3e8") + lg("fold", "#e8ecf0", "#b9c0c8"
 # ---- CrowFiler: cuervo con la carpeta en el pico -----------------------
 crow_defs = (FOLDER_DEFS + rg("crow", "#5b6478", "#14161d", .35, .25, .85)
              + lg("beak", "#b8c0c9", "#4b535e"))
-crow_head = ('M9 30 C8 17 17 9 28 9 C37 9 42 15 43 22 L44 30 C43 40 36 46 30 50 '
-             'C28 55 22 58 15 58 C13 50 10 42 9 30 Z')
+# cabeza alargada con la frente que baja hacia el pico, cuello y pecho
+crow_head = ('M11 27 C10 17 17 10 26 10 C32 10 36 13 39 18 L44 30 '
+             'C41 36 37 39 34 41 C32 44 32 48 34 52 C36 56 37 59 37 62 L9 62 '
+             'C8 55 11 50 15 46 C17 42 14 37 12 33 C11 31 11 29 11 27 Z')
 crow = (f'<path d="{crow_head}" fill="url(#crow)" {LINE}/>'
+        '<path d="M14 50 C20 47 26 48 31 52" stroke="#6f7b96" stroke-width="1.1" fill="none" opacity=".6" stroke-linecap="round"/>'
         '<path d="M15 16 C20 11 28 10 33 12" stroke="#9aa6c8" stroke-width="2" fill="none" opacity=".55" stroke-linecap="round"/>'
         '<path d="M16 22 C17 18 20 15 24 14" stroke="#c9d2ee" stroke-width="1.2" fill="none" opacity=".5" stroke-linecap="round"/>'
         # pico
@@ -284,6 +298,58 @@ owl = (# penachos (las «orejas»)
 owl_sh = (f'<path d="{owl_head}"/>'
           '<rect x="36" y="36" width="21" height="25" transform="rotate(7 46.5 48.5)"/>')
 
+# ---- íconos: el objeto grande y el animalito chico ---------------------
+
+def thick(svg, width):
+    """El mismo dibujo con otro grosor de contorno (para dibujarlo achicado)."""
+    return svg.replace('stroke-width="1" stroke-linejoin', f'stroke-width="{width}" stroke-linejoin')
+
+
+def bubble_r(x, y, w, h):
+    """El globo con la puntita a la derecha (a la izquierda está el rinoceronte)."""
+    return (f'<path d="M{x + 3} {y} h{w - 6} q3 0 3 3 v{h - 6} q0 3 -3 3 h-3 l1.5 5.5 l-7 -5.5 '
+            f'h{-(w - 13)} q-3 0 -3 -3 v{-h + 6} q0 -3 3 -3 z" fill="url(#bub)" {LINE}/>'
+            + "".join(f'<circle cx="{x + w / 2 - 6 + i * 6}" cy="{y + h / 2}" r="1.7" fill="#3d6f95"/>'
+                      for i in range(3))
+            + f'<path d="M{x + 3} {y + 2} h{w - 8}" stroke="#fff" stroke-width="1" opacity=".9"/>')
+
+
+def big_object(key):
+    """(dibujo, sombra, caja x0 y0 w h): el objeto casi derecho y más cuadrado."""
+    global LINE
+    keep, LINE = LINE, LINE.replace('stroke-width="1"', 'stroke-width=".5"')   # se agranda ~2,2 veces
+    try:
+        if key == "crowfiler":
+            r = folder(0, 0, 24, 20, -2), '<rect x="-1.5" y="0" width="26" height="20"/>', (-1.5, 0, 26, 20)
+        elif key == "lynxview":
+            r = photo(0, 0, 24, 21, 2), '<rect width="24" height="21"/>', (0, 0, 24, 21)
+        elif key == "rhinochat":
+            r = bubble_r(0, 0, 25, 19), '<rect width="25" height="19" rx="3"/>', (0, 0, 25, 24)
+        elif key == "pelicanmail":
+            r = envelope(0, 0, 24, 18, -2), '<rect width="24" height="18"/>', (0, 0, 24, 18)
+        elif key == "otternews":
+            r = newspaper(0, 0, 23, 21, 2), '<rect width="25" height="23"/>', (0, 0, 25, 23)
+        elif key == "owledit":
+            r = (page(0, 0, 22, 25, 2) + pencil(24, 10, 118, 22),
+                 '<rect width="22" height="25"/>', (0, 0, 25, 25))
+        else:
+            raise SystemExit("programa desconocido: %s" % key)
+    finally:
+        LINE = keep
+    return r
+
+
+# el animal solo, sin el objeto que sostiene en el logo
+ANIMAL = {
+    "crowfiler": crow.replace(folder(37, 30, 24, 18, -10), ""),
+    "lynxview": lynx.replace(photo(35, 38, 25, 20, 8), ""),
+    "rhinochat": rhino.replace(bubble(30, 40, 28, 16), ""),
+    "pelicanmail": pel.replace(envelope(35, 30, 22, 14, -8), ""),
+    "otternews": otter.replace(newspaper(35, 38, 24, 19, 7), ""),
+    "owledit": owl.replace(page(36, 36, 21, 25, 7), "").replace(pencil(59.5, 38, 125, 23), ""),
+}
+
+
 ICONS = [
     ("lynxview", "LynxView", lynx_defs, lynx, lynx_sh),
     ("rhinochat", "RhinoChat", rhino_defs, rhino, rhino_sh),
@@ -294,10 +360,13 @@ ICONS = [
 ]
 
 APP = "rhinochat"          # el programa de este repo
-SIZES = (16, 22, 24, 32, 48, 64, 128, 256)
+SIZES = (16, 22, 24, 32, 48, 64, 128, 256)   # el ícono
+SMALL = 24                                   # hasta acá, sin el animalito
+LOGO_SIZES = (48, 64, 128, 256)              # el logo
 
 
-def svg_text(key):
+def logo_svg(key):
+    """El logo: el animal grande con su objeto (Acerca de, README)."""
     for k, _title, d, b, sh in ICONS:
         if k == key:
             return (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
@@ -308,14 +377,35 @@ def svg_text(key):
     raise SystemExit("programa desconocido: %s" % key)
 
 
-def layout(key, base):
-    """Dónde va cada archivo: RhinoChat usa data/rhinochat.svg y
-    data/icons/rhinochat-N.png; los demás, el árbol hicolor."""
-    if key == "rhinochat":
-        return (os.path.join(base, "..", key + ".svg"),
-                lambda n: os.path.join(base, "%s-%d.png" % (key, n)))
-    return (os.path.join(base, "hicolor", "scalable", "apps", key + ".svg"),
-            lambda n: os.path.join(base, "hicolor", "%dx%d" % (n, n), "apps", key + ".png"))
+def icon_svg(key, animal=True):
+    """El ícono: el objeto grande y, si animal, el animalito abajo a la izquierda."""
+    title, defs, sh = [(t, d, s) for k, t, d, _b, s in ICONS if k == key][0]
+    obj, osh, (x0, y0, w, h) = big_object(key)
+    s = min(50 / w, 47 / h)
+    big = (f'transform="translate({64 - 6 - (w + x0) * s:.2f} {5 + (47 - h * s) / 2 - y0 * s:.2f}) '
+           f'scale({s:.3f})"')
+    out = (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
+           f'<!-- {title}: ícono de Santiago Roland Alvarez (@asterismo), CC BY-SA 4.0 -->'
+           f'<defs>{COMMON}{defs}</defs>'
+           f'<g opacity=".38" filter="url(#sh)" transform="translate(2.2 2.6)"><g {big}>{osh}</g></g>'
+           f'<g {big}>{obj}</g>')
+    if animal:
+        head = re.match(r'<path d="[^"]*"/>', sh).group(0)   # la sombra, sin la del objeto
+        t = 'transform="translate(2 29) scale(.5)"'
+        out += (f'<g opacity=".45" filter="url(#sh)" transform="translate(1.4 1.6)"><g {t}>{head}</g></g>'
+                f'<g {t}>{thick(ANIMAL[key], 1.8)}</g>')
+    return out + '</svg>\n'
+
+
+def layout(name, base):
+    """Dónde va cada archivo (name: "crowfiler" o "crowfiler-logo"). RhinoChat
+    usa data/rhinochat.svg y data/icons/rhinochat-N.png; los demás, el árbol
+    hicolor."""
+    if name.startswith("rhinochat"):
+        return (os.path.join(base, "..", name + ".svg"),
+                lambda n: os.path.join(base, "%s-%d.png" % (name, n)))
+    return (os.path.join(base, "hicolor", "scalable", "apps", name + ".svg"),
+            lambda n: os.path.join(base, "hicolor", "%dx%d" % (n, n), "apps", name + ".png"))
 
 
 def render(svg_path, png_path, size):
@@ -328,27 +418,40 @@ def render(svg_path, png_path, size):
                          "en Debian/Ubuntu: sudo apt install librsvg2-bin")
 
 
+def write(path, text):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:
+        f.write(text)
+
+
 def make(key, base):
+    # el ícono; los chicos salen de un SVG sin el animalito
     svg_path, png = layout(key, base)
-    os.makedirs(os.path.dirname(svg_path), exist_ok=True)
-    with open(svg_path, "w") as f:
-        f.write(svg_text(key))
+    write(svg_path, icon_svg(key))
+    tmp = tempfile.mkdtemp()
+    small = os.path.join(tmp, key + "-chico.svg")
+    write(small, icon_svg(key, animal=False))
     for n in SIZES:
+        render(small if n <= SMALL else svg_path, png(n), n)
+    # el logo
+    svg_path, png = layout(key + "-logo", base)
+    write(svg_path, logo_svg(key))
+    for n in LOGO_SIZES:
         render(svg_path, png(n), n)
-    print("Logo de %s generado en %s" % (key, os.path.normpath(base)))
+    print("Ícono y logo de %s generados en %s" % (key, os.path.normpath(base)))
 
 
 def sheet(out):
-    """Todos juntos, a 128 px, para comparar (necesita ImageMagick)."""
+    """Todos juntos, a 128 px: arriba los íconos, abajo los logos (necesita ImageMagick)."""
     tmp = tempfile.mkdtemp()
     pngs = []
-    for k, _t, _d, _b, _s in ICONS:
-        p = os.path.join(tmp, k + ".svg")
-        with open(p, "w") as f:
-            f.write(svg_text(k))
-        render(p, os.path.join(tmp, k + ".png"), 128)
-        pngs.append(os.path.join(tmp, k + ".png"))
-    subprocess.run(["montage"] + pngs + ["-geometry", "+12+12", "-tile", "%dx" % len(pngs),
+    for fn, suf in ((icon_svg, ""), (logo_svg, "-logo")):
+        for k, _t, _d, _b, _s in ICONS:
+            p = os.path.join(tmp, k + suf + ".svg")
+            write(p, fn(k))
+            render(p, p[:-4] + ".png", 128)
+            pngs.append(p[:-4] + ".png")
+    subprocess.run(["montage"] + pngs + ["-geometry", "+12+12", "-tile", "%dx" % len(ICONS),
                                          "-background", "#e7e7e7", out], check=True)
     print("Hoja:", out)
 
