@@ -1,9 +1,15 @@
 # RhinoChat - cliente XMPP liviano (GTK2 + libstrophe)
-# Compila igual en Slackware 15 de 32 (i586/i686) y 64 bits.
+# Licencia: GPLv3 o posterior
+# Compila igual en Slackware 15.0 de 32 (i586/i686) y 64 bits, y en
+# Debian/Ubuntu. Ver README.md, o usar ./install.sh, que hace todo.
 
-PREFIX  ?= /usr
+APP      = rhinochat
+VERSION  = 0.3.0
+
+PREFIX  ?= /usr/local
 BINDIR  ?= $(PREFIX)/bin
 DATADIR ?= $(PREFIX)/share
+LOCALEDIR ?= $(DATADIR)/locale
 DESTDIR ?=
 
 CC      ?= gcc
@@ -13,53 +19,102 @@ CFLAGS  ?= -O2 -g
 ALL_CFLAGS = $(CFLAGS) -std=gnu99 -Wall -Wextra -Wno-deprecated-declarations \
            -DGLIB_VERSION_MIN_REQUIRED=GLIB_VERSION_2_66 \
            -DGLIB_VERSION_MAX_ALLOWED=GLIB_VERSION_2_66 \
-           -DRHINO_DATADIR=\"$(DATADIR)\" \
+           -DRHINO_DATADIR=\"$(DATADIR)\" -DRHINO_LOCALEDIR=\"$(LOCALEDIR)\" \
            $(shell pkg-config --cflags $(PKGS))
 ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
-
-# Si falta alguna dependencia, avisar claro antes de compilar
-# (si no, pkg-config falla entero y el error aparece en un header de GLib)
-ifeq ($(filter clean dist,$(MAKECMDGOALS)),)
-MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
-ifneq ($(strip $(MISSING)),)
-$(error Falta: $(MISSING)-- en Slackware 15 todo viene incluido salvo libstrophe, que se instala desde SlackBuilds.org (libraries/libstrophe); ver README)
-endif
-endif
 
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
       src/http.c src/media.c src/viewer.c
 OBJ = $(SRC:.c=.o)
-HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h
+HDR = src/core.h src/core_priv.h src/store.h src/ui.h src/avatar.h src/msgview.h \
+      src/i18n.h
 
-all: rhinochat
+ICON_SIZES = 16 22 24 32 48 64 128 256
+LINGUAS   := $(shell cat po/LINGUAS 2>/dev/null)
+MO         = $(foreach l,$(LINGUAS),locale/$(l)/LC_MESSAGES/$(APP).mo)
+MSGFMT    := $(shell command -v msgfmt 2>/dev/null)
 
-rhinochat: $(OBJ)
+# Si falta alguna dependencia, avisar claro antes de compilar
+# (si no, pkg-config falla entero y el error aparece en un header de GLib)
+ifeq ($(filter clean dist uninstall pot,$(MAKECMDGOALS)),)
+MISSING := $(shell for p in $(PKGS); do pkg-config --exists $$p || printf '%s ' $$p; done)
+ifneq ($(strip $(MISSING)),)
+$(error Falta: $(MISSING)-- Slackware 15.0: todo viene incluido salvo libstrophe (slackbuild/build-all.sh lo compila). Debian/Ubuntu: sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev)
+endif
+endif
+
+all: $(APP) translations
+
+$(APP): $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $(OBJ) $(ALL_LIBS)
 
 %.o: %.c $(HDR)
 	$(CC) $(ALL_CFLAGS) -c -o $@ $<
 
-install: rhinochat
-	install -Dm755 rhinochat $(DESTDIR)$(BINDIR)/rhinochat
-	install -Dm644 data/rhinochat.desktop $(DESTDIR)$(DATADIR)/applications/rhinochat.desktop
-	install -Dm644 data/rhinochat.svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/rhinochat.svg
-	for s in 16 22 24 32 48 64 128 256; do \
-	  install -Dm644 data/icons/rhinochat-$$s.png \
-	    $(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/rhinochat.png; \
+# Traducciones: po/*.po -> locale/LANG/LC_MESSAGES/rhinochat.mo
+# (sin msgfmt se compila igual, solo que en inglés)
+ifneq ($(MSGFMT),)
+translations: $(MO)
+else
+translations:
+	@echo "Aviso: no está msgfmt (paquete gettext-tools en Slackware, gettext en Debian):"
+	@echo "       RhinoChat queda solo en inglés."
+endif
+
+locale/%/LC_MESSAGES/$(APP).mo: po/%.po
+	@mkdir -p $(dir $@)
+	$(MSGFMT) --check -o $@ $<
+
+# Rehace la plantilla y actualiza los .po después de cambiar textos
+pot:
+	xgettext --from-code=UTF-8 --keyword=_ --keyword=N_ --add-comments=TRANSLATORS \
+		--package-name=$(APP) --package-version=$(VERSION) \
+		--msgid-bugs-address=https://github.com/asterismo/$(APP)/issues \
+		-o po/$(APP).pot $(SRC)
+	for l in $(LINGUAS); do msgmerge -q -U --backup=none po/$$l.po po/$(APP).pot; done
+
+install: all
+	install -Dm755 $(APP) $(DESTDIR)$(BINDIR)/$(APP)
+	install -Dm644 data/$(APP).desktop $(DESTDIR)$(DATADIR)/applications/$(APP).desktop
+	install -Dm644 data/$(APP).svg $(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP).svg
+	for s in $(ICON_SIZES); do \
+		install -Dm644 data/icons/$(APP)-$$s.png \
+			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP).png; \
 	done
+	for m in $(wildcard locale/*/LC_MESSAGES/$(APP).mo); do \
+		l=$${m#locale/}; l=$${l%%/*}; \
+		install -Dm644 $$m $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(APP).mo; \
+	done
+	if [ -z "$(DESTDIR)" ]; then \
+		gtk-update-icon-cache -q -t $(DATADIR)/icons/hicolor 2>/dev/null || true; \
+		update-desktop-database -q $(DATADIR)/applications 2>/dev/null || true; \
+	fi
+
+uninstall:
+	rm -f $(DESTDIR)$(BINDIR)/$(APP) \
+		$(DESTDIR)$(DATADIR)/applications/$(APP).desktop \
+		$(DESTDIR)$(DATADIR)/icons/hicolor/scalable/apps/$(APP).svg
+	for s in $(ICON_SIZES); do \
+		rm -f $(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP).png; \
+	done
+	for l in $(LINGUAS); do rm -f $(DESTDIR)$(LOCALEDIR)/$$l/LC_MESSAGES/$(APP).mo; done
+	if [ -z "$(DESTDIR)" ]; then \
+		gtk-update-icon-cache -q -t $(DATADIR)/icons/hicolor 2>/dev/null || true; \
+		update-desktop-database -q $(DATADIR)/applications 2>/dev/null || true; \
+	fi
 
 clean:
-	rm -f rhinochat $(OBJ)
+	rm -f $(APP) $(OBJ)
+	rm -rf locale
 
-.PHONY: all install clean
-
-VERSION = 0.2.0
 dist: clean
-	mkdir -p /tmp/rhinochat-$(VERSION)
-	cp -r Makefile README.md COPYING src data slackbuild /tmp/rhinochat-$(VERSION)/
-	tar -C /tmp -czf rhinochat-$(VERSION).tar.gz rhinochat-$(VERSION)
-	rm -rf /tmp/rhinochat-$(VERSION)
+	rm -rf /tmp/$(APP)-$(VERSION)
+	mkdir -p /tmp/$(APP)-$(VERSION)
+	cp -r Makefile README.md COPYING install.sh uninstall.sh src data po slackbuild \
+		/tmp/$(APP)-$(VERSION)/
+	tar -C /tmp -czf $(APP)-$(VERSION).tar.gz $(APP)-$(VERSION)
+	rm -rf /tmp/$(APP)-$(VERSION)
 
-.PHONY: dist
+.PHONY: all translations pot install uninstall clean dist

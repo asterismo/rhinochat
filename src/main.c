@@ -13,6 +13,7 @@
 #include "store.h"
 #include "avatar.h"
 #include "media.h"
+#include "i18n.h"
 
 static char *session_password; /* contraseña no guardada en disco */
 static char *account_jid;
@@ -72,7 +73,7 @@ void app_connect(void)
     }
     status = store_get_str("status_message");
     if (!core_connect(&acc, store_get_int("show", SHOW_AVAILABLE), status))
-        dialog_error(buddy_window(), "La cuenta configurada no es válida.");
+        dialog_error(buddy_window(), _("The configured account is not valid."));
     g_free(status);
     store_account_clear(&acc);
 }
@@ -184,9 +185,9 @@ int main(int argc, char **argv)
     static gboolean debug, version;
     static GOptionEntry entries[] = {
         { "debug", 'd', 0, G_OPTION_ARG_NONE, &debug,
-          "Mostrar el tráfico XMPP en la terminal", NULL },
+          N_("Show the XMPP traffic in the terminal"), NULL },
         { "version", 'v', 0, G_OPTION_ARG_NONE, &version,
-          "Mostrar la versión", NULL },
+          N_("Show the version"), NULL },
         { NULL, 0, 0, 0, NULL, NULL, NULL }
     };
     CoreCallbacks cb;
@@ -194,6 +195,14 @@ int main(int argc, char **argv)
     char *serr = NULL;
 
     setlocale(LC_ALL, "");
+    /* sin instalar (./rhinochat desde el código) usa las traducciones de ./locale */
+    if (g_file_test("locale/es/LC_MESSAGES/rhinochat.mo", G_FILE_TEST_EXISTS) &&
+        !g_file_test(RHINO_LOCALEDIR "/es/LC_MESSAGES/rhinochat.mo", G_FILE_TEST_EXISTS))
+        bindtextdomain(GETTEXT_PACKAGE, "locale");
+    else
+        bindtextdomain(GETTEXT_PACKAGE, RHINO_LOCALEDIR);
+    bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
+    textdomain(GETTEXT_PACKAGE);
     /* --version sin necesidad de pantalla gráfica */
     {
         int i;
@@ -203,8 +212,8 @@ int main(int argc, char **argv)
                 return 0;
             }
     }
-    if (!gtk_init_with_args(&argc, &argv, "- cliente XMPP", entries, NULL, &err)) {
-        g_printerr("%s\n", err ? err->message : "no se pudo iniciar GTK");
+    if (!gtk_init_with_args(&argc, &argv, _("- XMPP client"), entries, GETTEXT_PACKAGE, &err)) {
+        g_printerr("%s\n", err ? err->message : _("could not start GTK"));
         return 1;
     }
     if (version) {

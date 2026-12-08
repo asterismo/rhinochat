@@ -15,6 +15,7 @@
 #include "media.h"
 #include "http.h"
 #include "viewer.h"
+#include "i18n.h"
 
 #define THUMB_MAX      260            /* lado máximo de una miniatura */
 #define AUTO_IMAGE_MAX (15 << 20)     /* bajar solas imágenes de hasta 15 MB */
@@ -107,15 +108,15 @@ char *media_preview(const char *body)
     switch (k) {
     case MEDIA_IMAGE: {
         char *ext = path_ext(body);
-        r = g_strdup(ext && !strcmp(ext, "gif") ? "GIF" : "Imagen");
+        r = g_strdup(ext && !strcmp(ext, "gif") ? "GIF" : _("Image"));
         g_free(ext);
         return r;
     }
-    case MEDIA_AUDIO: return g_strdup("Audio");
-    case MEDIA_VIDEO: return g_strdup("Video");
+    case MEDIA_AUDIO: return g_strdup(_("Audio"));
+    case MEDIA_VIDEO: return g_strdup(_("Video"));
     case MEDIA_FILE:
         n = media_name(body);
-        r = g_strdup_printf("Archivo: %s", n);
+        r = g_strdup_printf(_("File: %s"), n);
         g_free(n);
         return r;
     default:
@@ -163,7 +164,7 @@ static void set_markup(GtkWidget *l, const char *fmt, ...)
 /* guardar como: copia desde la caché (bajándolo si hace falta) */
 static void save_to(const char *src, const char *url)
 {
-    GtkWidget *d = gtk_file_chooser_dialog_new("Guardar archivo", NULL,
+    GtkWidget *d = gtk_file_chooser_dialog_new(_("Save File"), NULL,
         GTK_FILE_CHOOSER_ACTION_SAVE, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
         GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     char *name = media_name(url);
@@ -179,7 +180,7 @@ static void save_to(const char *src, const char *url)
         if (!g_file_copy(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, &e)) {
             GtkWidget *m = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL,
                 GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
-                "No se pudo guardar: %s", e->message);
+                _("Could not save: %s"), e->message);
             gtk_dialog_run(GTK_DIALOG(m));
             gtk_widget_destroy(m);
             g_error_free(e);
@@ -262,11 +263,11 @@ static void context_menu(GtkWidget *w, GdkEventButton *ev)
     g_signal_connect(mi, "activate", G_CALLBACK(mi_open), w);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
     mi = gtk_image_menu_item_new_from_stock(GTK_STOCK_SAVE_AS, NULL);
-    gtk_menu_item_set_label(GTK_MENU_ITEM(mi), "_Guardar como…");
+    gtk_menu_item_set_label(GTK_MENU_ITEM(mi), _("_Save As…"));
     g_signal_connect(mi, "activate", G_CALLBACK(mi_save), w);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
     mi = gtk_image_menu_item_new_from_stock(GTK_STOCK_COPY, NULL);
-    gtk_menu_item_set_label(GTK_MENU_ITEM(mi), "Copiar el _enlace");
+    gtk_menu_item_set_label(GTK_MENU_ITEM(mi), _("Copy the _link"));
     g_signal_connect(mi, "activate", G_CALLBACK(mi_copy), w);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
     gtk_widget_show_all(m);
@@ -404,7 +405,7 @@ static void image_loaded(const char *url, const char *path,
     int w = 0, h = 0, tw, th;
 
     if (!path) {
-        char *sub = g_strdup_printf("No se pudo cargar: %s", error);
+        char *sub = g_strdup_printf(_("Could not load: %s"), error);
         replace_child(eb, card("image-missing", name, sub, NULL));
         g_free(sub);
         g_free(name);
@@ -414,7 +415,7 @@ static void image_loaded(const char *url, const char *path,
     fmt = gdk_pixbuf_get_file_info(path, &w, &h);
     if (!fmt || w <= 0 || h <= 0) {
         replace_child(eb, card("image-missing", name,
-                               "No es una imagen que se pueda mostrar", NULL));
+                               _("It is not an image that can be shown"), NULL));
         g_free(name);
         return;
     }
@@ -474,7 +475,7 @@ static gboolean on_image_download(GtkWidget *w, GdkEventButton *ev, gpointer ud)
         return on_image_click(w, ev, NULL);
     if (!g_object_get_data(G_OBJECT(w), "loading")) {
         g_object_set_data(G_OBJECT(w), "loading", GINT_TO_POINTER(1));
-        replace_child(w, card("image-x-generic", "Imagen", "Descargando…", NULL));
+        replace_child(w, card("image-x-generic", _("Image"), _("Downloading…"), NULL));
         http_fetch(w_url(w), 0, G_OBJECT(w), image_loaded, w);
     }
     return TRUE;
@@ -487,13 +488,13 @@ static GtkWidget *image_widget(const char *url, gboolean autoload)
     if (autoload || http_is_cached(url)) {
         g_object_set_data(G_OBJECT(eb), "loading", GINT_TO_POINTER(1));
         gtk_container_add(GTK_CONTAINER(eb),
-                          card("image-x-generic", name, "Cargando imagen…", NULL));
+                          card("image-x-generic", name, _("Loading image…"), NULL));
         http_fetch(url, AUTO_IMAGE_MAX, G_OBJECT(eb), image_loaded, eb);
     } else {
         gtk_container_add(GTK_CONTAINER(eb),
                           card("image-x-generic", name,
-                               "Imagen de alguien que no está en tus contactos."
-                               " Clic para verla", NULL));
+                               _("Image from someone who is not in your "
+                                 "contacts. Click to see it"), NULL));
         g_object_set_data(G_OBJECT(eb), "media-wait", GINT_TO_POINTER(MEDIA_IMAGE));
     }
     g_free(name);
@@ -533,7 +534,7 @@ static void audio_label(Audio *a, gint64 pos)
                    a->error);
     } else if (a->loading) {
         set_markup(a->lbl, "<small><span foreground=\"#707070\">%s</span></small>",
-                   "Descargando…");
+                   _("Downloading…"));
     } else {
         char *p = fmt_time(pos), *d = a->dur > 0 ? fmt_time(a->dur) : g_strdup("–:––");
         char *t = A.cur == a || pos > 0 ? g_strdup_printf("%s / %s", p, d) : g_strdup(d);
@@ -600,9 +601,9 @@ static gboolean on_bus(GstBus *bus, GstMessage *m, gpointer ud)
             if (g_error_matches(e, GST_STREAM_ERROR, GST_STREAM_ERROR_CODEC_NOT_FOUND) ||
                 g_error_matches(e, GST_CORE_ERROR, GST_CORE_ERROR_MISSING_PLUGIN) ||
                 g_error_matches(e, GST_STREAM_ERROR, GST_STREAM_ERROR_TYPE_NOT_FOUND))
-                a->error = g_strdup("Falta el decodificador (instalá gst-plugins-libav)");
+                a->error = g_strdup(_("The decoder is missing (install gst-plugins-libav)"));
             else
-                a->error = g_strdup_printf("No se puede reproducir: %s", e->message);
+                a->error = g_strdup_printf(_("Cannot play: %s"), e->message);
         }
         g_error_free(e);
         player_stop();
@@ -618,7 +619,7 @@ static void player_play(Audio *a)
         GstBus *bus;
         A.pb = gst_element_factory_make("playbin", "rhinochat-audio");
         if (!A.pb) {
-            a->error = g_strdup("GStreamer no tiene playbin (gst-plugins-base)");
+            a->error = g_strdup(_("GStreamer has no playbin (gst-plugins-base)"));
             audio_label(a, 0);
             return;
         }
@@ -721,7 +722,7 @@ static void audio_ready(const char *url, const char *path, const char *error,
     a->loading = FALSE;
     if (!path) {
         g_free(a->error);
-        a->error = g_strdup_printf("No se pudo bajar: %s", error);
+        a->error = g_strdup_printf(_("Could not download: %s"), error);
         audio_label(a, 0);
         return;
     }
@@ -799,7 +800,7 @@ static GtkWidget *audio_widget(const char *url, gboolean autoload)
     a->icon = gtk_image_new();
     audio_set_icon(a, FALSE);
     gtk_container_add(GTK_CONTAINER(a->btn), a->icon);
-    gtk_widget_set_tooltip_text(a->btn, "Escuchar");
+    gtk_widget_set_tooltip_text(a->btn, _("Play"));
     g_signal_connect(a->btn, "clicked", G_CALLBACK(on_audio_btn), a);
     gtk_box_pack_start(GTK_BOX(hb), a->btn, FALSE, FALSE, 0);
 
@@ -844,7 +845,8 @@ static void file_fetched(const char *url, const char *path, const char *error,
     }
     {
         char *sz = fmt_size(file_size(path));
-        set_markup(sub, "<small><span foreground=\"#707070\">%s · clic para abrir</span></small>",
+        set_markup(sub, _("<small><span foreground=\"#707070\">%s · click "
+                          "to open</span></small>"),
                    sz);
         g_free(sz);
     }
@@ -868,7 +870,7 @@ static gboolean on_file_click(GtkWidget *w, GdkEventButton *ev, gpointer ud)
         } else if (!g_object_get_data(G_OBJECT(w), "loading")) {
             GtkWidget *sub = g_object_get_data(G_OBJECT(w), "sub");
             set_markup(sub, "<small><span foreground=\"#707070\">%s</span></small>",
-                       "Descargando…");
+                       _("Downloading…"));
             g_object_set_data(G_OBJECT(w), "loading", GINT_TO_POINTER(1));
             g_object_set_data(G_OBJECT(w), "open", GINT_TO_POINTER(1));
             http_fetch(w_url(w), 0, G_OBJECT(w), file_fetched, w);
@@ -885,12 +887,12 @@ static GtkWidget *file_widget(const char *url, MediaKind k)
     char *subtxt;
     if (g_file_test(path, G_FILE_TEST_IS_REGULAR)) {
         char *sz = fmt_size(file_size(path));
-        subtxt = g_strdup_printf("%s · clic para abrir", sz);
+        subtxt = g_strdup_printf(_("%s · click to open"), sz);
         g_object_set_data_full(G_OBJECT(eb), "path", g_strdup(path), g_free);
         g_free(sz);
     } else {
-        subtxt = g_strdup(k == MEDIA_VIDEO ? "Video · clic para bajarlo y verlo"
-                                           : "Clic para bajarlo y abrirlo");
+        subtxt = g_strdup(k == MEDIA_VIDEO ? _("Video · click to download and watch it")
+                                           : _("Click to download and open it"));
     }
     gtk_container_add(GTK_CONTAINER(eb),
                       card(k == MEDIA_VIDEO ? "video-x-generic"

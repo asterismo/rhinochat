@@ -18,6 +18,7 @@
 #include "store.h"
 #include "avatar.h"
 #include "media.h"
+#include "i18n.h"
 
 enum {
     COL_ICON,
@@ -34,7 +35,7 @@ enum { R_ICON, R_MARKUP, R_JID, R_TIME, R_NCOLS };
 
 #define RECENT_MAX 60
 
-#define DEFAULT_GROUP "Contactos"
+#define DEFAULT_GROUP N_("Contacts")
 
 typedef struct {
     char *bare, *name, *group, *sub;
@@ -184,7 +185,7 @@ static void update_row(Contact *c)
         second = g_markup_escape_text(one, -1);
         g_free(one);
     } else if (c->sub && (!strcmp(c->sub, "none") || !strcmp(c->sub, "from"))) {
-        second = g_strdup("esperando autorización");
+        second = g_strdup(_("waiting for authorization"));
     } else if (show != SHOW_AVAILABLE) {
         second = g_strdup(core_show_label(show));
     }
@@ -260,7 +261,7 @@ void buddy_roster_item(const char *bare, const char *name,
                        const char *group, const char *sub)
 {
     Contact *c = g_hash_table_lookup(B.contacts, bare);
-    const char *grp = (group && *group) ? group : DEFAULT_GROUP;
+    const char *grp = (group && *group) ? group : _(DEFAULT_GROUP);
     int unread = 0;
 
     if (c && g_strcmp0(c->group, grp)) {
@@ -367,7 +368,7 @@ void groups_update(const char *room)
     name = name_markup(groups_name(room), r->unread);
     subj = core_muc_subject(room);
     if (!core_muc_joined(room))
-        second = g_strdup("no estás dentro");
+        second = g_strdup(_("you are not in"));
     else if (subj && *subj) {
         char *one = g_strdup(subj), *nl = strchr(one, '\n');
         if (nl)
@@ -375,8 +376,8 @@ void groups_update(const char *room)
         second = g_markup_escape_text(one, -1);
         g_free(one);
     } else
-        second = g_strdup_printf("%d participante%s", core_muc_count(room),
-                                 core_muc_count(room) == 1 ? "" : "s");
+        second = g_strdup_printf(ngettext("%d participant", "%d participants",
+                                          core_muc_count(room)), core_muc_count(room));
     markup = g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
                              name, second);
     sortname = g_utf8_casefold(groups_name(room), -1);
@@ -486,16 +487,16 @@ static void update_tab_labels(void)
     g_hash_table_iter_init(&it, B.rooms);
     while (g_hash_table_iter_next(&it, &k, &v))
         ng += ((Room *)v)->unread ? 1 : 0;
-    m = nc ? g_strdup_printf("<b>Contactos (%d)</b>", nc) : g_strdup("Contactos");
+    m = nc ? g_strdup_printf(_("<b>Contacts (%d)</b>"), nc) : g_strdup(_("Contacts"));
     gtk_label_set_markup(GTK_LABEL(B.tab_contacts), m);
     g_free(m);
-    m = ng ? g_strdup_printf("<b>Grupos (%d)</b>", ng) : g_strdup("Grupos");
+    m = ng ? g_strdup_printf(_("<b>Groups (%d)</b>"), ng) : g_strdup(_("Groups"));
     gtk_label_set_markup(GTK_LABEL(B.tab_groups), m);
     g_free(m);
     {
         int nr = g_hash_table_size(B.unread);
-        m = nr ? g_strdup_printf("<b>Recientes (%d)</b>", nr)
-               : g_strdup("Recientes");
+        m = nr ? g_strdup_printf(_("<b>Recent (%d)</b>"), nr)
+               : g_strdup(_("Recent"));
         gtk_label_set_markup(GTK_LABEL(B.tab_recent), m);
         g_free(m);
     }
@@ -539,15 +540,13 @@ static char *recent_time(gint64 ts)
     GDateTime *now = g_date_time_new_now_local();
     int d = g_date_time_get_year(dt) * 400 + g_date_time_get_day_of_year(dt);
     int t = g_date_time_get_year(now) * 400 + g_date_time_get_day_of_year(now);
-    static const char *const dias[] = { "", "lun", "mar", "mié", "jue",
-                                        "vie", "sáb", "dom" };
     char *r;
     if (d == t)
         r = g_date_time_format(dt, "%H:%M");
     else if (d == t - 1)
-        r = g_strdup("ayer");
+        r = g_strdup(_("yesterday"));
     else if (t - d < 7 && t > d)
-        r = g_strdup(dias[g_date_time_get_day_of_week(dt)]);
+        r = g_date_time_format(dt, "%a");      /* día abreviado, en el idioma del sistema */
     else
         r = g_date_time_format(dt, "%d/%m/%y");
     g_date_time_unref(dt);
@@ -579,7 +578,7 @@ static void recent_row(const char *peer, gint64 ts, const char *sender,
         who = g_strdup_printf("* %s %s", outgoing ? "vos" :
                               (sender && *sender ? sender : dname), one + 4);
     else if (outgoing)
-        who = g_strdup_printf("Vos: %s", one);
+        who = g_strdup_printf(_("You: %s"), one);
     else if (room && sender && *sender)
         who = g_strdup_printf("%s: %s", sender, one);
     else
@@ -779,9 +778,9 @@ static void ctx_remove(GtkMenuItem *mi, gpointer ud)
     (void)ud;
     d = gtk_message_dialog_new(GTK_WINDOW(B.win), GTK_DIALOG_MODAL,
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_YES_NO,
-                               "¿Quitar a %s de la lista de contactos?", jid);
+                               _("Remove %s from the contact list?"), jid);
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "También se cancelará la suscripción de presencia en ambos sentidos.");
+        _("The presence subscription will also be cancelled both ways."));
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_YES)
         core_roster_remove(jid);
     gtk_widget_destroy(d);
@@ -864,10 +863,10 @@ static gboolean popup_for(GtkWidget *w, GdkEventButton *ev, GtkTreeModel *m,
     menu = gtk_menu_new();
     g_object_set_data_full(G_OBJECT(menu), "jid", jid, g_free);
     {
-        menu_item(menu, GTK_STOCK_EDIT, "_Enviar mensaje", G_CALLBACK(ctx_message), TRUE);
-        menu_item(menu, GTK_STOCK_INFO, "_Ver información", G_CALLBACK(ctx_info), online);
+        menu_item(menu, GTK_STOCK_EDIT, _("_Send Message"), G_CALLBACK(ctx_message), TRUE);
+        menu_item(menu, GTK_STOCK_INFO, _("Show _Information"), G_CALLBACK(ctx_info), online);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-        menu_item(menu, GTK_STOCK_REMOVE, "_Quitar contacto", G_CALLBACK(ctx_remove), online);
+        menu_item(menu, GTK_STOCK_REMOVE, _("_Remove Contact"), G_CALLBACK(ctx_remove), online);
     }
     gtk_widget_show_all(menu);
     g_signal_connect(menu, "deactivate", G_CALLBACK(menu_destroy_later), NULL);
@@ -996,7 +995,7 @@ void buddy_state_changed(CoreState st, const char *error)
     gpointer k, v;
     switch (st) {
     case CORE_CONNECTING:
-        markup = g_strdup("<i>Conectando…</i>");
+        markup = g_strdup(_("<i>Connecting…</i>"));
         break;
     case CORE_CONNECTED:
         set_combo(store_get_int("show", SHOW_AVAILABLE));
@@ -1080,31 +1079,31 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     GtkWidget *bar = gtk_menu_bar_new(), *menu, *mi;
 
     menu = submenu(bar, "_RhinoChat");
-    add_item(menu, GTK_STOCK_DIALOG_AUTHENTICATION, "_Cuenta…",
+    add_item(menu, GTK_STOCK_DIALOG_AUTHENTICATION, _("_Account…"),
              G_CALLBACK(m_account), NULL, 0, 0);
-    add_item(menu, GTK_STOCK_PREFERENCES, "_Preferencias…",
+    add_item(menu, GTK_STOCK_PREFERENCES, _("_Preferences…"),
              G_CALLBACK(m_prefs), ag, GDK_p, GDK_CONTROL_MASK);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-    add_item(menu, GTK_STOCK_QUIT, "_Salir", G_CALLBACK(m_quit),
+    add_item(menu, GTK_STOCK_QUIT, _("_Quit"), G_CALLBACK(m_quit),
              ag, GDK_q, GDK_CONTROL_MASK);
 
-    menu = submenu(bar, "C_ontactos");
-    B.mi_newmsg = add_item(menu, GTK_STOCK_EDIT, "_Nuevo mensaje…",
+    menu = submenu(bar, _("C_ontacts"));
+    B.mi_newmsg = add_item(menu, GTK_STOCK_EDIT, _("_New Message…"),
                            G_CALLBACK(m_newmsg), ag, GDK_m, GDK_CONTROL_MASK);
-    B.mi_add = add_item(menu, GTK_STOCK_ADD, "_Agregar contacto…",
+    B.mi_add = add_item(menu, GTK_STOCK_ADD, _("_Add Contact…"),
                         G_CALLBACK(m_add), ag, GDK_b, GDK_CONTROL_MASK);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-    mi = gtk_check_menu_item_new_with_mnemonic("Mostrar contactos _desconectados");
+    mi = gtk_check_menu_item_new_with_mnemonic(_("Show _Offline Contacts"));
     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), B.show_offline);
     g_signal_connect(mi, "toggled", G_CALLBACK(m_offline), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
 
-    menu = submenu(bar, "_Grupos");
-    B.mi_join = add_item(menu, GTK_STOCK_ADD, "_Unirse o crear un grupo…",
+    menu = submenu(bar, _("_Groups"));
+    B.mi_join = add_item(menu, GTK_STOCK_ADD, _("_Join or Create a Group…"),
                          G_CALLBACK(m_join), ag, GDK_g, GDK_CONTROL_MASK);
 
-    menu = submenu(bar, "Ay_uda");
-    add_item(menu, GTK_STOCK_ABOUT, "_Acerca de", G_CALLBACK(m_about),
+    menu = submenu(bar, _("_Help"));
+    add_item(menu, GTK_STOCK_ABOUT, _("_About"), G_CALLBACK(m_about),
              NULL, 0, 0);
     return bar;
 }
@@ -1189,7 +1188,7 @@ static GtkWidget *build_groups(void)
     g_signal_connect(B.rtree, "row-activated", G_CALLBACK(on_room_activated), NULL);
     g_signal_connect(B.rtree, "button-press-event", G_CALLBACK(on_room_press), NULL);
     gtk_box_pack_start(GTK_BOX(vb), scrolled(B.rtree), TRUE, TRUE, 0);
-    btn = gtk_button_new_with_mnemonic("_Unirse o crear un grupo…");
+    btn = gtk_button_new_with_mnemonic(_("_Join or Create a Group…"));
     gtk_button_set_image(GTK_BUTTON(btn),
         gtk_image_new_from_stock(GTK_STOCK_ADD, GTK_ICON_SIZE_BUTTON));
     g_signal_connect(btn, "clicked", G_CALLBACK(b_join), NULL);
@@ -1266,9 +1265,9 @@ GtkWidget *buddy_window_create(void)
 
     /* pestañas Contactos / Grupos / Recientes */
     B.side_nb = gtk_notebook_new();
-    B.tab_contacts = gtk_label_new("Contactos");
-    B.tab_groups = gtk_label_new("Grupos");
-    B.tab_recent = gtk_label_new("Recientes");
+    B.tab_contacts = gtk_label_new(_("Contacts"));
+    B.tab_groups = gtk_label_new(_("Groups"));
+    B.tab_recent = gtk_label_new(_("Recent"));
     gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_contacts(),
                              B.tab_contacts);
     gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_groups(),
@@ -1327,7 +1326,7 @@ GtkWidget *buddy_window_create(void)
         gtk_entry_set_text(GTK_ENTRY(B.status_entry), msg);
     g_free(msg);
     gtk_widget_set_tooltip_text(B.status_entry,
-        "Mensaje de estado (Enter para aplicar)");
+        _("Status message (Enter to apply)"));
     g_signal_connect(B.status_entry, "activate",
                      G_CALLBACK(on_status_entry_activate), NULL);
     gtk_box_pack_start(GTK_BOX(bottom), B.status_entry, FALSE, FALSE, 0);

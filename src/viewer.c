@@ -9,6 +9,7 @@
 #include <gdk/gdkkeysyms.h>
 #include "viewer.h"
 #include "media.h"
+#include "i18n.h"
 
 typedef struct {
     GtkWidget *win, *area;
@@ -83,7 +84,7 @@ static gboolean anim_tick(gpointer ud)
 
 static void do_save(Viewer *v)
 {
-    GtkWidget *d = gtk_file_chooser_dialog_new("Guardar imagen",
+    GtkWidget *d = gtk_file_chooser_dialog_new(_("Save Image"),
         GTK_WINDOW(v->win), GTK_FILE_CHOOSER_ACTION_SAVE,
         GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
         GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
@@ -100,7 +101,7 @@ static void do_save(Viewer *v)
         if (!g_file_copy(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, &e)) {
             GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(v->win),
                 GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
-                "No se pudo guardar: %s", e->message);
+                _("Could not save: %s"), e->message);
             gtk_dialog_run(GTK_DIALOG(m));
             gtk_widget_destroy(m);
             g_error_free(e);
@@ -222,12 +223,12 @@ gboolean viewer_show(GtkWindow *parent, const char *path, const char *url)
     gtk_misc_set_alignment(GTK_MISC(info), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(bar), info, TRUE, TRUE, 4);
     b = gtk_button_new_from_stock(GTK_STOCK_SAVE_AS);
-    gtk_button_set_label(GTK_BUTTON(b), "_Guardar…");
+    gtk_button_set_label(GTK_BUTTON(b), _("_Save…"));
     gtk_button_set_use_underline(GTK_BUTTON(b), TRUE);
     g_signal_connect(b, "clicked", G_CALLBACK(on_save), v);
     gtk_box_pack_start(GTK_BOX(bar), b, FALSE, FALSE, 0);
     b = gtk_button_new_from_stock(GTK_STOCK_CLOSE);
-    gtk_button_set_label(GTK_BUTTON(b), "_Cerrar");
+    gtk_button_set_label(GTK_BUTTON(b), _("_Close"));
     gtk_button_set_use_underline(GTK_BUTTON(b), TRUE);
     g_signal_connect(b, "clicked", G_CALLBACK(on_close), v);
     gtk_box_pack_start(GTK_BOX(bar), b, FALSE, FALSE, 0);

@@ -10,6 +10,7 @@
 #include <glib/gstdio.h>
 #include <curl/curl.h>
 #include "http.h"
+#include "i18n.h"
 
 #define USER_AGENT "RhinoChat/0.3 (+https://github.com/asterismo/rhinochat)"
 
@@ -190,14 +191,14 @@ static int on_progress(void *ud, curl_off_t dltotal, curl_off_t dlnow,
 static const char *http_reason(long code, gboolean put)
 {
     if (put)
-        return code == 413 ? "el archivo es demasiado grande para el servidor"
-             : code == 401 || code == 403 ? "el servidor rechazó la subida"
+        return code == 413 ? _("the file is too big for the server")
+             : code == 401 || code == 403 ? _("the server rejected the upload")
              : NULL;
     switch (code) {
-    case 403: return "acceso denegado";
-    case 404: return "el archivo ya no está en el servidor";
-    case 410: return "el archivo expiró";
-    case 413: return "el archivo es demasiado grande para el servidor";
+    case 403: return _("access denied");
+    case 404: return _("the file is no longer on the server");
+    case 410: return _("the file has expired");
+    case 413: return _("the file is too big for the server");
     default:  return NULL;
     }
 }
@@ -237,7 +238,7 @@ static gpointer job_thread(gpointer p)
     if (j->put) {
         j->fp = g_fopen(j->file, "rb");
         if (!j->fp) {
-            j->error = g_strdup("no se pudo leer el archivo");
+            j->error = g_strdup(_("could not read the file"));
             goto out;
         }
         fseek(j->fp, 0, SEEK_END);
@@ -256,7 +257,7 @@ static gpointer job_thread(gpointer p)
     } else {
         j->fp = g_fopen(j->tmp, "wb");
         if (!j->fp) {
-            j->error = g_strdup("no se pudo escribir en la caché");
+            j->error = g_strdup(_("could not write to the cache"));
             goto out;
         }
         curl_easy_setopt(c, CURLOPT_FOLLOWLOCATION, 1L);
@@ -274,13 +275,13 @@ static gpointer job_thread(gpointer p)
         j->error = g_strdup("cancelado");
     else if (rc == CURLE_FILESIZE_EXCEEDED ||
              (rc == CURLE_WRITE_ERROR && j->max_bytes > 0 && j->got > j->max_bytes))
-        j->error = g_strdup("el archivo es demasiado grande para bajarlo solo");
+        j->error = g_strdup(_("the file is too big to download automatically"));
     else if (rc != CURLE_OK)
         j->error = g_strdup(*errbuf ? errbuf : curl_easy_strerror(rc));
     else if (code >= 400) {
         const char *why = http_reason(code, j->put);
         j->error = why ? g_strdup(why)
-                       : g_strdup_printf("el servidor respondió %ld", code);
+                       : g_strdup_printf(_("the server answered %ld"), code);
     }
 out:
     if (j->fp)
@@ -292,7 +293,7 @@ out:
         } else {
             char *dst = http_cache_path(j->url);
             if (g_rename(j->tmp, dst) != 0)
-                j->error = g_strdup("no se pudo guardar en la caché");
+                j->error = g_strdup(_("could not save to the cache"));
             g_free(dst);
         }
     }
@@ -339,7 +340,7 @@ static void start(HttpJob *j)
     if (t) {
         g_thread_unref(t);
     } else {
-        j->error = g_strdup("no se pudo iniciar la transferencia");
+        j->error = g_strdup(_("could not start the transfer"));
         g_idle_add(job_done_idle, j);
     }
 }

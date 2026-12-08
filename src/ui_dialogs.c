@@ -11,6 +11,7 @@
 #include "ui.h"
 #include "store.h"
 #include "msgview.h"
+#include "i18n.h"
 
 
 /* ------------------------------------------------------------------ */
@@ -94,27 +95,27 @@ void dialog_account(gboolean connect_after)
         remember = TRUE;
     old_jid = g_strdup(acc.jid);
 
-    d = new_dialog("Cuenta XMPP", connect_after ? "_Conectar" : GTK_STOCK_SAVE);
+    d = new_dialog(_("XMPP Account"), connect_after ? _("_Connect") : GTK_STOCK_SAVE);
     t = new_table(5);
-    e_jid = table_row(t, 0, "_Dirección (JID):", activating_entry());
-    e_pw = table_row(t, 1, "_Contraseña:", activating_entry());
+    e_jid = table_row(t, 0, _("_Address (JID):"), activating_entry());
+    e_pw = table_row(t, 1, _("_Password:"), activating_entry());
     gtk_entry_set_visibility(GTK_ENTRY(e_pw), FALSE);
-    c_rem = gtk_check_button_new_with_mnemonic("_Recordar contraseña");
+    c_rem = gtk_check_button_new_with_mnemonic(_("_Remember password"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c_rem), remember);
     gtk_widget_set_tooltip_text(c_rem,
-        "Se guarda en ~/.config/rhinochat/rhinochat.conf con permisos 0600 "
-        "(sin cifrar).");
+        _("It is stored in ~/.config/rhinochat/rhinochat.conf with "
+          "permissions 0600 (not encrypted)."));
     gtk_table_attach(GTK_TABLE(t), c_rem, 1, 2, 2, 3, GTK_FILL, GTK_FILL, 0, 0);
-    e_res = table_row(t, 3, "Re_curso:", activating_entry());
+    e_res = table_row(t, 3, _("Re_source:"), activating_entry());
 
-    exp = gtk_expander_new_with_mnemonic("_Avanzado");
+    exp = gtk_expander_new_with_mnemonic(_("_Advanced"));
     t2 = new_table(2);
-    e_host = table_row(t2, 0, "_Servidor:", activating_entry());
+    e_host = table_row(t2, 0, _("_Server:"), activating_entry());
     gtk_widget_set_tooltip_text(e_host,
-        "Dejar vacío para usar los registros DNS SRV del dominio");
-    s_port = table_row(t2, 1, "_Puerto:",
+        _("Leave empty to use the domain's DNS SRV records"));
+    s_port = table_row(t2, 1, _("_Port:"),
                        gtk_spin_button_new_with_range(0, 65535, 1));
-    gtk_widget_set_tooltip_text(s_port, "0 = puerto por defecto (5222)");
+    gtk_widget_set_tooltip_text(s_port, _("0 = default port (5222)"));
     gtk_container_add(GTK_CONTAINER(exp), t2);
     gtk_table_attach(GTK_TABLE(t), exp, 0, 2, 4, 5, GTK_FILL, GTK_FILL, 0, 0);
 
@@ -136,7 +137,7 @@ void dialog_account(gboolean connect_after)
         if (!valid_jid(j)) {
             GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(d), GTK_DIALOG_MODAL,
                 GTK_MESSAGE_WARNING, GTK_BUTTONS_OK,
-                "La dirección debe tener la forma usuario@servidor");
+                _("The address must look like user@server"));
             gtk_dialog_run(GTK_DIALOG(m));
             gtk_widget_destroy(m);
             g_free(j);
@@ -171,15 +172,15 @@ void dialog_password(void)
     GtkWidget *d, *t, *l, *e;
     char *txt;
     store_load_account(&acc, NULL);
-    d = new_dialog("Contraseña", "_Conectar");
+    d = new_dialog(_("Password"), _("_Connect"));
     t = new_table(2);
-    txt = g_strdup_printf("Ingresá la contraseña de <b>%s</b>",
+    txt = g_strdup_printf(_("Enter the password for <b>%s</b>"),
                           acc.jid ? acc.jid : "");
     l = gtk_label_new(NULL);
     gtk_label_set_markup(GTK_LABEL(l), txt);
     g_free(txt);
     gtk_table_attach(GTK_TABLE(t), l, 0, 2, 0, 1, GTK_FILL, GTK_FILL, 0, 0);
-    e = table_row(t, 1, "_Contraseña:", activating_entry());
+    e = table_row(t, 1, _("_Password:"), activating_entry());
     gtk_entry_set_visibility(GTK_ENTRY(e), FALSE);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
     gtk_widget_show_all(d);
@@ -200,11 +201,11 @@ void dialog_password(void)
 
 void dialog_add_contact(const char *prefill_jid)
 {
-    GtkWidget *d = new_dialog("Agregar contacto", GTK_STOCK_ADD);
+    GtkWidget *d = new_dialog(_("Add Contact"), GTK_STOCK_ADD);
     GtkWidget *t = new_table(3);
-    GtkWidget *e_jid = table_row(t, 0, "_Dirección (JID):", activating_entry());
-    GtkWidget *e_name = table_row(t, 1, "_Alias (opcional):", activating_entry());
-    GtkWidget *e_grp = table_row(t, 2, "_Grupo (opcional):", activating_entry());
+    GtkWidget *e_jid = table_row(t, 0, _("_Address (JID):"), activating_entry());
+    GtkWidget *e_name = table_row(t, 1, _("_Alias (optional):"), activating_entry());
+    GtkWidget *e_grp = table_row(t, 2, _("_Group (optional):"), activating_entry());
     if (prefill_jid)
         gtk_entry_set_text(GTK_ENTRY(e_jid), prefill_jid);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
@@ -226,9 +227,9 @@ void dialog_add_contact(const char *prefill_jid)
 
 void dialog_new_message(void)
 {
-    GtkWidget *d = new_dialog("Nuevo mensaje", "_Abrir conversación");
+    GtkWidget *d = new_dialog(_("New Message"), _("_Open Conversation"));
     GtkWidget *t = new_table(1);
-    GtkWidget *e = table_row(t, 0, "_Para (JID):", activating_entry());
+    GtkWidget *e = table_row(t, 0, _("_To (JID):"), activating_entry());
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
     gtk_widget_show_all(d);
     while (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
@@ -249,12 +250,12 @@ void dialog_new_message(void)
 
 void dialog_join_group(const char *prefill_room)
 {
-    GtkWidget *d = new_dialog("Unirse o crear un grupo", "_Entrar");
+    GtkWidget *d = new_dialog(_("Join or Create a Group"), _("_Join"));
     GtkWidget *t = new_table(6), *hint, *c_auto;
-    GtkWidget *e_room = table_row(t, 0, "_Grupo:", activating_entry());
-    GtkWidget *e_nick = table_row(t, 1, "_Tu apodo:", activating_entry());
-    GtkWidget *e_name = table_row(t, 2, "_Nombre en la lista:", activating_entry());
-    GtkWidget *e_pw = table_row(t, 3, "_Contraseña:", activating_entry());
+    GtkWidget *e_room = table_row(t, 0, _("_Group:"), activating_entry());
+    GtkWidget *e_nick = table_row(t, 1, _("_Your nickname:"), activating_entry());
+    GtkWidget *e_name = table_row(t, 2, _("_Name in the list:"), activating_entry());
+    GtkWidget *e_pw = table_row(t, 3, _("_Password:"), activating_entry());
     char *def = app_default_nick(), *domain = NULL, *tip;
     const char *acc = app_account_jid();
 
@@ -264,18 +265,17 @@ void dialog_join_group(const char *prefill_room)
     gtk_entry_set_text(GTK_ENTRY(e_nick), def);
     if (prefill_room)
         gtk_entry_set_text(GTK_ENTRY(e_room), prefill_room);
-    tip = g_strdup_printf("Dirección completa (sala@%s) o sólo el nombre de "
-                          "la sala para usar %s", domain ? domain : "servidor",
-                          domain ? domain : "el servidor de grupos de tu cuenta");
+    tip = g_strdup_printf(_("Full address (room@%s) or just the room name to use %s"), domain ? domain : _("server"),
+                          domain ? domain : _("the group server of your account"));
     gtk_widget_set_tooltip_text(e_room, tip);
     g_free(tip);
-    gtk_widget_set_tooltip_text(e_pw, "Sólo si el grupo tiene contraseña");
-    c_auto = gtk_check_button_new_with_mnemonic("Entrar _automáticamente al conectar");
+    gtk_widget_set_tooltip_text(e_pw, _("Only if the group has a password"));
+    c_auto = gtk_check_button_new_with_mnemonic(_("Join _automatically when connecting"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c_auto), TRUE);
     gtk_table_attach(GTK_TABLE(t), c_auto, 1, 2, 4, 5, GTK_FILL, GTK_FILL, 0, 0);
     hint = gtk_label_new(NULL);
     gtk_label_set_markup(GTK_LABEL(hint),
-        "<small>Si el grupo no existe, se crea y quedás como dueño.</small>");
+        _("<small>If the group does not exist, it is created and you become its owner.</small>"));
     gtk_misc_set_alignment(GTK_MISC(hint), 0, 0.5);
     gtk_table_attach(GTK_TABLE(t), hint, 1, 2, 5, 6, GTK_FILL, GTK_FILL, 0, 0);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
@@ -387,35 +387,35 @@ void dialog_prefs(void)
     int mode = store_get_int("bg_mode", 0);
     char *img;
 
-    d = gtk_dialog_new_with_buttons("Preferencias", GTK_WINDOW(buddy_window()),
+    d = gtk_dialog_new_with_buttons(_("Preferences"), GTK_WINDOW(buddy_window()),
         GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT | GTK_DIALOG_NO_SEPARATOR,
         GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
     vb = gtk_vbox_new(FALSE, 10);
     gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
 
-    frame = gtk_frame_new("Fondo de las conversaciones");
+    frame = gtk_frame_new(_("Conversation background"));
     t = gtk_table_new(4, 2, FALSE);
     gtk_container_set_border_width(GTK_CONTAINER(t), 8);
     gtk_table_set_row_spacings(GTK_TABLE(t), 6);
     gtk_table_set_col_spacings(GTK_TABLE(t), 8);
-    p.r_def = gtk_radio_button_new_with_mnemonic(NULL, "_Predeterminado (el gris del tema)");
+    p.r_def = gtk_radio_button_new_with_mnemonic(NULL, _("_Default (the theme's gray)"));
     p.r_color = gtk_radio_button_new_with_mnemonic_from_widget(
-        GTK_RADIO_BUTTON(p.r_def), "_Color:");
+        GTK_RADIO_BUTTON(p.r_def), _("_Color:"));
     p.r_img = gtk_radio_button_new_with_mnemonic_from_widget(
-        GTK_RADIO_BUTTON(p.r_def), "_Imagen:");
+        GTK_RADIO_BUTTON(p.r_def), _("_Image:"));
     p.color = gtk_color_button_new();
     set_color_button(p.color, "bg_color", MSGVIEW_DEFAULT_BG);
-    p.file = gtk_file_chooser_button_new("Elegir imagen de fondo",
+    p.file = gtk_file_chooser_button_new(_("Choose a background image"),
                                          GTK_FILE_CHOOSER_ACTION_OPEN);
     ff = gtk_file_filter_new();
-    gtk_file_filter_set_name(ff, "Imágenes");
+    gtk_file_filter_set_name(ff, _("Images"));
     gtk_file_filter_add_pixbuf_formats(ff);
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(p.file), ff);
     img = store_get_str("bg_image");
     if (img)
         gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(p.file), img);
     g_free(img);
-    p.tile = gtk_check_button_new_with_mnemonic("Repetir en _mosaico (en lugar de ajustar)");
+    p.tile = gtk_check_button_new_with_mnemonic(_("_Tile it (instead of scaling)"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(p.tile), store_get_int("bg_tile", 0));
     gtk_table_attach(GTK_TABLE(t), p.r_def, 0, 2, 0, 1, GTK_FILL, GTK_FILL, 0, 0);
     gtk_table_attach(GTK_TABLE(t), p.r_color, 0, 1, 1, 2, GTK_FILL, GTK_FILL, 0, 0);
@@ -426,30 +426,31 @@ void dialog_prefs(void)
     gtk_container_add(GTK_CONTAINER(frame), t);
     gtk_box_pack_start(GTK_BOX(vb), frame, FALSE, FALSE, 0);
 
-    frame = gtk_frame_new("Globos");
+    frame = gtk_frame_new(_("Bubbles"));
     t = gtk_vbox_new(FALSE, 6);
     gtk_container_set_border_width(GTK_CONTAINER(t), 8);
     hb = gtk_hbox_new(FALSE, 8);
-    l = gtk_label_new("Color de tus mensajes:");
+    l = gtk_label_new(_("Color of your messages:"));
     p.bubble = gtk_color_button_new();
     set_color_button(p.bubble, "bubble_out", MSGVIEW_DEFAULT_OUT);
     gtk_box_pack_start(GTK_BOX(hb), l, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), p.bubble, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(t), hb, FALSE, FALSE, 0);
     p.pastel = gtk_check_button_new_with_mnemonic(
-        "Globos de los demás en colores _pastel (uno por persona)");
+        _("Other people's bubbles in _pastel colors (one per person)"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(p.pastel),
                                  store_get_int("pastel", 1));
     gtk_box_pack_start(GTK_BOX(t), p.pastel, FALSE, FALSE, 0);
-    p.avatars = gtk_check_button_new_with_mnemonic("Mostrar _avatares junto a los mensajes");
+    p.avatars = gtk_check_button_new_with_mnemonic(_("Show _avatars next to the messages"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(p.avatars),
                                  store_get_int("show_avatars", 1));
     gtk_box_pack_start(GTK_BOX(t), p.avatars, FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(frame), t);
     gtk_box_pack_start(GTK_BOX(vb), frame, FALSE, FALSE, 0);
     l = gtk_label_new(NULL);
-    gtk_label_set_markup(GTK_LABEL(l), "<small>Los cambios se ven al instante. "
-        "Mostrar u ocultar avatares se aplica a los mensajes nuevos.</small>");
+    gtk_label_set_markup(GTK_LABEL(l), _("<small>Changes show right away. "
+                                         "Showing or hiding avatars "
+                                         "applies to new messages.</small>"));
     gtk_misc_set_alignment(GTK_MISC(l), 0, 0.5);
     gtk_box_pack_start(GTK_BOX(vb), l, FALSE, FALSE, 0);
 
@@ -499,14 +500,14 @@ void dialog_subscribe_request(const char *bare)
     g_hash_table_add(pending_subs, g_strdup(bare));
     d = gtk_message_dialog_new(GTK_WINDOW(buddy_window()), 0,
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
-                               "%s quiere agregarte a su lista de contactos",
+                               _("%s wants to add you to their contact list"),
                                bare);
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Si autorizás, podrá ver cuándo estás conectado. "
-        "También se le pedirá autorización para ver su estado.");
-    gtk_dialog_add_buttons(GTK_DIALOG(d), "_Denegar", GTK_RESPONSE_REJECT,
-                           "_Autorizar", GTK_RESPONSE_ACCEPT, NULL);
-    gtk_window_set_title(GTK_WINDOW(d), "Pedido de autorización");
+        _("If you authorize it, they will see when you are online. You "
+          "will also ask for authorization to see their status."));
+    gtk_dialog_add_buttons(GTK_DIALOG(d), _("_Deny"), GTK_RESPONSE_REJECT,
+                           _("_Authorize"), GTK_RESPONSE_ACCEPT, NULL);
+    gtk_window_set_title(GTK_WINDOW(d), _("Authorization Request"));
     g_object_set_data_full(G_OBJECT(d), "jid", g_strdup(bare), g_free);
     g_signal_connect(d, "response", G_CALLBACK(on_sub_response), NULL);
     gtk_widget_show(d);
@@ -545,19 +546,20 @@ void dialog_cert_failed(const char *sha256, const char *subject,
 {
     GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(buddy_window()), 0,
         GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
-        "No se pudo verificar el certificado del servidor");
+        _("The server certificate could not be verified"));
     char *fp = pretty_fingerprint(sha256);
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
-        "Motivo: %s\n\nSujeto: %s\nEmisor: %s\n\nHuella SHA-256:\n%s\n\n"
-        "Si este es tu propio servidor con un certificado autofirmado, "
-        "compará la huella con la del servidor antes de aceptarla. "
-        "Si la huella cambia en el futuro, RhinoChat volverá a preguntar.",
-        reason ? reason : "desconocido", subject ? subject : "?",
+        _("Reason: %s\n\nSubject: %s\nIssuer: %s\n\nSHA-256 "
+          "fingerprint:\n%s\n\nIf this is your own server with a "
+          "self-signed certificate, compare the fingerprint with the "
+          "server's before accepting it. If the fingerprint changes in the "
+          "future, RhinoChat will ask again."),
+        reason ? reason : _("unknown"), subject ? subject : "?",
         issuer ? issuer : "?", fp);
     gtk_dialog_add_buttons(GTK_DIALOG(d), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
-                           "_Confiar en este certificado", GTK_RESPONSE_ACCEPT,
+                           _("_Trust this certificate"), GTK_RESPONSE_ACCEPT,
                            NULL);
-    gtk_window_set_title(GTK_WINDOW(d), "Certificado no confiable");
+    gtk_window_set_title(GTK_WINDOW(d), _("Untrusted Certificate"));
     g_object_set_data_full(G_OBJECT(d), "sha256", g_strdup(sha256), g_free);
     g_signal_connect(d, "response", G_CALLBACK(on_cert_response), NULL);
     gtk_widget_show(d);
@@ -573,11 +575,11 @@ void dialog_about(void)
     gtk_show_about_dialog(GTK_WINDOW(buddy_window()),
         "program-name", RHINO_NAME,
         "version", RHINO_VERSION,
-        "comments", "Cliente XMPP liviano y simple, en GTK2 y libstrophe",
+        "comments", _("Simple, lightweight XMPP client, with GTK2 and libstrophe"),
         "website", "https://github.com/asterismo/rhinochat",
         "authors", authors,
         "logo", logo,
-        "license", "GNU General Public License, versión 3 o posterior",
+        "license", _("GNU General Public License, version 3 or later"),
         NULL);
     if (logo)
         g_object_unref(logo);

@@ -7,6 +7,7 @@
  */
 #include <string.h>
 #include "core_priv.h"
+#include "i18n.h"
 
 static struct {
     char *service;       /* p.ej. upload.servidor */
@@ -131,10 +132,10 @@ static int slot_result(xmpp_stanza_t *st, gpointer data)
     if (g_strcmp0(xmpp_stanza_get_type(st), "result") || !pu || !gu) {
         char *e = stanza_error_text(st);
         char *msg = strstr(e, "not-acceptable") || strstr(e, "file-too-large")
-            ? g_strdup("el servidor no acepta un archivo tan grande")
+            ? g_strdup(_("the server does not accept such a big file"))
             : strstr(e, "resource-constraint")
-            ? g_strdup("se terminó tu cuota de espacio en el servidor")
-            : g_strdup_printf("el servidor no dio lugar para subirlo (%s)", e);
+            ? g_strdup(_("your storage quota on the server is used up"))
+            : g_strdup_printf(_("the server gave no slot to upload it (%s)"), e);
         r->fn(NULL, NULL, NULL, msg, r->ud);
         g_free(msg);
         g_free(e);
@@ -170,7 +171,7 @@ void core_upload_slot(const char *filename, gint64 size, const char *ctype,
     SlotReq *r;
     char sz[32];
     if (!U.service || C.state != CORE_CONNECTED) {
-        fn(NULL, NULL, NULL, "tu servidor no ofrece subir archivos", ud);
+        fn(NULL, NULL, NULL, _("your server does not offer file upload"), ud);
         return;
     }
     r = g_new0(SlotReq, 1);

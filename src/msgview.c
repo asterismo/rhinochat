@@ -13,6 +13,7 @@
 #include "media.h"
 #include "avatar.h"
 #include "store.h"
+#include "i18n.h"
 
 #define AVATAR_SIZE 32
 #define MAX_ROWS 500
@@ -468,11 +469,11 @@ static void update_meta(GtkWidget *al)
     else if (out && status >= 2)
         tick = "  <span foreground=\"#2f80d0\" weight=\"bold\">\342\234\223\342\234\223</span>";
     t = g_strdup_printf("<span size=\"x-small\" foreground=\"#8a8a8a\">%s%s%s</span>",
-                        edited ? "<i>editado</i> \302\267 " : "", tm ? tm : "",
+                        edited ? _("<i>edited</i> \302\267 ") : "", tm ? tm : "",
                         tick);
     gtk_label_set_markup(GTK_LABEL(tl), t);
-    gtk_widget_set_tooltip_text(tl, !out ? NULL : status >= 2 ? "Leído"
-                                : status == 1 ? "Recibido" : "Enviado");
+    gtk_widget_set_tooltip_text(tl, !out ? NULL : status >= 2 ? _("Read")
+                                : status == 1 ? _("Delivered") : _("Sent"));
     g_free(t);
 }
 
@@ -549,8 +550,8 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         GDateTime *now = g_date_time_new_now_local();
         int today = g_date_time_get_year(now) * 400 +
                     g_date_time_get_day_of_year(now);
-        char *d = day == today ? g_strdup("Hoy")
-                : day == today - 1 ? g_strdup("Ayer")
+        char *d = day == today ? g_strdup(_("Today"))
+                : day == today - 1 ? g_strdup(_("Yesterday"))
                 : g_date_time_format(dt, "%A %d/%m/%Y");
         msgview_info(mv, d, MSG_INFO);
         g_free(d);
@@ -575,7 +576,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         char *col = avatar_color(m->key, 0.35);
         char *esc = g_markup_escape_text(m->name ? m->name : "", -1);
         char *nm = g_strdup_printf("<small><b><span foreground=\"%s\">%s%s</span></b></small>",
-                                   col, esc, m->priv ? " (privado)" : "");
+                                   col, esc, m->priv ? _(" (private)") : "");
         gtk_label_set_markup(GTK_LABEL(nl), nm);
         gtk_misc_set_alignment(GTK_MISC(nl), 0, 0.5);
         gtk_box_pack_start(GTK_BOX(vb), nl, FALSE, FALSE, 0);
@@ -625,7 +626,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
                                        g_free);
                 g_object_set_data_full(G_OBJECT(img), "aname",
                                        g_strdup(m->name), g_free);
-                gtk_widget_set_tooltip_text(eb, "Ver información");
+                gtk_widget_set_tooltip_text(eb, _("Show information"));
                 g_signal_connect(eb, "button-press-event",
                                  G_CALLBACK(on_avatar_click), mv);
                 gtk_box_pack_start(GTK_BOX(slot), eb, FALSE, FALSE, 0);

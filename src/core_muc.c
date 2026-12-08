@@ -4,6 +4,7 @@
  */
 #include <string.h>
 #include "core_priv.h"
+#include "i18n.h"
 
 typedef struct {
     PresenceShow show;
@@ -269,13 +270,13 @@ static char *admin_error(xmpp_stanza_t *st)
 {
     char *t = stanza_error_text(st), *r;
     if (strstr(t, "forbidden") || strstr(t, "not-allowed"))
-        r = g_strdup("no tenés permiso para hacer eso");
+        r = g_strdup(_("you are not allowed to do that"));
     else if (strstr(t, "not-acceptable"))
-        r = g_strdup("el grupo no lo acepta (¿quedaría sin dueño?)");
+        r = g_strdup(_("the group does not accept it (would it be left without an owner?)"));
     else if (strstr(t, "item-not-found"))
-        r = g_strdup("no se encontró a esa persona o al grupo");
+        r = g_strdup(_("that person or the group was not found"));
     else if (strstr(t, "conflict"))
-        r = g_strdup("conflicto con el estado actual");
+        r = g_strdup(_("conflict with the current state"));
     else
         r = g_strdup(t);
     g_free(t);
@@ -457,15 +458,15 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
         char *txt = stanza_error_text(st);
         char *msg;
         if (strstr(txt, "conflict"))
-            msg = g_strdup("Ese apodo ya está en uso en el grupo");
+            msg = g_strdup(_("That nickname is already in use in the group"));
         else if (strstr(txt, "not-authorized"))
-            msg = g_strdup("El grupo pide contraseña (o es incorrecta)");
+            msg = g_strdup(_("The group needs a password (or it is wrong)"));
         else if (strstr(txt, "registration-required"))
-            msg = g_strdup("El grupo es sólo para miembros");
+            msg = g_strdup(_("The group is members-only"));
         else if (strstr(txt, "forbidden"))
-            msg = g_strdup("No tenés permitido entrar a este grupo");
+            msg = g_strdup(_("You are not allowed to join this group"));
         else
-            msg = g_strdup_printf("No se pudo entrar al grupo: %s", txt);
+            msg = g_strdup_printf(_("Could not join the group: %s"), txt);
         if (!r->joined) {
             r->want = FALSE;
             room_left(r, msg);
@@ -495,10 +496,13 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
             (has_status(x, "307") || has_status(x, "301"))) {
             xmpp_stanza_t *rs = item ? xmpp_stanza_get_child_by_name(item, "reason") : NULL;
             char *reason = rs ? xmpp_stanza_get_text(rs) : NULL;
-            char *t = g_strdup_printf("%s fue %s del grupo%s%s", nick,
-                                      has_status(x, "301") ? "baneado/a"
-                                                           : "echado/a",
-                                      reason ? ": " : "", reason ? reason : "");
+            char *t;
+            if (has_status(x, "301"))
+                t = reason ? g_strdup_printf(_("%s was banned from the group: %s"), nick, reason)
+                           : g_strdup_printf(_("%s was banned from the group"), nick);
+            else
+                t = reason ? g_strdup_printf(_("%s was kicked out of the group: %s"), nick, reason)
+                           : g_strdup_printf(_("%s was kicked out of the group"), nick);
             C.cb.muc_notice(r->room, t);
             g_free(t);
             if (reason)
@@ -507,11 +511,11 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
         if (self && !has_status(x, "303")) {
             const char *why = NULL;
             if (xmpp_stanza_get_child_by_name(x ? x : st, "destroy"))
-                why = "El grupo fue eliminado";
+                why = _("The group was deleted");
             else if (has_status(x, "307"))
-                why = "Te echaron del grupo";
+                why = _("You were kicked out of the group");
             else if (has_status(x, "301"))
-                why = "Te banearon del grupo";
+                why = _("You were banned from the group");
             if (why)
                 r->want = FALSE;
             room_left(r, why);
@@ -535,12 +539,14 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
             if (prev && r->joined && C.cb.muc_notice &&
                 (g_strcmp0(prev->role, o->role) ||
                  g_strcmp0(prev->affil, o->affil))) {
-                char *t = g_strdup_printf("%s ahora es %s", self ? "Vos" : nick,
-                    !g_strcmp0(o->affil, "owner") ? "dueño/a" :
-                    !g_strcmp0(o->affil, "admin") ? "administrador/a" :
-                    !g_strcmp0(o->role, "moderator") ? "moderador/a" :
-                    !g_strcmp0(o->role, "visitor") ? "visitante (sin voz)" :
-                    !g_strcmp0(o->affil, "member") ? "miembro" : "participante");
+                const char *what =
+                    !g_strcmp0(o->affil, "owner") ? _("owner") :
+                    !g_strcmp0(o->affil, "admin") ? _("administrator") :
+                    !g_strcmp0(o->role, "moderator") ? _("moderator") :
+                    !g_strcmp0(o->role, "visitor") ? _("visitor (no voice)") :
+                    !g_strcmp0(o->affil, "member") ? _("member") : _("participant");
+                char *t = self ? g_strdup_printf(_("You are now %s"), what)
+                               : g_strdup_printf(_("%s is now %s"), nick, what);
                 C.cb.muc_notice(r->room, t);
                 g_free(t);
             }

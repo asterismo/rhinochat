@@ -10,6 +10,7 @@
 #include <errno.h>
 #include <strophe.h>
 #include "core_priv.h"
+#include "i18n.h"
 
 #define TICK_MS 40
 
@@ -106,12 +107,12 @@ static void set_state(CoreState st, const char *err)
 const char *core_show_label(PresenceShow s)
 {
     switch (s) {
-    case SHOW_CHAT:      return "Dispuesto a charlar";
-    case SHOW_AVAILABLE: return "Disponible";
-    case SHOW_AWAY:      return "Ausente";
-    case SHOW_XA:        return "No disponible";
-    case SHOW_DND:       return "No molestar";
-    default:             return "Desconectado";
+    case SHOW_CHAT:      return _("Free for chat");
+    case SHOW_AVAILABLE: return _("Available");
+    case SHOW_AWAY:      return _("Away");
+    case SHOW_XA:        return _("Not available");
+    case SHOW_DND:       return _("Do not disturb");
+    default:             return _("Offline");
     }
 }
 
@@ -501,7 +502,7 @@ char *stanza_error_text(xmpp_stanza_t *st)
     char *text = NULL;
     const char *cond = NULL;
     if (!err)
-        return g_strdup("error desconocido");
+        return g_strdup(_("unknown error"));
     for (c = xmpp_stanza_get_children(err); c; c = xmpp_stanza_get_next(c)) {
         const char *n = xmpp_stanza_get_name(c);
         if (!n)
@@ -521,7 +522,7 @@ char *stanza_error_text(xmpp_stanza_t *st)
         g_free(text);
         return r;
     }
-    return g_strdup(cond ? cond : "error desconocido");
+    return g_strdup(cond ? cond : _("unknown error"));
 }
 
 const char *replace_id_of(xmpp_stanza_t *msg)
@@ -865,13 +866,15 @@ static gboolean after_disconnect(gpointer ud)
 static const char *stream_error_desc(xmpp_stream_error_t *se)
 {
     switch (se->type) {
-    case XMPP_SE_CONFLICT:       return "Sesión reemplazada por otra conexión con el mismo recurso";
-    case XMPP_SE_NOT_AUTHORIZED: return "No autorizado";
-    case XMPP_SE_HOST_UNKNOWN:   return "El servidor no atiende ese dominio";
-    case XMPP_SE_SYSTEM_SHUTDOWN:return "El servidor se está apagando";
-    case XMPP_SE_POLICY_VIOLATION: return "Violación de política del servidor";
-    case XMPP_SE_CONN_TIMEOUT:   return "Tiempo de espera agotado";
-    default:                     return "Error de flujo XMPP";
+    case XMPP_SE_CONFLICT:       return _("Session replaced by another "
+                                          "connection with the same "
+                                          "resource");
+    case XMPP_SE_NOT_AUTHORIZED: return _("Not authorized");
+    case XMPP_SE_HOST_UNKNOWN:   return _("The server does not host that domain");
+    case XMPP_SE_SYSTEM_SHUTDOWN:return _("The server is shutting down");
+    case XMPP_SE_POLICY_VIOLATION: return _("Server policy violation");
+    case XMPP_SE_CONN_TIMEOUT:   return _("Connection timed out");
+    default:                     return _("XMPP stream error");
     }
 }
 
@@ -900,7 +903,7 @@ static void conn_handler(xmpp_conn_t *conn, xmpp_conn_event_t ev, int error,
     /* XMPP_CONN_DISCONNECT o XMPP_CONN_FAIL */
     g_free(C.disconnect_reason);
     if (C.cert_sha256) {
-        C.disconnect_reason = g_strdup("Certificado del servidor no confiable");
+        C.disconnect_reason = g_strdup(_("Untrusted server certificate"));
     } else if (se) {
         if (se->type == XMPP_SE_CONFLICT)
             C.no_reconnect = TRUE;
@@ -910,14 +913,15 @@ static void conn_handler(xmpp_conn_t *conn, xmpp_conn_event_t ev, int error,
     } else if (error < 0) {
         /* errores internos de libstrophe (p.ej. no se pudo resolver o
            conectar): un mensaje entendible en lugar de "Unknown error" */
-        C.disconnect_reason = g_strdup("No se pudo conectar con el servidor "
-                                       "(¿está apagado o no hay red?)");
+        C.disconnect_reason = g_strdup(_("Could not connect to the server "
+                                         "(is it down, or is there no "
+                                         "network?)"));
     } else if (error) {
         C.disconnect_reason = g_strdup(g_strerror(error));
     } else if (!C.was_connected && !C.user_disconnect) {
         C.auth_failed = TRUE;
         C.disconnect_reason =
-            g_strdup("No se pudo iniciar sesión (¿usuario o contraseña incorrectos?)");
+            g_strdup(_("Could not log in (wrong user name or password?)"));
     } else {
         C.disconnect_reason = NULL;
     }
@@ -993,7 +997,7 @@ static gboolean start_connection(void)
                             (C.acc.host && *C.acc.host) ? C.acc.host : NULL,
                             C.acc.port, conn_handler, NULL) != XMPP_EOK) {
         teardown();
-        set_state(CORE_DISCONNECTED, "No se pudo iniciar la conexión");
+        set_state(CORE_DISCONNECTED, _("Could not start the connection"));
         return FALSE;
     }
     C.tick_id = g_timeout_add(TICK_MS, tick, NULL);

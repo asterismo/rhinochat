@@ -15,6 +15,7 @@
 #include "msgview.h"
 #include "media.h"
 #include "http.h"
+#include "i18n.h"
 
 enum { O_ICON, O_MARKUP, O_NICK, O_SORT, O_N };
 
@@ -135,14 +136,14 @@ static void update_header(Conv *c)
     if (c->room) {
         const char *subj = core_muc_subject(c->bare);
         if (!core_muc_joined(c->bare))
-            st = g_strdup("No estás dentro del grupo");
+            st = g_strdup(_("You are not in the group"));
         else if (subj && *subj)
-            st = g_strdup_printf("%s  ·  %d participante%s", subj,
-                                 core_muc_count(c->bare),
-                                 core_muc_count(c->bare) == 1 ? "" : "s");
+            st = g_strdup_printf(ngettext("%s  ·  %d participant", "%s  ·  %d participants",
+                                          core_muc_count(c->bare)),
+                                 subj, core_muc_count(c->bare));
         else
-            st = g_strdup_printf("%d participante%s", core_muc_count(c->bare),
-                                 core_muc_count(c->bare) == 1 ? "" : "s");
+            st = g_strdup_printf(ngettext("%d participant", "%d participants",
+                                          core_muc_count(c->bare)), core_muc_count(c->bare));
         head = avatar_get(c->bare, conv_name(c), HEAD_AVATAR);
         tab = avatar_get(c->bare, conv_name(c), 16);
     } else {
@@ -308,7 +309,7 @@ static void send_current(Conv *c)
         return;
     }
     if (core_get_state() != CORE_CONNECTED) {
-        msgview_info(c->mv, "No hay conexión: el mensaje no se envió.", MSG_ERROR);
+        msgview_info(c->mv, _("No connection: the message was not sent."), MSG_ERROR);
         g_free(text);
         return;
     }
@@ -322,7 +323,7 @@ static void send_current(Conv *c)
     }
     if (c->room) {
         if (!core_muc_joined(c->bare)) {
-            msgview_info(c->mv, "No estás dentro del grupo: el mensaje no se envió.",
+            msgview_info(c->mv, _("You are not in the group: the message was not sent."),
                          MSG_ERROR);
             g_free(text);
             return;
@@ -529,7 +530,7 @@ static GtkWidget *build_occupants(Conv *c)
     tv = gtk_tree_view_new_with_model(GTK_TREE_MODEL(c->occ));
     c->occ_view = tv;
     col = gtk_tree_view_column_new();
-    gtk_tree_view_column_set_title(col, "Participantes");
+    gtk_tree_view_column_set_title(col, _("Participants"));
     r = gtk_cell_renderer_pixbuf_new();
     g_object_set(r, "xpad", 2, "ypad", 1, NULL);
     gtk_tree_view_column_pack_start(col, r, FALSE);
@@ -539,7 +540,9 @@ static GtkWidget *build_occupants(Conv *c)
     gtk_tree_view_column_pack_start(col, r, TRUE);
     gtk_tree_view_column_add_attribute(col, r, "markup", O_MARKUP);
     gtk_tree_view_append_column(GTK_TREE_VIEW(tv), col);
-    gtk_widget_set_tooltip_text(tv, "Doble clic: mencionar · Clic derecho: información y administración");
+    gtk_widget_set_tooltip_text(tv, _("Double click: mention · Right "
+                                      "click: information and "
+                                      "administration"));
     g_signal_connect(tv, "row-activated", G_CALLBACK(on_occ_activated), c);
     g_signal_connect(tv, "button-press-event", G_CALLBACK(on_occ_press), c);
     sw = gtk_scrolled_window_new(NULL, NULL);
@@ -605,10 +608,14 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel)
         if (logo)
             g_object_unref(logo);
         lbl = gtk_label_new(NULL);
-        gtk_label_set_markup(GTK_LABEL(lbl),
-            "<span size=\"x-large\" weight=\"bold\" foreground=\"#5f6b82\">"
-            RHINO_NAME "</span>\n<span foreground=\"#808080\">Doble clic en un "
-            "contacto o un grupo para conversar</span>");
+        {
+            char *m = g_strdup_printf("<span size=\"x-large\" weight=\"bold\" "
+                                      "foreground=\"#5f6b82\">%s</span>\n"
+                                      "<span foreground=\"#808080\">%s</span>", RHINO_NAME,
+                                      _("Double-click a contact or a group to chat"));
+            gtk_label_set_markup(GTK_LABEL(lbl), m);
+            g_free(m);
+        }
         gtk_label_set_justify(GTK_LABEL(lbl), GTK_JUSTIFY_CENTER);
         gtk_box_pack_start(GTK_BOX(W.placeholder), gtk_label_new(NULL), TRUE, TRUE, 0);
         gtk_box_pack_start(GTK_BOX(W.placeholder), img, FALSE, FALSE, 0);
@@ -651,7 +658,7 @@ static void upload_fail(Upload *u, const char *why)
 {
     Conv *c = get_conv(u->bare, FALSE);
     if (c) {
-        char *t = g_strdup_printf("No se pudo enviar %s: %s", u->name, why);
+        char *t = g_strdup_printf(_("Could not send %s: %s"), u->name, why);
         msgview_info(c->mv, t, MSG_ERROR);
         g_free(t);
     }
@@ -683,7 +690,7 @@ static void upload_done(const char *url, const char *path, const char *error,
     c = get_conv(u->bare, FALSE);
     id = core_send_file(u->bare, u->get_url, u->room);
     if (!id) {
-        upload_fail(u, "se cortó la conexión");
+        upload_fail(u, _("the connection was lost"));
         return;
     }
     if (c && !u->room) {
@@ -739,24 +746,23 @@ static void send_file(Conv *c, const char *path)
     GWeakRef *wr;
 
     if (g_stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
-        t = g_strdup_printf("%s no es un archivo que se pueda enviar", name);
+        t = g_strdup_printf(_("%s is not a file that can be sent"), name);
         msgview_info(c->mv, t, MSG_ERROR);
         g_free(t); g_free(name);
         return;
     }
     if (core_get_state() != CORE_CONNECTED || max == -1 || max == -2) {
         msgview_info(c->mv, core_get_state() != CORE_CONNECTED
-            ? "No hay conexión: el archivo no se envió."
-            : max == -2 ? "Todavía se está consultando al servidor; probá de "
-                          "nuevo en unos segundos."
-                        : "Tu servidor no permite subir archivos (le falta "
-                          "HTTP File Upload, XEP-0363).", MSG_ERROR);
+            ? _("No connection: the file was not sent.")
+            : max == -2 ? _("The server is still being queried; try again in a few seconds.")
+                        : _("Your server does not allow file uploads (it "
+                            "lacks HTTP File Upload, XEP-0363)."), MSG_ERROR);
         g_free(name);
         return;
     }
     if (max > 0 && (gint64)st.st_size > max) {
         char *a = g_format_size(st.st_size), *b = g_format_size(max);
-        t = g_strdup_printf("%s pesa %s y tu servidor acepta hasta %s.",
+        t = g_strdup_printf(_("%s weighs %s and your server accepts up to %s."),
                             name, a, b);
         msgview_info(c->mv, t, MSG_ERROR);
         g_free(t); g_free(a); g_free(b); g_free(name);
@@ -776,19 +782,19 @@ static void send_file(Conv *c, const char *path)
 
     u->row = gtk_hbox_new(FALSE, 6);
     sz = g_format_size(u->size);
-    t = g_strdup_printf("Enviando %s (%s)", name, sz);
+    t = g_strdup_printf(_("Sending %s (%s)"), name, sz);
     u->lbl = gtk_label_new(t);
     gtk_label_set_ellipsize(GTK_LABEL(u->lbl), PANGO_ELLIPSIZE_MIDDLE);
     gtk_misc_set_alignment(GTK_MISC(u->lbl), 0, 0.5);
     g_free(t); g_free(sz);
     u->bar = gtk_progress_bar_new();
-    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(u->bar), "pidiendo lugar…");
+    gtk_progress_bar_set_text(GTK_PROGRESS_BAR(u->bar), _("asking for a slot…"));
     gtk_widget_set_size_request(u->bar, 140, -1);
     cancel = gtk_button_new();
     gtk_button_set_relief(GTK_BUTTON(cancel), GTK_RELIEF_NONE);
     gtk_container_add(GTK_CONTAINER(cancel),
                       gtk_image_new_from_stock(GTK_STOCK_CANCEL, GTK_ICON_SIZE_MENU));
-    gtk_widget_set_tooltip_text(cancel, "Cancelar el envío");
+    gtk_widget_set_tooltip_text(cancel, _("Cancel the upload"));
     g_signal_connect(cancel, "clicked", G_CALLBACK(on_upload_cancel), u->row);
     gtk_box_pack_start(GTK_BOX(u->row), u->lbl, TRUE, TRUE, 4);
     gtk_box_pack_start(GTK_BOX(u->row), u->bar, FALSE, FALSE, 0);
@@ -805,9 +811,9 @@ static void send_file(Conv *c, const char *path)
 static void on_attach_clicked(GtkButton *b, gpointer ud)
 {
     Conv *c = ud;
-    GtkWidget *d = gtk_file_chooser_dialog_new("Adjuntar archivos",
+    GtkWidget *d = gtk_file_chooser_dialog_new(_("Attach Files"),
         GTK_WINDOW(W.win), GTK_FILE_CHOOSER_ACTION_OPEN,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, "_Enviar", GTK_RESPONSE_ACCEPT,
+        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL, _("_Send"), GTK_RESPONSE_ACCEPT,
         NULL);
     GtkFileFilter *f;
     char *last = store_get_str("attach_dir");
@@ -817,15 +823,15 @@ static void on_attach_clicked(GtkButton *b, gpointer ud)
         gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), last);
     g_free(last);
     f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, "Todos los archivos");
+    gtk_file_filter_set_name(f, _("All files"));
     gtk_file_filter_add_pattern(f, "*");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
     f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, "Imágenes");
+    gtk_file_filter_set_name(f, _("Images"));
     gtk_file_filter_add_pixbuf_formats(f);
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
     f = gtk_file_filter_new();
-    gtk_file_filter_set_name(f, "Audio");
+    gtk_file_filter_set_name(f, _("Audio"));
     gtk_file_filter_add_mime_type(f, "audio/*");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(d), f);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
@@ -948,8 +954,8 @@ static Conv *conv_new(const char *bare)
     gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), FALSE);
     c->head_img = gtk_image_new();
     gtk_container_add(GTK_CONTAINER(eb), c->head_img);
-    gtk_widget_set_tooltip_text(eb, c->room ? "Información del grupo"
-                                            : "Información del contacto");
+    gtk_widget_set_tooltip_text(eb, c->room ? _("Group Information")
+                                            : _("Contact Information"));
     g_signal_connect(eb, "button-press-event", G_CALLBACK(on_head_click), c);
     gtk_box_pack_start(GTK_BOX(head), eb, FALSE, FALSE, 0);
     htext = gtk_vbox_new(FALSE, 0);
@@ -963,10 +969,10 @@ static Conv *conv_new(const char *bare)
     gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(head), htext, TRUE, TRUE, 0);
     if (c->room) {
-        GtkWidget *ob = gtk_button_new_with_label("Opciones \342\226\276");
+        GtkWidget *ob = gtk_button_new_with_label(_("Options \342\226\276"));
         gtk_button_set_relief(GTK_BUTTON(ob), GTK_RELIEF_NONE);
         gtk_button_set_focus_on_click(GTK_BUTTON(ob), FALSE);
-        gtk_widget_set_tooltip_text(ob, "Opciones y administración del grupo");
+        gtk_widget_set_tooltip_text(ob, _("Group options and administration"));
         g_signal_connect(ob, "button-press-event", G_CALLBACK(on_room_options), c);
         gtk_box_pack_start(GTK_BOX(head), ob, FALSE, FALSE, 0);
     }
@@ -1009,12 +1015,13 @@ static Conv *conv_new(const char *bare)
             ? gtk_image_new_from_icon_name("mail-attachment", GTK_ICON_SIZE_BUTTON)
             : gtk_image_new_from_stock(GTK_STOCK_ADD, GTK_ICON_SIZE_BUTTON);
         gtk_container_add(GTK_CONTAINER(att), ai);
-        gtk_widget_set_tooltip_text(att, "Adjuntar archivos (también podés "
-                                         "arrastrarlos a la conversación)");
+        gtk_widget_set_tooltip_text(att, _("Attach files (you can also "
+                                           "drag them into the "
+                                           "conversation)"));
         g_signal_connect(att, "clicked", G_CALLBACK(on_attach_clicked), c);
         gtk_box_pack_start(GTK_BOX(entry_row), att, FALSE, FALSE, 0);
     }
-    send = gtk_button_new_with_mnemonic("_Enviar");
+    send = gtk_button_new_with_mnemonic(_("_Send"));
     gtk_button_set_image(GTK_BUTTON(send),
         gtk_image_new_from_stock(GTK_STOCK_GO_FORWARD, GTK_ICON_SIZE_BUTTON));
     g_signal_connect(send, "clicked", G_CALLBACK(on_send_clicked), c);
@@ -1025,15 +1032,15 @@ static Conv *conv_new(const char *bare)
         c->edit_bar = gtk_hbox_new(FALSE, 6);
         lbl = gtk_label_new(NULL);
         gtk_label_set_markup(GTK_LABEL(lbl),
-            "<small><b>\342\234\216 Corrigiendo el último mensaje</b>"
-            "  (Enter para enviar, Esc para cancelar)</small>");
+            _("<small><b>\342\234\216 Correcting the last message</b>  "
+              "(Enter to send, Esc to cancel)</small>"));
         gtk_misc_set_alignment(GTK_MISC(lbl), 0, 0.5);
         cancel = gtk_button_new();
         gtk_button_set_relief(GTK_BUTTON(cancel), GTK_RELIEF_NONE);
         gtk_button_set_focus_on_click(GTK_BUTTON(cancel), FALSE);
         gtk_container_add(GTK_CONTAINER(cancel),
             gtk_image_new_from_stock(GTK_STOCK_CLOSE, GTK_ICON_SIZE_MENU));
-        gtk_widget_set_tooltip_text(cancel, "Cancelar la corrección");
+        gtk_widget_set_tooltip_text(cancel, _("Cancel the correction"));
         g_signal_connect(cancel, "clicked", G_CALLBACK(on_edit_cancel), c);
         gtk_box_pack_start(GTK_BOX(c->edit_bar), lbl, TRUE, TRUE, 4);
         gtk_box_pack_start(GTK_BOX(c->edit_bar), cancel, FALSE, FALSE, 0);
@@ -1066,7 +1073,7 @@ static Conv *conv_new(const char *bare)
     gtk_button_set_focus_on_click(GTK_BUTTON(btn), FALSE);
     img = gtk_image_new_from_stock(GTK_STOCK_CLOSE, GTK_ICON_SIZE_MENU);
     gtk_container_add(GTK_CONTAINER(btn), img);
-    gtk_widget_set_tooltip_text(btn, "Cerrar conversación (Ctrl+W)");
+    gtk_widget_set_tooltip_text(btn, _("Close conversation (Ctrl+W)"));
     g_signal_connect(btn, "clicked", G_CALLBACK(on_close_clicked), c);
     gtk_box_pack_start(GTK_BOX(tab), c->tab_icon, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(tab), c->tab_label, TRUE, TRUE, 0);
@@ -1221,11 +1228,11 @@ void chat_error(const char *bare, const char *text)
     Conv *c;
     char *line;
     if (!bare || !*bare) {
-        dialog_error(buddy_window(), "Error: %s", text);
+        dialog_error(buddy_window(), _("Error: %s"), text);
         return;
     }
     c = get_conv(bare, TRUE);
-    line = g_strdup_printf("Error: %s", text);
+    line = g_strdup_printf(_("Error: %s"), text);
     msgview_info(c->mv, line, MSG_ERROR);
     g_free(line);
 }
@@ -1274,9 +1281,9 @@ void chat_state_changed(CoreState st)
     if (st == W.last_state)
         return;
     if (st == CORE_CONNECTED && W.last_state != CORE_DISCONNECTED)
-        msg = "Conectado";
+        msg = _("Connected");
     else if (st == CORE_DISCONNECTED && W.last_state == CORE_CONNECTED)
-        msg = "Desconectado";
+        msg = _("Offline");
     W.last_state = st;
     if (!msg || !W.convs)
         return;
@@ -1300,9 +1307,9 @@ void chat_muc_state(const char *room, gboolean joined, const char *error)
     if (error)
         msgview_info(c->mv, error, MSG_ERROR);
     else if (joined && !c->joined_shown)
-        msgview_info(c->mv, "Entraste al grupo", MSG_INFO);
+        msgview_info(c->mv, _("You joined the group"), MSG_INFO);
     else if (!joined && c->joined_shown)
-        msgview_info(c->mv, "Saliste del grupo", MSG_INFO);
+        msgview_info(c->mv, _("You left the group"), MSG_INFO);
     c->joined_shown = joined;
     if (!joined && c->occ)
         gtk_list_store_clear(c->occ);
@@ -1415,8 +1422,8 @@ void chat_muc_subject(const char *room, const char *nick, const char *subject)
         return;
     if (subject && *subject) {
         char *t = nick && *nick
-            ? g_strdup_printf("%s cambió el tema: %s", nick, subject)
-            : g_strdup_printf("Tema: %s", subject);
+            ? g_strdup_printf(_("%s changed the topic: %s"), nick, subject)
+            : g_strdup_printf(_("Topic: %s"), subject);
         msgview_info(c->mv, t, MSG_INFO);
         g_free(t);
     }

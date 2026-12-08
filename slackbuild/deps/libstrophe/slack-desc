@@ -1,0 +1,19 @@
+# HOW TO EDIT THIS FILE:
+# The "handy ruler" below makes it easier to edit a package description.
+# Line up the first '|' above the ':' following the base package name, and
+# the '|' on the right side marks the last column you can put a character in.
+# You must make exactly 11 lines for the formatting to be correct.  It's also
+# customary to leave one space after the ':' except on otherwise blank lines.
+
+          |-----handy-ruler------------------------------------------------------|
+libstrophe: libstrophe (XMPP library in C)
+libstrophe:
+libstrophe: libstrophe is a lightweight XMPP client library written in C. It has
+libstrophe: minimal dependencies and is configurable for various environments.
+libstrophe: It runs well on both Linux, Unix and Windows based platforms.
+libstrophe:
+libstrophe: Homepage: https://strophe.im/libstrophe/
+libstrophe:
+libstrophe:
+libstrophe:
+libstrophe:

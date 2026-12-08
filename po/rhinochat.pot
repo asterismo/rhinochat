@@ -1,0 +1,1329 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR Sculptor Astro Soft
+# This file is distributed under the same license as the rhinochat package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: rhinochat\n"
+"Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
+"POT-Creation-Date: 2026-12-07 20:52-0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/core.c:110
+msgid "Free for chat"
+msgstr ""
+
+#: src/core.c:111
+msgid "Available"
+msgstr ""
+
+#: src/core.c:112
+msgid "Away"
+msgstr ""
+
+#: src/core.c:113
+msgid "Not available"
+msgstr ""
+
+#: src/core.c:114
+msgid "Do not disturb"
+msgstr ""
+
+#: src/core.c:115 src/ui_chat.c:1286
+msgid "Offline"
+msgstr ""
+
+#: src/core.c:505 src/core.c:525
+msgid "unknown error"
+msgstr ""
+
+#: src/core.c:869
+msgid "Session replaced by another connection with the same resource"
+msgstr ""
+
+#: src/core.c:872
+msgid "Not authorized"
+msgstr ""
+
+#: src/core.c:873
+msgid "The server does not host that domain"
+msgstr ""
+
+#: src/core.c:874
+msgid "The server is shutting down"
+msgstr ""
+
+#: src/core.c:875
+msgid "Server policy violation"
+msgstr ""
+
+#: src/core.c:876
+msgid "Connection timed out"
+msgstr ""
+
+#: src/core.c:877
+msgid "XMPP stream error"
+msgstr ""
+
+#: src/core.c:906
+msgid "Untrusted server certificate"
+msgstr ""
+
+#: src/core.c:916
+msgid "Could not connect to the server (is it down, or is there no network?)"
+msgstr ""
+
+#: src/core.c:924
+msgid "Could not log in (wrong user name or password?)"
+msgstr ""
+
+#: src/core.c:1000
+msgid "Could not start the connection"
+msgstr ""
+
+#: src/core_muc.c:273
+msgid "you are not allowed to do that"
+msgstr ""
+
+#: src/core_muc.c:275
+msgid "the group does not accept it (would it be left without an owner?)"
+msgstr ""
+
+#: src/core_muc.c:277
+msgid "that person or the group was not found"
+msgstr ""
+
+#: src/core_muc.c:279
+msgid "conflict with the current state"
+msgstr ""
+
+#: src/core_muc.c:461
+msgid "That nickname is already in use in the group"
+msgstr ""
+
+#: src/core_muc.c:463
+msgid "The group needs a password (or it is wrong)"
+msgstr ""
+
+#: src/core_muc.c:465
+msgid "The group is members-only"
+msgstr ""
+
+#: src/core_muc.c:467
+msgid "You are not allowed to join this group"
+msgstr ""
+
+#: src/core_muc.c:469
+#, c-format
+msgid "Could not join the group: %s"
+msgstr ""
+
+#: src/core_muc.c:501
+#, c-format
+msgid "%s was banned from the group: %s"
+msgstr ""
+
+#: src/core_muc.c:502
+#, c-format
+msgid "%s was banned from the group"
+msgstr ""
+
+#: src/core_muc.c:504
+#, c-format
+msgid "%s was kicked out of the group: %s"
+msgstr ""
+
+#: src/core_muc.c:505
+#, c-format
+msgid "%s was kicked out of the group"
+msgstr ""
+
+#: src/core_muc.c:514
+msgid "The group was deleted"
+msgstr ""
+
+#: src/core_muc.c:516
+msgid "You were kicked out of the group"
+msgstr ""
+
+#: src/core_muc.c:518
+msgid "You were banned from the group"
+msgstr ""
+
+#: src/core_muc.c:543
+msgid "owner"
+msgstr ""
+
+#: src/core_muc.c:544
+msgid "administrator"
+msgstr ""
+
+#: src/core_muc.c:545
+msgid "moderator"
+msgstr ""
+
+#: src/core_muc.c:546
+msgid "visitor (no voice)"
+msgstr ""
+
+#: src/core_muc.c:547
+msgid "member"
+msgstr ""
+
+#: src/core_muc.c:547
+msgid "participant"
+msgstr ""
+
+#: src/core_muc.c:548
+#, c-format
+msgid "You are now %s"
+msgstr ""
+
+#: src/core_muc.c:549
+#, c-format
+msgid "%s is now %s"
+msgstr ""
+
+#: src/core_upload.c:135
+msgid "the server does not accept such a big file"
+msgstr ""
+
+#: src/core_upload.c:137
+msgid "your storage quota on the server is used up"
+msgstr ""
+
+#: src/core_upload.c:138
+#, c-format
+msgid "the server gave no slot to upload it (%s)"
+msgstr ""
+
+#: src/core_upload.c:174
+msgid "your server does not offer file upload"
+msgstr ""
+
+#: src/http.c:194 src/http.c:201
+msgid "the file is too big for the server"
+msgstr ""
+
+#: src/http.c:195
+msgid "the server rejected the upload"
+msgstr ""
+
+#: src/http.c:198
+msgid "access denied"
+msgstr ""
+
+#: src/http.c:199
+msgid "the file is no longer on the server"
+msgstr ""
+
+#: src/http.c:200
+msgid "the file has expired"
+msgstr ""
+
+#: src/http.c:241
+msgid "could not read the file"
+msgstr ""
+
+#: src/http.c:260
+msgid "could not write to the cache"
+msgstr ""
+
+#: src/http.c:278
+msgid "the file is too big to download automatically"
+msgstr ""
+
+#: src/http.c:284
+#, c-format
+msgid "the server answered %ld"
+msgstr ""
+
+#: src/http.c:296
+msgid "could not save to the cache"
+msgstr ""
+
+#: src/http.c:343
+msgid "could not start the transfer"
+msgstr ""
+
+#: src/main.c:76
+msgid "The configured account is not valid."
+msgstr ""
+
+#: src/main.c:188
+msgid "Show the XMPP traffic in the terminal"
+msgstr ""
+
+#: src/main.c:190
+msgid "Show the version"
+msgstr ""
+
+#: src/main.c:215
+msgid "- XMPP client"
+msgstr ""
+
+#: src/main.c:216
+msgid "could not start GTK"
+msgstr ""
+
+#: src/media.c:111 src/media.c:478
+msgid "Image"
+msgstr ""
+
+#: src/media.c:115 src/ui_chat.c:834
+msgid "Audio"
+msgstr ""
+
+#: src/media.c:116
+msgid "Video"
+msgstr ""
+
+#: src/media.c:119
+#, c-format
+msgid "File: %s"
+msgstr ""
+
+#: src/media.c:167
+msgid "Save File"
+msgstr ""
+
+#: src/media.c:183 src/viewer.c:104
+#, c-format
+msgid "Could not save: %s"
+msgstr ""
+
+#: src/media.c:266
+msgid "_Save As…"
+msgstr ""
+
+#: src/media.c:270
+msgid "Copy the _link"
+msgstr ""
+
+#: src/media.c:408
+#, c-format
+msgid "Could not load: %s"
+msgstr ""
+
+#: src/media.c:418
+msgid "It is not an image that can be shown"
+msgstr ""
+
+#: src/media.c:478 src/media.c:537 src/media.c:873
+msgid "Downloading…"
+msgstr ""
+
+#: src/media.c:491
+msgid "Loading image…"
+msgstr ""
+
+#: src/media.c:496
+msgid "Image from someone who is not in your contacts. Click to see it"
+msgstr ""
+
+#: src/media.c:604
+msgid "The decoder is missing (install gst-plugins-libav)"
+msgstr ""
+
+#: src/media.c:606
+#, c-format
+msgid "Cannot play: %s"
+msgstr ""
+
+#: src/media.c:622
+msgid "GStreamer has no playbin (gst-plugins-base)"
+msgstr ""
+
+#: src/media.c:725
+#, c-format
+msgid "Could not download: %s"
+msgstr ""
+
+#: src/media.c:803
+msgid "Play"
+msgstr ""
+
+#: src/media.c:848
+#, c-format
+msgid "<small><span foreground=\"#707070\">%s · click to open</span></small>"
+msgstr ""
+
+#: src/media.c:890
+#, c-format
+msgid "%s · click to open"
+msgstr ""
+
+#: src/media.c:894
+msgid "Video · click to download and watch it"
+msgstr ""
+
+#: src/media.c:895
+msgid "Click to download and open it"
+msgstr ""
+
+#: src/msgview.c:472
+msgid "<i>edited</i> · "
+msgstr ""
+
+#: src/msgview.c:475
+msgid "Read"
+msgstr ""
+
+#: src/msgview.c:476
+msgid "Delivered"
+msgstr ""
+
+#: src/msgview.c:476
+msgid "Sent"
+msgstr ""
+
+#: src/msgview.c:553
+msgid "Today"
+msgstr ""
+
+#: src/msgview.c:554
+msgid "Yesterday"
+msgstr ""
+
+#: src/msgview.c:579
+msgid " (private)"
+msgstr ""
+
+#: src/msgview.c:629
+msgid "Show information"
+msgstr ""
+
+#: src/store.c:100
+#, c-format
+msgid "Could not open %s: %s"
+msgstr ""
+
+#: src/store.c:106
+#, c-format
+msgid "Error in the history database: %s"
+msgstr ""
+
+#: src/ui_buddy.c:38 src/ui_buddy.c:490 src/ui_buddy.c:1268
+msgid "Contacts"
+msgstr ""
+
+#: src/ui_buddy.c:188
+msgid "waiting for authorization"
+msgstr ""
+
+#: src/ui_buddy.c:371
+msgid "you are not in"
+msgstr ""
+
+#: src/ui_buddy.c:379 src/ui_chat.c:145
+#, c-format
+msgid "%d participant"
+msgid_plural "%d participants"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui_buddy.c:490
+#, c-format
+msgid "<b>Contacts (%d)</b>"
+msgstr ""
+
+#: src/ui_buddy.c:493
+#, c-format
+msgid "<b>Groups (%d)</b>"
+msgstr ""
+
+#: src/ui_buddy.c:493 src/ui_buddy.c:1269
+msgid "Groups"
+msgstr ""
+
+#: src/ui_buddy.c:498
+#, c-format
+msgid "<b>Recent (%d)</b>"
+msgstr ""
+
+#: src/ui_buddy.c:499 src/ui_buddy.c:1270
+msgid "Recent"
+msgstr ""
+
+#: src/ui_buddy.c:547
+msgid "yesterday"
+msgstr ""
+
+#: src/ui_buddy.c:581
+#, c-format
+msgid "You: %s"
+msgstr ""
+
+#: src/ui_buddy.c:781
+#, c-format
+msgid "Remove %s from the contact list?"
+msgstr ""
+
+#: src/ui_buddy.c:783
+msgid "The presence subscription will also be cancelled both ways."
+msgstr ""
+
+#: src/ui_buddy.c:866 src/ui_profile.c:260
+msgid "_Send Message"
+msgstr ""
+
+#: src/ui_buddy.c:867 src/ui_groupadmin.c:224
+msgid "Show _Information"
+msgstr ""
+
+#: src/ui_buddy.c:869
+msgid "_Remove Contact"
+msgstr ""
+
+#: src/ui_buddy.c:998
+msgid "<i>Connecting…</i>"
+msgstr ""
+
+#: src/ui_buddy.c:1082
+msgid "_Account…"
+msgstr ""
+
+#: src/ui_buddy.c:1084
+msgid "_Preferences…"
+msgstr ""
+
+#: src/ui_buddy.c:1087
+msgid "_Quit"
+msgstr ""
+
+#: src/ui_buddy.c:1090
+msgid "C_ontacts"
+msgstr ""
+
+#: src/ui_buddy.c:1091
+msgid "_New Message…"
+msgstr ""
+
+#: src/ui_buddy.c:1093
+msgid "_Add Contact…"
+msgstr ""
+
+#: src/ui_buddy.c:1096
+msgid "Show _Offline Contacts"
+msgstr ""
+
+#: src/ui_buddy.c:1101
+msgid "_Groups"
+msgstr ""
+
+#: src/ui_buddy.c:1102 src/ui_buddy.c:1191
+msgid "_Join or Create a Group…"
+msgstr ""
+
+#: src/ui_buddy.c:1105
+msgid "_Help"
+msgstr ""
+
+#: src/ui_buddy.c:1106
+msgid "_About"
+msgstr ""
+
+#: src/ui_buddy.c:1329
+msgid "Status message (Enter to apply)"
+msgstr ""
+
+#: src/ui_chat.c:139
+msgid "You are not in the group"
+msgstr ""
+
+#: src/ui_chat.c:141
+#, c-format
+msgid "%s  ·  %d participant"
+msgid_plural "%s  ·  %d participants"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui_chat.c:312
+msgid "No connection: the message was not sent."
+msgstr ""
+
+#: src/ui_chat.c:326
+msgid "You are not in the group: the message was not sent."
+msgstr ""
+
+#: src/ui_chat.c:533
+msgid "Participants"
+msgstr ""
+
+#: src/ui_chat.c:543
+msgid "Double click: mention · Right click: information and administration"
+msgstr ""
+
+#: src/ui_chat.c:615
+msgid "Double-click a contact or a group to chat"
+msgstr ""
+
+#: src/ui_chat.c:661
+#, c-format
+msgid "Could not send %s: %s"
+msgstr ""
+
+#: src/ui_chat.c:693
+msgid "the connection was lost"
+msgstr ""
+
+#: src/ui_chat.c:749
+#, c-format
+msgid "%s is not a file that can be sent"
+msgstr ""
+
+#: src/ui_chat.c:756
+msgid "No connection: the file was not sent."
+msgstr ""
+
+#: src/ui_chat.c:757
+msgid "The server is still being queried; try again in a few seconds."
+msgstr ""
+
+#: src/ui_chat.c:758
+msgid ""
+"Your server does not allow file uploads (it lacks HTTP File Upload, "
+"XEP-0363)."
+msgstr ""
+
+#: src/ui_chat.c:765
+#, c-format
+msgid "%s weighs %s and your server accepts up to %s."
+msgstr ""
+
+#: src/ui_chat.c:785
+#, c-format
+msgid "Sending %s (%s)"
+msgstr ""
+
+#: src/ui_chat.c:791
+msgid "asking for a slot…"
+msgstr ""
+
+#: src/ui_chat.c:797
+msgid "Cancel the upload"
+msgstr ""
+
+#: src/ui_chat.c:814
+msgid "Attach Files"
+msgstr ""
+
+#: src/ui_chat.c:816 src/ui_chat.c:1024
+msgid "_Send"
+msgstr ""
+
+#: src/ui_chat.c:826
+msgid "All files"
+msgstr ""
+
+#: src/ui_chat.c:830 src/ui_dialogs.c:411
+msgid "Images"
+msgstr ""
+
+#: src/ui_chat.c:957 src/ui_profile.c:404
+msgid "Group Information"
+msgstr ""
+
+#: src/ui_chat.c:958
+msgid "Contact Information"
+msgstr ""
+
+#: src/ui_chat.c:972
+msgid "Options ▾"
+msgstr ""
+
+#: src/ui_chat.c:975
+msgid "Group options and administration"
+msgstr ""
+
+#: src/ui_chat.c:1018
+msgid "Attach files (you can also drag them into the conversation)"
+msgstr ""
+
+#: src/ui_chat.c:1035
+msgid ""
+"<small><b>✎ Correcting the last message</b>  (Enter to send, Esc to cancel)</"
+"small>"
+msgstr ""
+
+#: src/ui_chat.c:1043
+msgid "Cancel the correction"
+msgstr ""
+
+#: src/ui_chat.c:1076
+msgid "Close conversation (Ctrl+W)"
+msgstr ""
+
+#: src/ui_chat.c:1231 src/ui_chat.c:1235
+#, c-format
+msgid "Error: %s"
+msgstr ""
+
+#: src/ui_chat.c:1284
+msgid "Connected"
+msgstr ""
+
+#: src/ui_chat.c:1310
+msgid "You joined the group"
+msgstr ""
+
+#: src/ui_chat.c:1312
+msgid "You left the group"
+msgstr ""
+
+#: src/ui_chat.c:1425
+#, c-format
+msgid "%s changed the topic: %s"
+msgstr ""
+
+#: src/ui_chat.c:1426
+#, c-format
+msgid "Topic: %s"
+msgstr ""
+
+#: src/ui_dialogs.c:98
+msgid "XMPP Account"
+msgstr ""
+
+#: src/ui_dialogs.c:98 src/ui_dialogs.c:175
+msgid "_Connect"
+msgstr ""
+
+#: src/ui_dialogs.c:100 src/ui_dialogs.c:206
+msgid "_Address (JID):"
+msgstr ""
+
+#: src/ui_dialogs.c:101 src/ui_dialogs.c:183 src/ui_dialogs.c:258
+msgid "_Password:"
+msgstr ""
+
+#: src/ui_dialogs.c:103
+msgid "_Remember password"
+msgstr ""
+
+#: src/ui_dialogs.c:106
+msgid ""
+"It is stored in ~/.config/rhinochat/rhinochat.conf with permissions 0600 "
+"(not encrypted)."
+msgstr ""
+
+#: src/ui_dialogs.c:109
+msgid "Re_source:"
+msgstr ""
+
+#: src/ui_dialogs.c:111
+msgid "_Advanced"
+msgstr ""
+
+#: src/ui_dialogs.c:113
+msgid "_Server:"
+msgstr ""
+
+#: src/ui_dialogs.c:115
+msgid "Leave empty to use the domain's DNS SRV records"
+msgstr ""
+
+#: src/ui_dialogs.c:116
+msgid "_Port:"
+msgstr ""
+
+#: src/ui_dialogs.c:118
+msgid "0 = default port (5222)"
+msgstr ""
+
+#: src/ui_dialogs.c:140
+msgid "The address must look like user@server"
+msgstr ""
+
+#: src/ui_dialogs.c:175
+msgid "Password"
+msgstr ""
+
+#: src/ui_dialogs.c:177
+#, c-format
+msgid "Enter the password for <b>%s</b>"
+msgstr ""
+
+#: src/ui_dialogs.c:204
+msgid "Add Contact"
+msgstr ""
+
+#: src/ui_dialogs.c:207
+msgid "_Alias (optional):"
+msgstr ""
+
+#: src/ui_dialogs.c:208
+msgid "_Group (optional):"
+msgstr ""
+
+#: src/ui_dialogs.c:230
+msgid "New Message"
+msgstr ""
+
+#: src/ui_dialogs.c:230
+msgid "_Open Conversation"
+msgstr ""
+
+#: src/ui_dialogs.c:232
+msgid "_To (JID):"
+msgstr ""
+
+#: src/ui_dialogs.c:253
+msgid "Join or Create a Group"
+msgstr ""
+
+#: src/ui_dialogs.c:253 src/ui_groupadmin.c:393 src/ui_profile.c:408
+msgid "_Join"
+msgstr ""
+
+#: src/ui_dialogs.c:255
+msgid "_Group:"
+msgstr ""
+
+#: src/ui_dialogs.c:256
+msgid "_Your nickname:"
+msgstr ""
+
+#: src/ui_dialogs.c:257
+msgid "_Name in the list:"
+msgstr ""
+
+#: src/ui_dialogs.c:268
+#, c-format
+msgid "Full address (room@%s) or just the room name to use %s"
+msgstr ""
+
+#: src/ui_dialogs.c:268
+msgid "server"
+msgstr ""
+
+#: src/ui_dialogs.c:269
+msgid "the group server of your account"
+msgstr ""
+
+#: src/ui_dialogs.c:272
+msgid "Only if the group has a password"
+msgstr ""
+
+#: src/ui_dialogs.c:273
+msgid "Join _automatically when connecting"
+msgstr ""
+
+#: src/ui_dialogs.c:278
+msgid ""
+"<small>If the group does not exist, it is created and you become its owner.</"
+"small>"
+msgstr ""
+
+#: src/ui_dialogs.c:390
+msgid "Preferences"
+msgstr ""
+
+#: src/ui_dialogs.c:396
+msgid "Conversation background"
+msgstr ""
+
+#: src/ui_dialogs.c:401
+msgid "_Default (the theme's gray)"
+msgstr ""
+
+#: src/ui_dialogs.c:403
+msgid "_Color:"
+msgstr ""
+
+#: src/ui_dialogs.c:405
+msgid "_Image:"
+msgstr ""
+
+#: src/ui_dialogs.c:408
+msgid "Choose a background image"
+msgstr ""
+
+#: src/ui_dialogs.c:418
+msgid "_Tile it (instead of scaling)"
+msgstr ""
+
+#: src/ui_dialogs.c:429
+msgid "Bubbles"
+msgstr ""
+
+#: src/ui_dialogs.c:433
+msgid "Color of your messages:"
+msgstr ""
+
+#: src/ui_dialogs.c:440
+msgid "Other people's bubbles in _pastel colors (one per person)"
+msgstr ""
+
+#: src/ui_dialogs.c:444
+msgid "Show _avatars next to the messages"
+msgstr ""
+
+#: src/ui_dialogs.c:451
+msgid ""
+"<small>Changes show right away. Showing or hiding avatars applies to new "
+"messages.</small>"
+msgstr ""
+
+#: src/ui_dialogs.c:503
+#, c-format
+msgid "%s wants to add you to their contact list"
+msgstr ""
+
+#: src/ui_dialogs.c:506
+msgid ""
+"If you authorize it, they will see when you are online. You will also ask "
+"for authorization to see their status."
+msgstr ""
+
+#: src/ui_dialogs.c:508
+msgid "_Deny"
+msgstr ""
+
+#: src/ui_dialogs.c:509
+msgid "_Authorize"
+msgstr ""
+
+#: src/ui_dialogs.c:510
+msgid "Authorization Request"
+msgstr ""
+
+#: src/ui_dialogs.c:549
+msgid "The server certificate could not be verified"
+msgstr ""
+
+#: src/ui_dialogs.c:552
+#, c-format
+msgid ""
+"Reason: %s\n"
+"\n"
+"Subject: %s\n"
+"Issuer: %s\n"
+"\n"
+"SHA-256 fingerprint:\n"
+"%s\n"
+"\n"
+"If this is your own server with a self-signed certificate, compare the "
+"fingerprint with the server's before accepting it. If the fingerprint "
+"changes in the future, RhinoChat will ask again."
+msgstr ""
+
+#: src/ui_dialogs.c:557
+msgid "unknown"
+msgstr ""
+
+#: src/ui_dialogs.c:560
+msgid "_Trust this certificate"
+msgstr ""
+
+#: src/ui_dialogs.c:562
+msgid "Untrusted Certificate"
+msgstr ""
+
+#: src/ui_dialogs.c:578
+msgid "Simple, lightweight XMPP client, with GTK2 and libstrophe"
+msgstr ""
+
+#: src/ui_dialogs.c:582
+msgid "GNU General Public License, version 3 or later"
+msgstr ""
+
+#: src/ui_groupadmin.c:23
+msgid "Banned"
+msgstr ""
+
+#: src/ui_groupadmin.c:24
+msgid "Members"
+msgstr ""
+
+#: src/ui_groupadmin.c:25
+msgid "Administrators"
+msgstr ""
+
+#: src/ui_groupadmin.c:26
+msgid "Owners"
+msgstr ""
+
+#: src/ui_groupadmin.c:35
+#, c-format
+msgid "Could not %s: %s"
+msgstr ""
+
+#: src/ui_groupadmin.c:64
+msgid "<span foreground=\"#b00000\">This cannot be undone.</span>"
+msgstr ""
+
+#: src/ui_groupadmin.c:68
+msgid "Reason (optional, others will see it):"
+msgstr ""
+
+#: src/ui_groupadmin.c:119
+#, c-format
+msgid "Kick <b>%s</b> out of the group? They will be able to join again."
+msgstr ""
+
+#: src/ui_groupadmin.c:121
+msgid "Kick Out of the Group"
+msgstr ""
+
+#: src/ui_groupadmin.c:121
+msgid "_Kick"
+msgstr ""
+
+#: src/ui_groupadmin.c:125
+msgid "kick that person out"
+msgstr ""
+
+#: src/ui_groupadmin.c:133
+#, c-format
+msgid ""
+"Ban <b>%s</b> (%s)? They will not be able to join again until you remove "
+"them from the ban list."
+msgstr ""
+
+#: src/ui_groupadmin.c:136
+msgid "Ban from the Group"
+msgstr ""
+
+#: src/ui_groupadmin.c:136
+msgid "_Ban"
+msgstr ""
+
+#: src/ui_groupadmin.c:140
+msgid "ban that person"
+msgstr ""
+
+#: src/ui_groupadmin.c:148
+msgid "change the role"
+msgstr ""
+
+#: src/ui_groupadmin.c:155
+msgid "change the privileges"
+msgstr ""
+
+#: src/ui_groupadmin.c:231
+msgid "_Kick Out of the Group…"
+msgstr ""
+
+#: src/ui_groupadmin.c:233
+msgid "_Ban…"
+msgstr ""
+
+#: src/ui_groupadmin.c:236
+msgid ""
+"The group does not show you their real address, so they cannot be banned"
+msgstr ""
+
+#: src/ui_groupadmin.c:241
+msgid "Give _Voice"
+msgstr ""
+
+#: src/ui_groupadmin.c:244
+msgid "Remove _Voice"
+msgstr ""
+
+#: src/ui_groupadmin.c:247
+msgid "Remove _Moderator"
+msgstr ""
+
+#: src/ui_groupadmin.c:250
+msgid "Make _Moderator"
+msgstr ""
+
+#: src/ui_groupadmin.c:255
+msgid "Remove M_ember"
+msgstr ""
+
+#: src/ui_groupadmin.c:258
+msgid "Make M_ember"
+msgstr ""
+
+#: src/ui_groupadmin.c:261
+msgid "Remove _Administrator"
+msgstr ""
+
+#: src/ui_groupadmin.c:264
+msgid "Make _Administrator"
+msgstr ""
+
+#: src/ui_groupadmin.c:267
+msgid "Remove _Owner"
+msgstr ""
+
+#: src/ui_groupadmin.c:270
+msgid "Make _Owner"
+msgstr ""
+
+#: src/ui_groupadmin.c:308
+msgid "Change the Topic"
+msgstr ""
+
+#: src/ui_groupadmin.c:310
+msgid "_Change"
+msgstr ""
+
+#: src/ui_groupadmin.c:312
+msgid "Group topic:"
+msgstr ""
+
+#: src/ui_groupadmin.c:334
+#, c-format
+msgid ""
+"Leave <b>%s</b> and remove it from your list and your bookmarks? The group "
+"keeps existing and you can join again whenever you want."
+msgstr ""
+
+#: src/ui_groupadmin.c:354
+#, c-format
+msgid "Could not delete the group: %s"
+msgstr ""
+
+#: src/ui_groupadmin.c:366
+#, c-format
+msgid ""
+"Delete the group <b>%s</b> for everyone?\n"
+"All participants are kicked out and the group stops existing on the server."
+msgstr ""
+
+#: src/ui_groupadmin.c:370
+msgid "Delete the Group"
+msgstr ""
+
+#: src/ui_groupadmin.c:370
+msgid "_Delete"
+msgstr ""
+
+#: src/ui_groupadmin.c:393
+msgid "_Open"
+msgstr ""
+
+#: src/ui_groupadmin.c:395
+msgid "Group _Information"
+msgstr ""
+
+#: src/ui_groupadmin.c:397
+msgid "Join when _connecting"
+msgstr ""
+
+#: src/ui_groupadmin.c:406
+msgid "Change the _Topic…"
+msgstr ""
+
+#: src/ui_groupadmin.c:409
+msgid "_Banned, Members and Administrators…"
+msgstr ""
+
+#: src/ui_groupadmin.c:413 src/ui_profile.c:408
+msgid "_Leave the Group"
+msgstr ""
+
+#: src/ui_groupadmin.c:415
+msgid "_Remove from the List and Bookmarks…"
+msgstr ""
+
+#: src/ui_groupadmin.c:418
+msgid "_Delete the Group…"
+msgstr ""
+
+#: src/ui_groupadmin.c:470
+#, c-format
+msgid "%d in the list"
+msgstr ""
+
+#: src/ui_groupadmin.c:471
+msgid "The list is empty"
+msgstr ""
+
+#: src/ui_groupadmin.c:480
+msgid "Loading…"
+msgstr ""
+
+#: src/ui_groupadmin.c:506
+#, c-format
+msgid "Add to %s"
+msgstr ""
+
+#: src/ui_groupadmin.c:512
+msgid "Address (user@server):"
+msgstr ""
+
+#: src/ui_groupadmin.c:518
+msgid "Reason (optional):"
+msgstr ""
+
+#: src/ui_groupadmin.c:536
+msgid "That address does not look valid"
+msgstr ""
+
+#: src/ui_groupadmin.c:585
+#, c-format
+msgid "Manage %s"
+msgstr ""
+
+#: src/ui_groupadmin.c:597
+msgid "_List:"
+msgstr ""
+
+#: src/ui_groupadmin.c:613
+msgid "Address"
+msgstr ""
+
+#: src/ui_groupadmin.c:618
+msgid "Reason"
+msgstr ""
+
+#: src/ui_groupadmin.c:636
+msgid "_Add…"
+msgstr ""
+
+#: src/ui_groupadmin.c:641
+msgid "_Remove"
+msgstr ""
+
+#: src/ui_groupadmin.c:644
+msgid "Removes the person from this list (for example, unbans them)"
+msgstr ""
+
+#: src/ui_profile.c:53
+msgid "The group does not show their real address"
+msgstr ""
+
+#: src/ui_profile.c:55
+msgid "It's you"
+msgstr ""
+
+#: src/ui_profile.c:57
+msgid "<span foreground=\"#b05000\">Not in your contacts</span>"
+msgstr ""
+
+#: src/ui_profile.c:59
+msgid "In your contacts · you see each other"
+msgstr ""
+
+#: src/ui_profile.c:61
+msgid "In your contacts · you see their status, but they don't see yours"
+msgstr ""
+
+#: src/ui_profile.c:63
+msgid "In your contacts · they see your status, you don't see theirs yet"
+msgstr ""
+
+#: src/ui_profile.c:65
+msgid "In your contacts · waiting for authorization"
+msgstr ""
+
+#: src/ui_profile.c:85
+msgid ""
+"<span foreground=\"#808080\">Offline (or not sharing their status)</span>"
+msgstr ""
+
+#: src/ui_profile.c:95
+msgid "(no resource)"
+msgstr ""
+
+#: src/ui_profile.c:207
+#, c-format
+msgid "Information about %s"
+msgstr ""
+
+#: src/ui_profile.c:266
+msgid "_Add to Contacts"
+msgstr ""
+
+#: src/ui_profile.c:282
+msgid "<small><i>No public information: this group is anonymous.</i></small>"
+msgstr ""
+
+#: src/ui_profile.c:285
+msgid ""
+"<small><i>Offline: the public information cannot be requested.</i></small>"
+msgstr ""
+
+#: src/ui_profile.c:289
+msgid "<small><i>Requesting public information…</i></small>"
+msgstr ""
+
+#: src/ui_profile.c:309
+msgid "<small><i>Publishes no public information.</i></small>"
+msgstr ""
+
+#: src/ui_profile.c:323
+msgid "Nickname"
+msgstr ""
+
+#: src/ui_profile.c:324
+msgid "Description"
+msgstr ""
+
+#: src/ui_profile.c:325
+msgid "Location"
+msgstr ""
+
+#: src/ui_profile.c:326
+msgid "Organization"
+msgstr ""
+
+#: src/ui_profile.c:327
+msgid "Email"
+msgstr ""
+
+#: src/ui_profile.c:328
+msgid "Website"
+msgstr ""
+
+#: src/ui_profile.c:329
+msgid "Phone"
+msgstr ""
+
+#: src/ui_profile.c:330
+msgid "Birthday"
+msgstr ""
+
+#: src/ui_profile.c:337
+msgid "<small><i>Their public profile is empty.</i></small>"
+msgstr ""
+
+#: src/ui_profile.c:400
+msgid "(no topic)"
+msgstr ""
+
+#: src/ui_profile.c:418
+#, c-format
+msgid ""
+"<span size=\"x-large\" weight=\"bold\">%s</span>\n"
+"%s\n"
+"\n"
+"<b>Topic:</b> %s\n"
+"<b>Participants:</b> %d\n"
+"<b>Your nickname:</b> %s\n"
+"<b>Status:</b> %s"
+msgstr ""
+
+#: src/ui_profile.c:423
+msgid "in the group"
+msgstr ""
+
+#: src/ui_profile.c:423
+msgid "not in the group"
+msgstr ""
+
+#: src/viewer.c:87
+msgid "Save Image"
+msgstr ""
+
+#: src/viewer.c:226
+msgid "_Save…"
+msgstr ""
+
+#: src/viewer.c:231
+msgid "_Close"
+msgstr ""

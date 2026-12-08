@@ -9,6 +9,7 @@
 #include <glib/gstdio.h>
 #include <sqlite3.h>
 #include "store.h"
+#include "i18n.h"
 
 static GKeyFile *kf;
 static char *conf_path;
@@ -96,13 +97,13 @@ gboolean store_init(char **error)
 
     dbpath = g_build_filename(ddir, "history.db", NULL);
     if (sqlite3_open(dbpath, &db) != SQLITE_OK) {
-        *error = g_strdup_printf("No se pudo abrir %s: %s", dbpath,
+        *error = g_strdup_printf(_("Could not open %s: %s"), dbpath,
                                  sqlite3_errmsg(db));
         goto fail;
     }
     g_chmod(dbpath, 0600);
     if (sqlite3_exec(db, schema, NULL, NULL, &msg) != SQLITE_OK) {
-        *error = g_strdup_printf("Error en la base de historial: %s", msg);
+        *error = g_strdup_printf(_("Error in the history database: %s"), msg);
         sqlite3_free(msg);
         goto fail;
     }

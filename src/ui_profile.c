@@ -8,6 +8,7 @@
 #include <string.h>
 #include "ui.h"
 #include "avatar.h"
+#include "i18n.h"
 
 typedef struct {
     char *key;              /* jid, o "sala/apodo" si no hay jid real */
@@ -49,19 +50,19 @@ static void set_contact_line(Profile *p)
     const char *txt;
     char *m;
     if (!p->jid)
-        txt = "El grupo no muestra su dirección real";
+        txt = _("The group does not show their real address");
     else if (p->jid && !g_strcmp0(p->jid, app_account_jid()))
-        txt = "Sos vos";
+        txt = _("It's you");
     else if (!sub)
-        txt = "<span foreground=\"#b05000\">No está en tus contactos</span>";
+        txt = _("<span foreground=\"#b05000\">Not in your contacts</span>");
     else if (!strcmp(sub, "both"))
-        txt = "En tus contactos · se ven mutuamente";
+        txt = _("In your contacts · you see each other");
     else if (!strcmp(sub, "to"))
-        txt = "En tus contactos · ves su estado, pero no ve el tuyo";
+        txt = _("In your contacts · you see their status, but they don't see yours");
     else if (!strcmp(sub, "from"))
-        txt = "En tus contactos · ve tu estado, vos todavía no el suyo";
+        txt = _("In your contacts · they see your status, you don't see theirs yet");
     else
-        txt = "En tus contactos · esperando autorización";
+        txt = _("In your contacts · waiting for authorization");
     m = g_strdup_printf("<small>%s</small>", txt);
     gtk_label_set_markup(GTK_LABEL(p->contact), m);
     g_free(m);
@@ -81,7 +82,8 @@ static void set_resources(Profile *p)
     }
     res = core_resources(p->jid);
     if (!res)
-        g_string_append(s, "<span foreground=\"#808080\">Desconectado (o no comparte su estado)</span>");
+        g_string_append(s, _("<span foreground=\"#808080\">Offline (or not "
+                             "sharing their status)</span>"));
     for (l = res; l; l = l->next) {
         const char *status = NULL;
         PresenceShow sh = core_resource_presence(p->jid, l->data, &status);
@@ -90,7 +92,7 @@ static void set_resources(Profile *p)
         char *st = status && *status ? g_markup_escape_text(status, -1) : NULL;
         char *v = ver ? g_markup_escape_text(ver, -1) : NULL;
         g_string_append_printf(s, "%s<b>%s</b> — %s%s%s%s%s%s",
-                               s->len ? "\n" : "", *r ? r : "(sin recurso)",
+                               s->len ? "\n" : "", *r ? r : _("(no resource)"),
                                core_show_label(sh),
                                st ? ": " : "", st ? st : "",
                                v ? "  <span foreground=\"#808080\">(" : "",
@@ -202,7 +204,7 @@ void profile_show(const char *jid, const char *nick_key)
     gtk_window_set_transient_for(GTK_WINDOW(p->win), GTK_WINDOW(buddy_window()));
     gtk_window_set_destroy_with_parent(GTK_WINDOW(p->win), TRUE);
     gtk_window_set_type_hint(GTK_WINDOW(p->win), GDK_WINDOW_TYPE_HINT_DIALOG);
-    m = g_strdup_printf("Información de %s", p->display);
+    m = g_strdup_printf(_("Information about %s"), p->display);
     gtk_window_set_title(GTK_WINDOW(p->win), m);
     g_free(m);
     gtk_window_set_resizable(GTK_WINDOW(p->win), FALSE);
@@ -255,13 +257,13 @@ void profile_show(const char *jid, const char *nick_key)
     gtk_button_box_set_layout(GTK_BUTTON_BOX(bb), GTK_BUTTONBOX_END);
     gtk_box_set_spacing(GTK_BOX(bb), 6);
     if (jid) {
-        b = gtk_button_new_with_mnemonic("_Enviar mensaje");
+        b = gtk_button_new_with_mnemonic(_("_Send Message"));
         gtk_button_set_image(GTK_BUTTON(b),
             gtk_image_new_from_stock(GTK_STOCK_EDIT, GTK_ICON_SIZE_BUTTON));
         g_signal_connect(b, "clicked", G_CALLBACK(on_send), p);
         gtk_container_add(GTK_CONTAINER(bb), b);
         p->btn_add = gtk_button_new_from_stock(GTK_STOCK_ADD);
-        gtk_button_set_label(GTK_BUTTON(p->btn_add), "_Agregar a contactos");
+        gtk_button_set_label(GTK_BUTTON(p->btn_add), _("_Add to Contacts"));
         gtk_button_set_use_underline(GTK_BUTTON(p->btn_add), TRUE);
         g_signal_connect(p->btn_add, "clicked", G_CALLBACK(on_add), p);
         gtk_container_add(GTK_CONTAINER(bb), p->btn_add);
@@ -277,14 +279,14 @@ void profile_show(const char *jid, const char *nick_key)
 
     if (!jid) {
         gtk_label_set_markup(GTK_LABEL(p->vstatus),
-            "<small><i>Sin información pública: este grupo es anónimo.</i></small>");
+            _("<small><i>No public information: this group is anonymous.</i></small>"));
     } else if (core_get_state() != CORE_CONNECTED) {
         gtk_label_set_markup(GTK_LABEL(p->vstatus),
-            "<small><i>Sin conexión: no se puede pedir la información pública.</i></small>");
+            _("<small><i>Offline: the public information cannot be requested.</i></small>"));
     } else {
         GList *res = core_resources(jid), *l;
         gtk_label_set_markup(GTK_LABEL(p->vstatus),
-            "<small><i>Pidiendo información pública…</i></small>");
+            _("<small><i>Requesting public information…</i></small>"));
         core_fetch_vcard(jid);
         for (l = res; l; l = l->next) {
             char *full = g_strdup_printf("%s/%s", jid, (char *)l->data);
@@ -304,7 +306,7 @@ void profile_on_vcard(const char *bare, const CoreVCard *v)
         return;
     if (!v) {
         gtk_label_set_markup(GTK_LABEL(p->vstatus),
-            "<small><i>No publica información pública.</i></small>");
+            _("<small><i>Publishes no public information.</i></small>"));
         return;
     }
     if (v->fn && *v->fn) {
@@ -318,21 +320,21 @@ void profile_on_vcard(const char *bare, const CoreVCard *v)
         loc = g_strjoin(v->locality && v->country ? ", " : "",
                         v->locality ? v->locality : "",
                         v->country ? v->country : "", NULL);
-    add_field(p, &row, "Apodo", v->nickname, FALSE);
-    add_field(p, &row, "Descripción", v->desc, FALSE);
-    add_field(p, &row, "Ubicación", loc, FALSE);
-    add_field(p, &row, "Organización", v->org, FALSE);
-    add_field(p, &row, "Correo", v->email, TRUE);
-    add_field(p, &row, "Sitio web", v->url, TRUE);
-    add_field(p, &row, "Teléfono", v->tel, FALSE);
-    add_field(p, &row, "Cumpleaños", v->bday, FALSE);
+    add_field(p, &row, _("Nickname"), v->nickname, FALSE);
+    add_field(p, &row, _("Description"), v->desc, FALSE);
+    add_field(p, &row, _("Location"), loc, FALSE);
+    add_field(p, &row, _("Organization"), v->org, FALSE);
+    add_field(p, &row, _("Email"), v->email, TRUE);
+    add_field(p, &row, _("Website"), v->url, TRUE);
+    add_field(p, &row, _("Phone"), v->tel, FALSE);
+    add_field(p, &row, _("Birthday"), v->bday, FALSE);
     g_free(loc);
     if (row) {
         gtk_widget_hide(p->vstatus);
         gtk_widget_show_all(p->table);
     } else {
         gtk_label_set_markup(GTK_LABEL(p->vstatus),
-            "<small><i>Su perfil público está vacío.</i></small>");
+            _("<small><i>Their public profile is empty.</i></small>"));
     }
 }
 
@@ -395,15 +397,15 @@ void profile_show_room(const char *room)
     gboolean in = core_muc_joined(room);
     char *esc_n = g_markup_escape_text(groups_name(room), -1);
     char *esc_r = g_markup_escape_text(room, -1);
-    char *esc_s = g_markup_escape_text(subj ? subj : "(sin tema)", -1);
+    char *esc_s = g_markup_escape_text(subj ? subj : _("(no topic)"), -1);
     char *esc_k = g_markup_escape_text(core_muc_nick(room) ? core_muc_nick(room) : "-", -1);
     char *m;
 
-    d = gtk_dialog_new_with_buttons("Información del grupo",
+    d = gtk_dialog_new_with_buttons(_("Group Information"),
         GTK_WINDOW(buddy_window()), GTK_DIALOG_DESTROY_WITH_PARENT | GTK_DIALOG_NO_SEPARATOR,
         NULL, NULL);
     if (core_get_state() == CORE_CONNECTED)
-        gtk_dialog_add_button(GTK_DIALOG(d), in ? "_Salir del grupo" : "_Entrar",
+        gtk_dialog_add_button(GTK_DIALOG(d), in ? _("_Leave the Group") : _("_Join"),
                               in ? 2 : 1);
     gtk_dialog_add_button(GTK_DIALOG(d), GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE);
     g_object_set_data_full(G_OBJECT(d), "room", g_strdup(room), g_free);
@@ -413,11 +415,12 @@ void profile_show_room(const char *room)
     img = gtk_image_new_from_pixbuf(pb);
     g_object_unref(pb);
     gtk_box_pack_start(GTK_BOX(top), img, FALSE, FALSE, 0);
-    m = g_strdup_printf("<span size=\"x-large\" weight=\"bold\">%s</span>\n%s\n\n"
-                        "<b>Tema:</b> %s\n<b>Participantes:</b> %d\n"
-                        "<b>Tu apodo:</b> %s\n<b>Estado:</b> %s",
+    m = g_strdup_printf(_("<span size=\"x-large\" "
+                          "weight=\"bold\">%s</span>\n%s\n\n<b>Topic:</b> "
+                          "%s\n<b>Participants:</b> %d\n<b>Your "
+                          "nickname:</b> %s\n<b>Status:</b> %s"),
                         esc_n, esc_r, esc_s, core_muc_count(room), esc_k,
-                        in ? "adentro" : "afuera");
+                        in ? _("in the group") : _("not in the group"));
     lbl = gtk_label_new(NULL);
     gtk_label_set_markup(GTK_LABEL(lbl), m);
     gtk_label_set_selectable(GTK_LABEL(lbl), TRUE);

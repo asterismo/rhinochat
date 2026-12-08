@@ -1,0 +1,981 @@
+# Spanish translations for rhinochat.
+# Copyright (C) 2026 Sculptor Astro Soft
+# This file is distributed under the same license as rhinochat.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: rhinochat\n"
+"PO-Revision-Date: 2026-12-07 20:00-0300\n"
+"Last-Translator: Sculptor Astro Soft\n"
+"Language-Team: Spanish\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Free for chat"
+msgstr "Dispuesto a charlar"
+
+msgid "Available"
+msgstr "Disponible"
+
+msgid "Away"
+msgstr "Ausente"
+
+msgid "Not available"
+msgstr "No disponible"
+
+msgid "Do not disturb"
+msgstr "No molestar"
+
+msgid "Offline"
+msgstr "Desconectado"
+
+msgid "unknown error"
+msgstr "error desconocido"
+
+msgid "Session replaced by another connection with the same resource"
+msgstr "Sesión reemplazada por otra conexión con el mismo recurso"
+
+msgid "Not authorized"
+msgstr "No autorizado"
+
+msgid "The server does not host that domain"
+msgstr "El servidor no atiende ese dominio"
+
+msgid "The server is shutting down"
+msgstr "El servidor se está apagando"
+
+msgid "Server policy violation"
+msgstr "Violación de política del servidor"
+
+msgid "Connection timed out"
+msgstr "Tiempo de espera agotado"
+
+msgid "XMPP stream error"
+msgstr "Error de flujo XMPP"
+
+msgid "Untrusted server certificate"
+msgstr "Certificado del servidor no confiable"
+
+msgid "Could not connect to the server (is it down, or is there no network?)"
+msgstr "No se pudo conectar con el servidor (¿está apagado o no hay red?)"
+
+msgid "Could not log in (wrong user name or password?)"
+msgstr "No se pudo iniciar sesión (¿usuario o contraseña incorrectos?)"
+
+msgid "Could not start the connection"
+msgstr "No se pudo iniciar la conexión"
+
+msgid "you are not allowed to do that"
+msgstr "no tenés permiso para hacer eso"
+
+msgid "the group does not accept it (would it be left without an owner?)"
+msgstr "el grupo no lo acepta (¿quedaría sin dueño?)"
+
+msgid "that person or the group was not found"
+msgstr "no se encontró a esa persona o al grupo"
+
+msgid "conflict with the current state"
+msgstr "conflicto con el estado actual"
+
+msgid "That nickname is already in use in the group"
+msgstr "Ese apodo ya está en uso en el grupo"
+
+msgid "The group needs a password (or it is wrong)"
+msgstr "El grupo pide contraseña (o es incorrecta)"
+
+msgid "The group is members-only"
+msgstr "El grupo es sólo para miembros"
+
+msgid "You are not allowed to join this group"
+msgstr "No tenés permitido entrar a este grupo"
+
+#, c-format
+msgid "Could not join the group: %s"
+msgstr "No se pudo entrar al grupo: %s"
+
+#, c-format
+msgid "%s was banned from the group: %s"
+msgstr "%s fue baneado/a del grupo: %s"
+
+#, c-format
+msgid "%s was banned from the group"
+msgstr "%s fue baneado/a del grupo"
+
+#, c-format
+msgid "%s was kicked out of the group: %s"
+msgstr "%s fue echado/a del grupo: %s"
+
+#, c-format
+msgid "%s was kicked out of the group"
+msgstr "%s fue echado/a del grupo"
+
+msgid "The group was deleted"
+msgstr "El grupo fue eliminado"
+
+msgid "You were kicked out of the group"
+msgstr "Te echaron del grupo"
+
+msgid "You were banned from the group"
+msgstr "Te banearon del grupo"
+
+msgid "owner"
+msgstr "dueño/a"
+
+msgid "administrator"
+msgstr "administrador/a"
+
+msgid "moderator"
+msgstr "moderador/a"
+
+msgid "visitor (no voice)"
+msgstr "visitante (sin voz)"
+
+msgid "member"
+msgstr "miembro"
+
+msgid "participant"
+msgstr "participante"
+
+#, c-format
+msgid "You are now %s"
+msgstr "Ahora sos %s"
+
+#, c-format
+msgid "%s is now %s"
+msgstr "%s ahora es %s"
+
+msgid "the server does not accept such a big file"
+msgstr "el servidor no acepta un archivo tan grande"
+
+msgid "your storage quota on the server is used up"
+msgstr "se terminó tu cuota de espacio en el servidor"
+
+#, c-format
+msgid "the server gave no slot to upload it (%s)"
+msgstr "el servidor no dio lugar para subirlo (%s)"
+
+msgid "your server does not offer file upload"
+msgstr "tu servidor no ofrece subir archivos"
+
+msgid "the file is too big for the server"
+msgstr "el archivo es demasiado grande para el servidor"
+
+msgid "the server rejected the upload"
+msgstr "el servidor rechazó la subida"
+
+msgid "access denied"
+msgstr "acceso denegado"
+
+msgid "the file is no longer on the server"
+msgstr "el archivo ya no está en el servidor"
+
+msgid "the file has expired"
+msgstr "el archivo expiró"
+
+msgid "could not read the file"
+msgstr "no se pudo leer el archivo"
+
+msgid "could not write to the cache"
+msgstr "no se pudo escribir en la caché"
+
+msgid "the file is too big to download automatically"
+msgstr "el archivo es demasiado grande para bajarlo solo"
+
+#, c-format
+msgid "the server answered %ld"
+msgstr "el servidor respondió %ld"
+
+msgid "could not save to the cache"
+msgstr "no se pudo guardar en la caché"
+
+msgid "could not start the transfer"
+msgstr "no se pudo iniciar la transferencia"
+
+msgid "The configured account is not valid."
+msgstr "La cuenta configurada no es válida."
+
+msgid "Show the XMPP traffic in the terminal"
+msgstr "Mostrar el tráfico XMPP en la terminal"
+
+msgid "Show the version"
+msgstr "Mostrar la versión"
+
+msgid "- XMPP client"
+msgstr "- cliente XMPP"
+
+msgid "could not start GTK"
+msgstr "no se pudo iniciar GTK"
+
+msgid "Image"
+msgstr "Imagen"
+
+msgid "Audio"
+msgstr "Audio"
+
+msgid "Video"
+msgstr "Video"
+
+#, c-format
+msgid "File: %s"
+msgstr "Archivo: %s"
+
+msgid "Save File"
+msgstr "Guardar archivo"
+
+#, c-format
+msgid "Could not save: %s"
+msgstr "No se pudo guardar: %s"
+
+msgid "_Save As…"
+msgstr "_Guardar como…"
+
+msgid "Copy the _link"
+msgstr "Copiar el _enlace"
+
+#, c-format
+msgid "Could not load: %s"
+msgstr "No se pudo cargar: %s"
+
+msgid "It is not an image that can be shown"
+msgstr "No es una imagen que se pueda mostrar"
+
+msgid "Downloading…"
+msgstr "Descargando…"
+
+msgid "Loading image…"
+msgstr "Cargando imagen…"
+
+msgid "Image from someone who is not in your contacts. Click to see it"
+msgstr "Imagen de alguien que no está en tus contactos. Clic para verla"
+
+msgid "The decoder is missing (install gst-plugins-libav)"
+msgstr "Falta el decodificador (instalá gst-plugins-libav)"
+
+#, c-format
+msgid "Cannot play: %s"
+msgstr "No se puede reproducir: %s"
+
+msgid "GStreamer has no playbin (gst-plugins-base)"
+msgstr "GStreamer no tiene playbin (gst-plugins-base)"
+
+#, c-format
+msgid "Could not download: %s"
+msgstr "No se pudo bajar: %s"
+
+msgid "Play"
+msgstr "Escuchar"
+
+#, c-format
+msgid "<small><span foreground=\"#707070\">%s · click to open</span></small>"
+msgstr "<small><span foreground=\"#707070\">%s · clic para abrir</span></small>"
+
+#, c-format
+msgid "%s · click to open"
+msgstr "%s · clic para abrir"
+
+msgid "Video · click to download and watch it"
+msgstr "Video · clic para bajarlo y verlo"
+
+msgid "Click to download and open it"
+msgstr "Clic para bajarlo y abrirlo"
+
+msgid "<i>edited</i> · "
+msgstr "<i>editado</i> · "
+
+msgid "Read"
+msgstr "Leído"
+
+msgid "Delivered"
+msgstr "Recibido"
+
+msgid "Sent"
+msgstr "Enviado"
+
+msgid "Today"
+msgstr "Hoy"
+
+msgid "Yesterday"
+msgstr "Ayer"
+
+msgid " (private)"
+msgstr " (privado)"
+
+msgid "Show information"
+msgstr "Ver información"
+
+#, c-format
+msgid "Could not open %s: %s"
+msgstr "No se pudo abrir %s: %s"
+
+#, c-format
+msgid "Error in the history database: %s"
+msgstr "Error en la base de historial: %s"
+
+msgid "Contacts"
+msgstr "Contactos"
+
+msgid "waiting for authorization"
+msgstr "esperando autorización"
+
+msgid "you are not in"
+msgstr "no estás dentro"
+
+#, c-format
+msgid "%d participant"
+msgid_plural "%d participants"
+msgstr[0] "%d participante"
+msgstr[1] "%d participantes"
+
+#, c-format
+msgid "<b>Contacts (%d)</b>"
+msgstr "<b>Contactos (%d)</b>"
+
+#, c-format
+msgid "<b>Groups (%d)</b>"
+msgstr "<b>Grupos (%d)</b>"
+
+msgid "Groups"
+msgstr "Grupos"
+
+#, c-format
+msgid "<b>Recent (%d)</b>"
+msgstr "<b>Recientes (%d)</b>"
+
+msgid "Recent"
+msgstr "Recientes"
+
+msgid "yesterday"
+msgstr "ayer"
+
+#, c-format
+msgid "You: %s"
+msgstr "Vos: %s"
+
+#, c-format
+msgid "Remove %s from the contact list?"
+msgstr "¿Quitar a %s de la lista de contactos?"
+
+msgid "The presence subscription will also be cancelled both ways."
+msgstr "También se cancelará la suscripción de presencia en ambos sentidos."
+
+msgid "_Send Message"
+msgstr "_Enviar mensaje"
+
+msgid "Show _Information"
+msgstr "_Ver información"
+
+msgid "_Remove Contact"
+msgstr "_Quitar contacto"
+
+msgid "<i>Connecting…</i>"
+msgstr "<i>Conectando…</i>"
+
+msgid "_Account…"
+msgstr "_Cuenta…"
+
+msgid "_Preferences…"
+msgstr "_Preferencias…"
+
+msgid "_Quit"
+msgstr "_Salir"
+
+msgid "C_ontacts"
+msgstr "C_ontactos"
+
+msgid "_New Message…"
+msgstr "_Nuevo mensaje…"
+
+msgid "_Add Contact…"
+msgstr "_Agregar contacto…"
+
+msgid "Show _Offline Contacts"
+msgstr "Mostrar contactos _desconectados"
+
+msgid "_Groups"
+msgstr "_Grupos"
+
+msgid "_Join or Create a Group…"
+msgstr "_Unirse o crear un grupo…"
+
+msgid "_Help"
+msgstr "Ay_uda"
+
+msgid "_About"
+msgstr "_Acerca de"
+
+msgid "Status message (Enter to apply)"
+msgstr "Mensaje de estado (Enter para aplicar)"
+
+msgid "You are not in the group"
+msgstr "No estás dentro del grupo"
+
+#, c-format
+msgid "%s  ·  %d participant"
+msgid_plural "%s  ·  %d participants"
+msgstr[0] "%s  ·  %d participante"
+msgstr[1] "%s  ·  %d participantes"
+
+msgid "No connection: the message was not sent."
+msgstr "No hay conexión: el mensaje no se envió."
+
+msgid "You are not in the group: the message was not sent."
+msgstr "No estás dentro del grupo: el mensaje no se envió."
+
+msgid "Participants"
+msgstr "Participantes"
+
+msgid "Double click: mention · Right click: information and administration"
+msgstr "Doble clic: mencionar · Clic derecho: información y administración"
+
+msgid "Double-click a contact or a group to chat"
+msgstr "Doble clic en un contacto o un grupo para conversar"
+
+#, c-format
+msgid "Could not send %s: %s"
+msgstr "No se pudo enviar %s: %s"
+
+msgid "the connection was lost"
+msgstr "se cortó la conexión"
+
+#, c-format
+msgid "%s is not a file that can be sent"
+msgstr "%s no es un archivo que se pueda enviar"
+
+msgid "No connection: the file was not sent."
+msgstr "No hay conexión: el archivo no se envió."
+
+msgid "The server is still being queried; try again in a few seconds."
+msgstr "Todavía se está consultando al servidor; probá de nuevo en unos segundos."
+
+msgid "Your server does not allow file uploads (it lacks HTTP File Upload, XEP-0363)."
+msgstr "Tu servidor no permite subir archivos (le falta HTTP File Upload, XEP-0363)."
+
+#, c-format
+msgid "%s weighs %s and your server accepts up to %s."
+msgstr "%s pesa %s y tu servidor acepta hasta %s."
+
+#, c-format
+msgid "Sending %s (%s)"
+msgstr "Enviando %s (%s)"
+
+msgid "asking for a slot…"
+msgstr "pidiendo lugar…"
+
+msgid "Cancel the upload"
+msgstr "Cancelar el envío"
+
+msgid "Attach Files"
+msgstr "Adjuntar archivos"
+
+msgid "_Send"
+msgstr "_Enviar"
+
+msgid "All files"
+msgstr "Todos los archivos"
+
+msgid "Images"
+msgstr "Imágenes"
+
+msgid "Group Information"
+msgstr "Información del grupo"
+
+msgid "Contact Information"
+msgstr "Información del contacto"
+
+msgid "Options ▾"
+msgstr "Opciones ▾"
+
+msgid "Group options and administration"
+msgstr "Opciones y administración del grupo"
+
+msgid "Attach files (you can also drag them into the conversation)"
+msgstr "Adjuntar archivos (también podés arrastrarlos a la conversación)"
+
+msgid "<small><b>✎ Correcting the last message</b>  (Enter to send, Esc to cancel)</small>"
+msgstr "<small><b>✎ Corrigiendo el último mensaje</b>  (Enter para enviar, Esc para cancelar)</small>"
+
+msgid "Cancel the correction"
+msgstr "Cancelar la corrección"
+
+msgid "Close conversation (Ctrl+W)"
+msgstr "Cerrar conversación (Ctrl+W)"
+
+#, c-format
+msgid "Error: %s"
+msgstr "Error: %s"
+
+msgid "Connected"
+msgstr "Conectado"
+
+msgid "You joined the group"
+msgstr "Entraste al grupo"
+
+msgid "You left the group"
+msgstr "Saliste del grupo"
+
+#, c-format
+msgid "%s changed the topic: %s"
+msgstr "%s cambió el tema: %s"
+
+#, c-format
+msgid "Topic: %s"
+msgstr "Tema: %s"
+
+msgid "XMPP Account"
+msgstr "Cuenta XMPP"
+
+msgid "_Connect"
+msgstr "_Conectar"
+
+msgid "_Address (JID):"
+msgstr "_Dirección (JID):"
+
+msgid "_Password:"
+msgstr "_Contraseña:"
+
+msgid "_Remember password"
+msgstr "_Recordar contraseña"
+
+msgid "It is stored in ~/.config/rhinochat/rhinochat.conf with permissions 0600 (not encrypted)."
+msgstr "Se guarda en ~/.config/rhinochat/rhinochat.conf con permisos 0600 (sin cifrar)."
+
+msgid "Re_source:"
+msgstr "Re_curso:"
+
+msgid "_Advanced"
+msgstr "_Avanzado"
+
+msgid "_Server:"
+msgstr "_Servidor:"
+
+msgid "Leave empty to use the domain's DNS SRV records"
+msgstr "Dejar vacío para usar los registros DNS SRV del dominio"
+
+msgid "_Port:"
+msgstr "_Puerto:"
+
+msgid "0 = default port (5222)"
+msgstr "0 = puerto por defecto (5222)"
+
+msgid "The address must look like user@server"
+msgstr "La dirección debe tener la forma usuario@servidor"
+
+msgid "Password"
+msgstr "Contraseña"
+
+#, c-format
+msgid "Enter the password for <b>%s</b>"
+msgstr "Ingresá la contraseña de <b>%s</b>"
+
+msgid "Add Contact"
+msgstr "Agregar contacto"
+
+msgid "_Alias (optional):"
+msgstr "_Alias (opcional):"
+
+msgid "_Group (optional):"
+msgstr "_Grupo (opcional):"
+
+msgid "New Message"
+msgstr "Nuevo mensaje"
+
+msgid "_Open Conversation"
+msgstr "_Abrir conversación"
+
+msgid "_To (JID):"
+msgstr "_Para (JID):"
+
+msgid "Join or Create a Group"
+msgstr "Unirse o crear un grupo"
+
+msgid "_Join"
+msgstr "_Entrar"
+
+msgid "_Group:"
+msgstr "_Grupo:"
+
+msgid "_Your nickname:"
+msgstr "_Tu apodo:"
+
+msgid "_Name in the list:"
+msgstr "_Nombre en la lista:"
+
+#, c-format
+msgid "Full address (room@%s) or just the room name to use %s"
+msgstr "Dirección completa (sala@%s) o sólo el nombre de la sala para usar %s"
+
+msgid "server"
+msgstr "servidor"
+
+msgid "the group server of your account"
+msgstr "el servidor de grupos de tu cuenta"
+
+msgid "Only if the group has a password"
+msgstr "Sólo si el grupo tiene contraseña"
+
+msgid "Join _automatically when connecting"
+msgstr "Entrar _automáticamente al conectar"
+
+msgid "<small>If the group does not exist, it is created and you become its owner.</small>"
+msgstr "<small>Si el grupo no existe, se crea y quedás como dueño.</small>"
+
+msgid "Preferences"
+msgstr "Preferencias"
+
+msgid "Conversation background"
+msgstr "Fondo de las conversaciones"
+
+msgid "_Default (the theme's gray)"
+msgstr "_Predeterminado (el gris del tema)"
+
+msgid "_Color:"
+msgstr "_Color:"
+
+msgid "_Image:"
+msgstr "_Imagen:"
+
+msgid "Choose a background image"
+msgstr "Elegir imagen de fondo"
+
+msgid "_Tile it (instead of scaling)"
+msgstr "Repetir en _mosaico (en lugar de ajustar)"
+
+msgid "Bubbles"
+msgstr "Globos"
+
+msgid "Color of your messages:"
+msgstr "Color de tus mensajes:"
+
+msgid "Other people's bubbles in _pastel colors (one per person)"
+msgstr "Globos de los demás en colores _pastel (uno por persona)"
+
+msgid "Show _avatars next to the messages"
+msgstr "Mostrar _avatares junto a los mensajes"
+
+msgid "<small>Changes show right away. Showing or hiding avatars applies to new messages.</small>"
+msgstr "<small>Los cambios se ven al instante. Mostrar u ocultar avatares se aplica a los mensajes nuevos.</small>"
+
+#, c-format
+msgid "%s wants to add you to their contact list"
+msgstr "%s quiere agregarte a su lista de contactos"
+
+msgid "If you authorize it, they will see when you are online. You will also ask for authorization to see their status."
+msgstr "Si autorizás, podrá ver cuándo estás conectado. También se le pedirá autorización para ver su estado."
+
+msgid "_Deny"
+msgstr "_Denegar"
+
+msgid "_Authorize"
+msgstr "_Autorizar"
+
+msgid "Authorization Request"
+msgstr "Pedido de autorización"
+
+msgid "The server certificate could not be verified"
+msgstr "No se pudo verificar el certificado del servidor"
+
+#, c-format
+msgid "Reason: %s\n\nSubject: %s\nIssuer: %s\n\nSHA-256 fingerprint:\n%s\n\nIf this is your own server with a self-signed certificate, compare the fingerprint with the server's before accepting it. If the fingerprint changes in the future, RhinoChat will ask again."
+msgstr "Motivo: %s\n\nSujeto: %s\nEmisor: %s\n\nHuella SHA-256:\n%s\n\nSi este es tu propio servidor con un certificado autofirmado, compará la huella con la del servidor antes de aceptarla. Si la huella cambia en el futuro, RhinoChat volverá a preguntar."
+
+msgid "unknown"
+msgstr "desconocido"
+
+msgid "_Trust this certificate"
+msgstr "_Confiar en este certificado"
+
+msgid "Untrusted Certificate"
+msgstr "Certificado no confiable"
+
+msgid "Simple, lightweight XMPP client, with GTK2 and libstrophe"
+msgstr "Cliente XMPP liviano y simple, en GTK2 y libstrophe"
+
+msgid "GNU General Public License, version 3 or later"
+msgstr "GNU General Public License, versión 3 o posterior"
+
+msgid "Banned"
+msgstr "Baneados"
+
+msgid "Members"
+msgstr "Miembros"
+
+msgid "Administrators"
+msgstr "Administradores"
+
+msgid "Owners"
+msgstr "Dueños"
+
+#, c-format
+msgid "Could not %s: %s"
+msgstr "No se pudo %s: %s"
+
+msgid "<span foreground=\"#b00000\">This cannot be undone.</span>"
+msgstr "<span foreground=\"#b00000\">No se puede deshacer.</span>"
+
+msgid "Reason (optional, others will see it):"
+msgstr "Motivo (opcional, lo ven los demás):"
+
+#, c-format
+msgid "Kick <b>%s</b> out of the group? They will be able to join again."
+msgstr "¿Echar a <b>%s</b> del grupo? Va a poder volver a entrar."
+
+msgid "Kick Out of the Group"
+msgstr "Echar del grupo"
+
+msgid "_Kick"
+msgstr "_Echar"
+
+msgid "kick that person out"
+msgstr "echar a esa persona"
+
+#, c-format
+msgid "Ban <b>%s</b> (%s)? They will not be able to join again until you remove them from the ban list."
+msgstr "¿Banear a <b>%s</b> (%s)? No va a poder volver a entrar hasta que lo quites de la lista de baneados."
+
+msgid "Ban from the Group"
+msgstr "Banear del grupo"
+
+msgid "_Ban"
+msgstr "_Banear"
+
+msgid "ban that person"
+msgstr "banear a esa persona"
+
+msgid "change the role"
+msgstr "cambiar el rol"
+
+msgid "change the privileges"
+msgstr "cambiar los privilegios"
+
+msgid "_Kick Out of the Group…"
+msgstr "_Echar del grupo…"
+
+msgid "_Ban…"
+msgstr "_Banear…"
+
+msgid "The group does not show you their real address, so they cannot be banned"
+msgstr "El grupo no te muestra su dirección real, así que no se puede banear"
+
+msgid "Give _Voice"
+msgstr "Dar _voz"
+
+msgid "Remove _Voice"
+msgstr "Quitar la _voz"
+
+msgid "Remove _Moderator"
+msgstr "Quitar _moderador"
+
+msgid "Make _Moderator"
+msgstr "Hacer _moderador"
+
+msgid "Remove M_ember"
+msgstr "Quitar m_iembro"
+
+msgid "Make M_ember"
+msgstr "Hacer m_iembro"
+
+msgid "Remove _Administrator"
+msgstr "Quitar _administrador"
+
+msgid "Make _Administrator"
+msgstr "Hacer _administrador"
+
+msgid "Remove _Owner"
+msgstr "Quitar _dueño"
+
+msgid "Make _Owner"
+msgstr "Hacer _dueño"
+
+msgid "Change the Topic"
+msgstr "Cambiar el tema"
+
+msgid "_Change"
+msgstr "_Cambiar"
+
+msgid "Group topic:"
+msgstr "Tema del grupo:"
+
+#, c-format
+msgid "Leave <b>%s</b> and remove it from your list and your bookmarks? The group keeps existing and you can join again whenever you want."
+msgstr "¿Salir de <b>%s</b> y quitarlo de tu lista y de tus marcadores? El grupo sigue existiendo y podés volver a entrar cuando quieras."
+
+#, c-format
+msgid "Could not delete the group: %s"
+msgstr "No se pudo eliminar el grupo: %s"
+
+#, c-format
+msgid "Delete the group <b>%s</b> for everyone?\nAll participants are kicked out and the group stops existing on the server."
+msgstr "¿Eliminar el grupo <b>%s</b> para todos?\nSe echa a todos los participantes y el grupo deja de existir en el servidor."
+
+msgid "Delete the Group"
+msgstr "Eliminar el grupo"
+
+msgid "_Delete"
+msgstr "_Eliminar"
+
+msgid "_Open"
+msgstr "_Abrir"
+
+msgid "Group _Information"
+msgstr "_Información del grupo"
+
+msgid "Join when _connecting"
+msgstr "Entrar al _conectarse"
+
+msgid "Change the _Topic…"
+msgstr "Cambiar el _tema…"
+
+msgid "_Banned, Members and Administrators…"
+msgstr "_Baneados, miembros y administradores…"
+
+msgid "_Leave the Group"
+msgstr "_Salir del grupo"
+
+msgid "_Remove from the List and Bookmarks…"
+msgstr "_Quitar de la lista y los marcadores…"
+
+msgid "_Delete the Group…"
+msgstr "_Eliminar el grupo…"
+
+#, c-format
+msgid "%d in the list"
+msgstr "%d en la lista"
+
+msgid "The list is empty"
+msgstr "La lista está vacía"
+
+msgid "Loading…"
+msgstr "Cargando…"
+
+#, c-format
+msgid "Add to %s"
+msgstr "Agregar a %s"
+
+msgid "Address (user@server):"
+msgstr "Dirección (usuario@servidor):"
+
+msgid "Reason (optional):"
+msgstr "Motivo (opcional):"
+
+msgid "That address does not look valid"
+msgstr "Esa dirección no parece válida"
+
+#, c-format
+msgid "Manage %s"
+msgstr "Administrar %s"
+
+msgid "_List:"
+msgstr "_Lista:"
+
+msgid "Address"
+msgstr "Dirección"
+
+msgid "Reason"
+msgstr "Motivo"
+
+msgid "_Add…"
+msgstr "_Agregar…"
+
+msgid "_Remove"
+msgstr "_Quitar"
+
+msgid "Removes the person from this list (for example, unbans them)"
+msgstr "Quita a la persona de esta lista (por ejemplo, la desbanea)"
+
+msgid "The group does not show their real address"
+msgstr "El grupo no muestra su dirección real"
+
+msgid "It's you"
+msgstr "Sos vos"
+
+msgid "<span foreground=\"#b05000\">Not in your contacts</span>"
+msgstr "<span foreground=\"#b05000\">No está en tus contactos</span>"
+
+msgid "In your contacts · you see each other"
+msgstr "En tus contactos · se ven mutuamente"
+
+msgid "In your contacts · you see their status, but they don't see yours"
+msgstr "En tus contactos · ves su estado, pero no ve el tuyo"
+
+msgid "In your contacts · they see your status, you don't see theirs yet"
+msgstr "En tus contactos · ve tu estado, vos todavía no el suyo"
+
+msgid "In your contacts · waiting for authorization"
+msgstr "En tus contactos · esperando autorización"
+
+msgid "<span foreground=\"#808080\">Offline (or not sharing their status)</span>"
+msgstr "<span foreground=\"#808080\">Desconectado (o no comparte su estado)</span>"
+
+msgid "(no resource)"
+msgstr "(sin recurso)"
+
+#, c-format
+msgid "Information about %s"
+msgstr "Información de %s"
+
+msgid "_Add to Contacts"
+msgstr "_Agregar a contactos"
+
+msgid "<small><i>No public information: this group is anonymous.</i></small>"
+msgstr "<small><i>Sin información pública: este grupo es anónimo.</i></small>"
+
+msgid "<small><i>Offline: the public information cannot be requested.</i></small>"
+msgstr "<small><i>Sin conexión: no se puede pedir la información pública.</i></small>"
+
+msgid "<small><i>Requesting public information…</i></small>"
+msgstr "<small><i>Pidiendo información pública…</i></small>"
+
+msgid "<small><i>Publishes no public information.</i></small>"
+msgstr "<small><i>No publica información pública.</i></small>"
+
+msgid "Nickname"
+msgstr "Apodo"
+
+msgid "Description"
+msgstr "Descripción"
+
+msgid "Location"
+msgstr "Ubicación"
+
+msgid "Organization"
+msgstr "Organización"
+
+msgid "Email"
+msgstr "Correo"
+
+msgid "Website"
+msgstr "Sitio web"
+
+msgid "Phone"
+msgstr "Teléfono"
+
+msgid "Birthday"
+msgstr "Cumpleaños"
+
+msgid "<small><i>Their public profile is empty.</i></small>"
+msgstr "<small><i>Su perfil público está vacío.</i></small>"
+
+msgid "(no topic)"
+msgstr "(sin tema)"
+
+#, c-format
+msgid "<span size=\"x-large\" weight=\"bold\">%s</span>\n%s\n\n<b>Topic:</b> %s\n<b>Participants:</b> %d\n<b>Your nickname:</b> %s\n<b>Status:</b> %s"
+msgstr "<span size=\"x-large\" weight=\"bold\">%s</span>\n%s\n\n<b>Tema:</b> %s\n<b>Participantes:</b> %d\n<b>Tu apodo:</b> %s\n<b>Estado:</b> %s"
+
+msgid "in the group"
+msgstr "adentro"
+
+msgid "not in the group"
+msgstr "afuera"
+
+msgid "Save Image"
+msgstr "Guardar imagen"
+
+msgid "_Save…"
+msgstr "_Guardar…"
+
+msgid "_Close"
+msgstr "_Cerrar"

@@ -12,8 +12,8 @@ rhinochat: RhinoChat es un cliente XMPP (Jabber) simple y rapido, con interfaz
 rhinochat: GTK2 estilo Pidgin con mensajes en globos, avatares, grupos (MUC),
 rhinochat: fondo configurable, historial en SQLite y certificados fijados.
 rhinochat: Escrito en C sobre libstrophe; funciona en 32 y 64 bits.
+rhinochat: En es, en, pt, fr, it y de.
 rhinochat:
 rhinochat: Homepage: https://github.com/asterismo/rhinochat
-rhinochat:
 rhinochat:
 rhinochat:

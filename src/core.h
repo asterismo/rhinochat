@@ -7,7 +7,7 @@
 
 #include <glib.h>
 
-#define RHINO_CORE_VERSION "0.2.0"
+#define RHINO_CORE_VERSION "0.3.0"
 
 typedef enum {
     SHOW_OFFLINE = 0,

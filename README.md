@@ -1,9 +1,10 @@
+<p align="center"><img src="data/icons/rhinochat-128.png" alt="RhinoChat" width="128"></p>
+
 # RhinoChat
 
-<img src="data/icons/rhinochat-128.png" alt="RhinoChat" align="right">
-
-*A lightweight, friendly XMPP client in C/GTK2: Pidgin-style single window,
-chat bubbles, avatars and group chats.*
+*Mensajería XMPP liviana y simple.* — *A lightweight, friendly XMPP client
+in C/GTK2: Pidgin-style single window, chat bubbles, avatars and group
+chats.*
 
 Cliente XMPP (Jabber) liviano en C, con GTK2 y libstrophe. Se inspira en
 Pidgin, pero usa **una sola ventana fija**: la lista de contactos a la
@@ -12,7 +13,22 @@ izquierda y las conversaciones en pestañas a la derecha.
 Está pensado para Slackware 15.0 de **32 y 64 bits** y para máquinas con
 poca memoria.
 
-## Estado (versión 0.2.0)
+## La familia Sculptor Astro Soft
+
+Tres programas chicos y rápidos en C con GTK+ 2, con el mismo aspecto, el
+mismo instalador y las mismas traducciones. Andan bien en máquinas viejas y
+en Slackware 15.0 de 32 bits.
+
+| | Programa | Para qué |
+|---|---|---|
+| <img src="https://raw.githubusercontent.com/asterismo/lynxview/main/data/icons/hicolor/48x48/apps/lynxview.png" width="32" alt=""> | [**LynxView**](https://github.com/asterismo/lynxview) | visor de imágenes al estilo IrfanView |
+| <img src="https://raw.githubusercontent.com/asterismo/rhinochat/main/data/icons/rhinochat-48.png" width="32" alt=""> | [**RhinoChat**](https://github.com/asterismo/rhinochat) | mensajería XMPP (Jabber) al estilo Pidgin |
+| <img src="https://raw.githubusercontent.com/asterismo/pelicanmail/main/data/icons/hicolor/48x48/apps/pelicanmail.png" width="32" alt=""> | [**PelicanMail**](https://github.com/asterismo/pelicanmail) | correo al estilo Sylpheed, con OpenPGP |
+
+Los tres se instalan igual (`./install.sh`), se desinstalan igual
+(`./uninstall.sh`) y traen SlackBuild.
+
+## Qué hace (versión 0.3.0)
 
 **Ventana y listas**
 - Pestañas **Contactos** y **Grupos** a la izquierda y conversaciones a la
@@ -95,46 +111,127 @@ poca memoria.
 
 ## Dependencias
 
-| Paquete    | Slackware 15.0              |
-|------------|-----------------------------|
-| gtk+2      | incluido                    |
-| sqlite     | incluido                    |
-| openssl    | incluido                    |
-| pango/cairo| incluido (viene con GTK2)   |
-| curl       | incluido (descargas y subidas de adjuntos) |
-| gstreamer 1.x + gst-plugins-base | incluidos (audios) |
-| gst-plugins-good / gst-plugins-libav | incluidos (decodificadores; los `.m4a` de Conversations necesitan AAC) |
-| libstrophe | SlackBuilds.org (`libraries/libstrophe`) |
+**Slackware 15.0** (32 o 64 bits)
 
-## Compilar e instalar
+| Paquete | Serie | Para qué |
+|---|---|---|
+| `gtk+2` | l | interfaz |
+| `sqlite` | ap | historial |
+| `openssl`, `curl` | n | TLS, bajar y subir adjuntos |
+| `gstreamer`, `gst-plugins-base` | l | escuchar audios |
+| `gst-plugins-good`, `gst-plugins-libav` | l | decodificadores (los `.m4a` de Conversations son AAC) |
+| **`libstrophe`** | SlackBuilds.org | XMPP — **no viene con Slackware** |
+| `gcc`, `make`, `pkg-config` | d | compilar |
+| `gettext-tools` | d | traducciones (opcional) |
 
-Primero libstrophe, desde SlackBuilds.org:
+Lo único que Slackware no trae es **libstrophe**. Su SlackBuild (0.14.0,
+con expat y OpenSSL, que sí vienen) está incluido en
+`slackbuild/deps/libstrophe/`, y `./install.sh --deps` lo baja, verifica
+el md5, lo compila y lo instala solo. También se puede usar el de
+SlackBuilds.org (`libraries/libstrophe`) o `sbopkg`.
+
+**Debian / Ubuntu**
 
 ```sh
-cd /tmp
-wget https://slackbuilds.org/slackbuilds/15.0/libraries/libstrophe.tar.gz
-tar xzf libstrophe.tar.gz && cd libstrophe
-. ./libstrophe.info && wget "$DOWNLOAD"
-su -c "./libstrophe.SlackBuild && installpkg /tmp/libstrophe-*_SBo.tgz"
+sudo apt install build-essential pkg-config gettext libgtk2.0-dev libstrophe-dev \
+    libsqlite3-dev libcurl4-openssl-dev libgstreamer1.0-dev \
+    libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-good gstreamer1.0-libav
 ```
 
-Después RhinoChat:
+Probado con libstrophe 0.13 (Ubuntu 24.04) y 0.14. La 0.13.0 tiene un bug
+con los certificados rechazados que RhinoChat esquiva (ver *Nota técnica*).
+
+## Instalar
+
+La forma fácil, desde la carpeta del código:
+
+```sh
+./install.sh                  # compila e instala en /usr/local
+./install.sh --deps           # además instala lo que falte (ver abajo)
+./install.sh --prefix /usr    # en otro lugar
+```
+
+`install.sh` detecta el sistema y revisa las dependencias. Si falta algo,
+dice qué instalar; con `--deps` lo instala solo: con `apt` en
+Debian/Ubuntu y, en Slackware, compilando libstrophe con su SlackBuild. Pide la contraseña de root (con `sudo` o
+`su`) solo para el paso de instalar.
+
+Queda en el menú, en *Internet*, con su ícono en todos
+los tamaños.
+
+**A mano, con make**
 
 ```sh
 make
-sudo make install            # /usr/bin/rhinochat + entrada en el menú
+sudo make install             # PREFIX=/usr/local por defecto
 ```
 
-Para armar un paquete de Slackware:
+**Paquete de Slackware (SlackBuild)**
 
 ```sh
-make dist                    # genera rhinochat-0.1.0.tar.gz
-cp rhinochat-0.1.0.tar.gz slackbuild/
-cd slackbuild && sudo ./rhinochat.SlackBuild
-sudo installpkg /tmp/rhinochat-0.1.0-*-1_SBo.tgz
+./install.sh --package           # con libstrophe ya instalado
+./install.sh --deps --package    # compila e instala también libstrophe
 ```
 
-El SlackBuild detecta solo si la máquina es i586/i686 o x86_64.
+Eso usa `slackbuild/build-all.sh`: si hace falta, primero compila e instala
+libstrophe desde `slackbuild/deps/` (bajando la fuente y verificando su
+md5); después arma el `.tgz` de
+RhinoChat con `slackbuild/rhinochat.SlackBuild` y lo instala con `upgradepkg`.
+Los paquetes quedan en `/tmp`. El SlackBuild detecta solo si la máquina es
+i586/i686 (32 bits) o x86_64, y también sirve suelto, al estilo
+SlackBuilds.org, con `rhinochat-0.3.0.tar.gz` en `slackbuild/`.
+
+## Desinstalar
+
+```sh
+./uninstall.sh                # quita lo que instaló install.sh o el paquete
+./uninstall.sh --purge        # además borra tu configuración (pregunta antes)
+```
+
+Si se instaló como paquete de Slackware, `uninstall.sh` usa `removepkg`
+(también se puede correr `removepkg rhinochat` directamente). Si se instaló a
+mano: `sudo make uninstall`, con el mismo `PREFIX`.
+
+`--purge` borra `~/.config/rhinochat`, `~/.local/share/rhinochat` y
+`~/.cache/rhinochat`: **la cuenta, la contraseña guardada y todo el
+historial de chats**. Antes de borrar muestra la lista y pregunta.
+libstrophe no se desinstala sola (`removepkg libstrophe` si ya no la usás).
+
+## Idiomas
+
+| Idioma | Código |
+|---|---|
+| Español | `es` |
+| English (idioma base del código) | `en` |
+| Português (Brasil) | `pt` |
+| Français | `fr` |
+| Italiano | `it` |
+| Deutsch | `de` |
+
+RhinoChat usa el idioma del sistema (`LANG`). Para probar otro sin cambiar
+nada:
+
+```sh
+LANGUAGE=fr rhinochat
+```
+
+Si el idioma del sistema no está en la lista, aparece en inglés. Las
+traducciones están en `po/` y se compilan con `msgfmt` (paquete
+`gettext-tools` en Slackware, `gettext` en Debian/Ubuntu); sin él, el
+programa se compila igual, pero solo en inglés. Las correcciones son
+bienvenidas: se editan en `po/LANG.po` y se prueban con `make` y
+`./rhinochat`, que encuentra solo las traducciones de la carpeta `locale/`.
+
+Para agregar un idioma:
+
+```sh
+msginit -i po/rhinochat.pot -o po/nl.po -l nl_NL.UTF-8   # crear y traducir
+echo nl >> po/LINGUAS
+make
+```
+
+Después de cambiar textos en el código, `make pot` actualiza la plantilla
+y los `.po`.
 
 ## Uso
 
