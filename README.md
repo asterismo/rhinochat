@@ -83,8 +83,9 @@ igual.
   Profanity (`eu.siacs.conversations.axolotl`, XEP-0384). Funciona en
   chats y en grupos no anónimos (donde todos ven las direcciones reales).
 - El **candado** junto a la entrada muestra si la conversación va cifrada
-  (verde) o no (gris abierto). Con un clic se activa o desactiva y se abre
-  la ventana de **huellas**. Con los contactos que tienen OMEMO arranca
+  (verde) o no (gris abierto). Con un clic se elige **Cifrar con OMEMO** o
+  **Sin cifrado** (queda un aviso en la conversación) y se abre la ventana
+  de **huellas**. Con los contactos que tienen OMEMO arranca
   activado, y si alguien te escribe cifrado, la respuesta también va
   cifrada.
 - Confianza como en Conversations: los dispositivos nuevos se aceptan "a
@@ -341,6 +342,12 @@ rhinochat            # normal
 rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 ```
 
+- Un clic en un contacto, grupo o reciente abre la conversación. El botón
+  ⓘ de la cabecera muestra la información del contacto o del grupo.
+- Si se corta la conexión (o la PC vuelve de una suspensión), RhinoChat
+  reconecta solo: reintenta a los 5, 10, 20 y 40 s y después cada minuto,
+  hasta que vuelva la red. Cada minuto le hace un ping al servidor para
+  darse cuenta enseguida si la conexión quedó muerta.
 - Enter envía y Shift+Enter agrega una línea.
 - ↑ con la entrada vacía corrige el último mensaje; Esc cancela.
 - Ctrl+W cierra la pestaña.

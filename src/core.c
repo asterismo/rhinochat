@@ -913,10 +913,111 @@ static void clear_cert(void)
 
 static gboolean reconnect_cb(gpointer ud);
 
+/* ------------------------------------------------------------------ */
+/* mantener viva la conexión: ping al servidor (XEP-0199)               */
+/*                                                                     */
+/* Si la red se cae sin avisar (wifi, router, suspensión), TCP puede    */
+/* tardar muchísimo en darse cuenta. Cada minuto se le hace un ping al  */
+/* servidor; si no contesta al siguiente, la conexión está muerta: se   */
+/* corta y se reconecta. Si el reloj saltó (la PC estuvo suspendida),  */
+/* se chequea enseguida.                                               */
+
+#ifndef KEEPALIVE_S
+#define KEEPALIVE_S 60
+#endif
+
+static int ping_reply(xmpp_stanza_t *reply, gpointer data)
+{
+    (void)reply; (void)data;
+    C.ping_pending = FALSE;   /* cualquier respuesta, aun un error, sirve */
+    return 0;
+}
+
+static void send_ping(void)
+{
+    xmpp_stanza_t *iq, *ping;
+    char *id;
+    if (C.state != CORE_CONNECTED || !C.own_bare)
+        return;
+    id = new_id();
+    iq = xmpp_iq_new(C.ctx, "get", id);
+    xmpp_stanza_set_to(iq, strchr(C.own_bare, '@') + 1);
+    ping = el("ping", NS_PING);
+    add_child_release(iq, ping);
+    C.ping_pending = TRUE;
+    send_iq(iq, ping_reply, NULL, NULL);
+    g_free(id);
+}
+
+static void connection_dead(void)
+{
+    g_free(C.disconnect_reason);
+    C.disconnect_reason = g_strdup(_("The server stopped answering"));
+    if (C.conn)
+        xmpp_disconnect(C.conn);
+}
+
+static gboolean wake_check_cb(gpointer ud)
+{
+    (void)ud;
+    if (C.state == CORE_CONNECTED && C.ping_pending)
+        connection_dead();
+    return G_SOURCE_REMOVE;
+}
+
+static gboolean keepalive_cb(gpointer ud)
+{
+    gint64 now = g_get_real_time() / G_USEC_PER_SEC;
+    gboolean jumped = C.last_keepalive && now - C.last_keepalive > 3 * KEEPALIVE_S;
+    (void)ud;
+    C.last_keepalive = now;
+    if (C.state != CORE_CONNECTED)
+        return G_SOURCE_CONTINUE;
+    if (C.ping_pending && !jumped) {
+        connection_dead();
+        return G_SOURCE_CONTINUE;
+    }
+    send_ping();
+    if (jumped)   /* volvió de una suspensión: ver enseguida si sigue viva */
+        g_timeout_add_seconds(15, wake_check_cb, NULL);
+    return G_SOURCE_CONTINUE;
+}
+
+static void keepalive_start(void)
+{
+    if (C.keepalive_id)
+        g_source_remove(C.keepalive_id);
+    C.ping_pending = FALSE;
+    C.last_keepalive = g_get_real_time() / G_USEC_PER_SEC;
+    C.keepalive_id = g_timeout_add_seconds(KEEPALIVE_S, keepalive_cb, NULL);
+}
+
+static void keepalive_stop(void)
+{
+    if (C.keepalive_id)
+        g_source_remove(C.keepalive_id);
+    C.keepalive_id = 0;
+    C.ping_pending = FALSE;
+}
+
+/* la UI puede pedir un chequeo ya (p.ej. volvió la red) */
+void core_check_connection(void)
+{
+    if (C.state == CORE_CONNECTED) {
+        send_ping();
+        g_timeout_add_seconds(15, wake_check_cb, NULL);
+    } else if (C.state == CORE_DISCONNECTED && C.want_online && C.reconnect_id) {
+        g_source_remove(C.reconnect_id);
+        C.reconnect_id = 0;
+        reconnect_cb(NULL);
+    }
+}
+
 static gboolean after_disconnect(gpointer ud)
 {
     char *reason = C.disconnect_reason;
     (void)ud;
+    keepalive_stop();
     C.idle_id = 0;
     C.disconnect_reason = NULL;
     teardown();
@@ -932,11 +1033,22 @@ static gboolean after_disconnect(gpointer ud)
             C.cb.cert_failed(C.cert_sha256, C.cert_subject, C.cert_issuer,
                              C.cert_reason);
         clear_cert();
-    } else if (!C.user_disconnect && C.was_connected && !C.no_reconnect &&
-               !C.reconnect_id) {
+        C.want_online = FALSE;
+    } else if (C.auth_failed || C.no_reconnect || C.user_disconnect) {
+        C.want_online = FALSE;
+    } else if (C.want_online && !C.reconnect_id) {
+        /* se cortó (o no se pudo conectar): reintentar siempre, cada vez
+           más espaciado (5, 10, 20, 40 s y después cada minuto) */
+        /* primero el reintento: la etiqueta se corta al final */
+        char *retry = g_strdup_printf(_("Reconnecting in %d s…"), C.reconnect_delay);
+        char *msg = g_strdup_printf("%s %s", retry,
+                                    reason ? reason : _("Connection lost"));
+        g_free(retry);
+        set_state(CORE_DISCONNECTED, msg);
+        g_free(msg);
         C.reconnect_id = g_timeout_add_seconds(C.reconnect_delay,
                                                reconnect_cb, NULL);
-        C.reconnect_delay = MIN(C.reconnect_delay * 2, 120);
+        C.reconnect_delay = MIN(C.reconnect_delay * 2, 60);
     }
     g_free(reason);
     return G_SOURCE_REMOVE;
@@ -976,6 +1088,7 @@ static void conn_handler(xmpp_conn_t *conn, xmpp_conn_event_t ev, int error,
         xmpp_handler_add(conn, iq_handler, NULL, "iq", NULL, NULL);
         set_state(CORE_CONNECTED, NULL);
         request_roster();
+        keepalive_start();
         return;
     }
 
@@ -1110,6 +1223,7 @@ gboolean core_connect(const CoreAccount *acc, PresenceShow show,
     C.acc.port = acc->port;
     C.acc.pinned_cert = g_strdup(acc->pinned_cert);
     C.reconnect_delay = 5;
+    C.want_online = TRUE;
     C.show = show == SHOW_OFFLINE ? SHOW_AVAILABLE : show;
     g_free(C.status);
     C.status = g_strdup(status);
@@ -1119,6 +1233,7 @@ gboolean core_connect(const CoreAccount *acc, PresenceShow show,
 void core_disconnect(void)
 {
     C.user_disconnect = TRUE;
+    C.want_online = FALSE;
     if (C.reconnect_id) {
         g_source_remove(C.reconnect_id);
         C.reconnect_id = 0;
@@ -1158,6 +1273,7 @@ void core_shutdown(void)
     memset(&C.cb, 0, sizeof C.cb); /* la UI ya se está destruyendo */
     if (C.reconnect_id)
         g_source_remove(C.reconnect_id);
+    keepalive_stop();
     if (C.conn && C.state != CORE_DISCONNECTED) {
         /* despedida prolija: presencia unavailable y cierre de flujo */
         core_disconnect();

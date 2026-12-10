@@ -901,6 +901,37 @@ static void open_room(const char *room)
     chat_open(room, TRUE);
 }
 
+/* un solo clic abre la conversación o la sala (el doble clic y Enter
+   también siguen andando) */
+static gboolean on_single_click(GtkWidget *w, GdkEventButton *ev, gpointer ud)
+{
+    GtkTreeModel *model = g_object_get_data(G_OBJECT(w), "jid-model");
+    int col = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(w), "jid-col"));
+    GtkTreePath *path;
+    GtkTreeViewColumn *tc;
+    char *jid;
+    (void)ud;
+    if (ev->button != 1 || (ev->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK)) ||
+        !gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), (int)ev->x, (int)ev->y,
+                                       &path, &tc, NULL, NULL))
+        return FALSE;
+    if (!model)
+        model = gtk_tree_view_get_model(GTK_TREE_VIEW(w));
+    jid = jid_at_path(model, path, col);
+    if (jid)   /* los encabezados de grupo se siguen abriendo con la flechita */
+        gtk_tree_view_row_activated(GTK_TREE_VIEW(w), path, tc);
+    g_free(jid);
+    gtk_tree_path_free(path);
+    return FALSE;
+}
+
+static void single_click(GtkWidget *tree, GtkTreeModel *model, int col)
+{
+    g_object_set_data(G_OBJECT(tree), "jid-model", model);
+    g_object_set_data(G_OBJECT(tree), "jid-col", GINT_TO_POINTER(col));
+    g_signal_connect(tree, "button-release-event", G_CALLBACK(on_single_click), NULL);
+}
+
 static void on_room_activated(GtkTreeView *tv, GtkTreePath *path,
                               GtkTreeViewColumn *col, gpointer ud)
 {
@@ -1186,6 +1217,7 @@ static GtkWidget *build_contacts(void)
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.tree),
                                 avatar_name_column(COL_ICON, COL_MARKUP));
     g_signal_connect(B.tree, "row-activated", G_CALLBACK(on_row_activated), NULL);
+    single_click(B.tree, B.filter, COL_JID);
     g_signal_connect(B.tree, "button-press-event", G_CALLBACK(on_button_press), NULL);
     g_signal_connect(B.tree, "row-collapsed", G_CALLBACK(on_row_collapsed),
                      GINT_TO_POINTER(0));
@@ -1207,6 +1239,7 @@ static GtkWidget *build_groups(void)
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.rtree),
                                 avatar_name_column(G_ICON, G_MARKUP));
     g_signal_connect(B.rtree, "row-activated", G_CALLBACK(on_room_activated), NULL);
+    single_click(B.rtree, GTK_TREE_MODEL(B.rstore), G_JID);
     g_signal_connect(B.rtree, "button-press-event", G_CALLBACK(on_room_press), NULL);
     gtk_box_pack_start(GTK_BOX(vb), scrolled(B.rtree), TRUE, TRUE, 0);
     btn = gtk_button_new_with_mnemonic(_("_Join or Create a Group…"));
@@ -1236,6 +1269,7 @@ static GtkWidget *build_recent(void)
     gtk_tree_view_column_add_attribute(col, r, "markup", R_TIME);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.ctree), col);
     g_signal_connect(B.ctree, "row-activated", G_CALLBACK(on_recent_activated), NULL);
+    single_click(B.ctree, GTK_TREE_MODEL(B.cstore), R_JID);
     g_signal_connect(B.ctree, "button-press-event", G_CALLBACK(on_recent_press), NULL);
     return scrolled(B.ctree);
 }

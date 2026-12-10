@@ -66,6 +66,10 @@ typedef struct {
     gboolean user_disconnect;
     gboolean was_connected;   /* el intento actual llegó a conectar */
     gboolean no_reconnect;    /* p.ej. conflicto de recurso */
+    gboolean want_online;     /* el usuario quiere estar conectado: reintentar */
+    guint keepalive_id;       /* ping al servidor (XEP-0199) */
+    gboolean ping_pending;    /* se mandó un ping y no contestó todavía */
+    gint64 last_keepalive;    /* hora real del último chequeo (detecta suspensión) */
     gboolean auth_failed;
     gboolean cert_reject;     /* cortar la conexión tras el handshake */
 

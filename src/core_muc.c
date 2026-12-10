@@ -535,6 +535,13 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
         return TRUE;
     }
 
+    if (!*nick) {
+        /* presencia de la sala misma (sin apodo): trae su avatar (vCard),
+           no es un participante */
+        pep_handle_presence(r->room, st);
+        return TRUE;
+    }
+
     x = xmpp_stanza_get_child_by_name_and_ns(st, "x", NS_MUC_USER);
     item = x ? xmpp_stanza_get_child_by_name(x, "item") : NULL;
     self = has_status(x, "110") || !g_strcmp0(nick, r->nick);

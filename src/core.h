@@ -136,6 +136,9 @@ gboolean core_connect(const CoreAccount *acc, PresenceShow show,
                       const char *status);
 void core_disconnect(void);
 CoreState core_get_state(void);
+/* ping ya al servidor (o reintentar ya si se está esperando para
+   reconectar) */
+void core_check_connection(void);
 /* TRUE si el último intento falló al autenticar (contraseña incorrecta) */
 gboolean core_auth_failed(void);
 const char *core_own_bare(void);

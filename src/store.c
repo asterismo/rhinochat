@@ -219,7 +219,8 @@ gboolean store_init(char **error)
         "  SELECT id, outgoing, ts, sender, body, msg_id, status, edited,"
         "  encryption, retracted"
         "  FROM messages"
-        "  WHERE account=? AND peer=? ORDER BY ts DESC, id DESC LIMIT ?)"
+        "  WHERE account=? AND peer=? AND retracted<2"
+        "  ORDER BY ts DESC, id DESC LIMIT ?)"
         " ORDER BY ts ASC, id ASC", -1, &st_last, NULL);
     g_free(cdir); g_free(ddir); g_free(dbpath);
     return TRUE;
@@ -514,10 +515,10 @@ void history_load_around(const char *account, const char *peer, gint64 id,
     sqlite3_prepare_v2(db,
         "SELECT * FROM ("
         " SELECT" COLS "FROM messages WHERE account=?1 AND peer=?2"
-        " AND (ts<?3 OR (ts=?3 AND id<=?4)) ORDER BY ts DESC, id DESC LIMIT ?5)"
+        " AND retracted<2 AND (ts<?3 OR (ts=?3 AND id<=?4)) ORDER BY ts DESC, id DESC LIMIT ?5)"
         " UNION ALL SELECT * FROM ("
         " SELECT" COLS "FROM messages WHERE account=?1 AND peer=?2"
-        " AND (ts>?3 OR (ts=?3 AND id>?4)) ORDER BY ts ASC, id ASC LIMIT ?5)"
+        " AND retracted<2 AND (ts>?3 OR (ts=?3 AND id>?4)) ORDER BY ts ASC, id ASC LIMIT ?5)"
         " ORDER BY ts ASC, id ASC", -1, &st, NULL);
 #undef COLS
     sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
@@ -610,7 +611,7 @@ void history_recent(const char *account, int n, RecentFn fn, gpointer ud)
     /* SQLite devuelve las demás columnas de la fila con el MAX(ts) */
     sqlite3_prepare_v2(db,
         "SELECT peer, MAX(ts), sender, outgoing, body FROM messages"
-        " WHERE account=? GROUP BY peer ORDER BY 2 DESC LIMIT ?",
+        " WHERE account=? AND retracted<2 GROUP BY peer ORDER BY 2 DESC LIMIT ?",
         -1, &st, NULL);
     sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
     sqlite3_bind_int(st, 2, n);
@@ -724,7 +725,10 @@ void history_delete(const char *account, const char *peer, const char *sender,
     row = find_row(account, peer, sender, outgoing, msg_id, FALSE, NULL);
     if (!row)
         return;
-    sqlite3_prepare_v2(db, "DELETE FROM messages WHERE id=?", -1, &st, NULL);
+    /* no se borra la fila: queda oculta (retracted=2) para que la sala, al
+       volver a mandar su historial, no la vuelva a agregar */
+    sqlite3_prepare_v2(db, "UPDATE messages SET body='', fold='', retracted=2"
+                       " WHERE id=?", -1, &st, NULL);
     sqlite3_bind_int64(st, 1, row);
     sqlite3_step(st);
     sqlite3_finalize(st);

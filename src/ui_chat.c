@@ -662,12 +662,20 @@ void chat_omemo_devices(const char *jid)
     omemo_dialog_refresh(jid);
 }
 
-static void on_omemo_toggle(GtkCheckMenuItem *mi, gpointer ud)
+/* opciones del candado: OMEMO o sin cifrar (radio) */
+static void on_enc_choice(GtkCheckMenuItem *mi, gpointer ud)
 {
     Conv *c = ud;
-    omemo_set(c, gtk_check_menu_item_get_active(mi), TRUE);
+    gboolean omemo = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(mi), "omemo"));
+    if (!gtk_check_menu_item_get_active(mi) || omemo == c->omemo)
+        return;
+    omemo_set(c, omemo, TRUE);
     if (c->omemo && !c->room)
         core_omemo_build_sessions(c->bare);
+    msgview_info(c->mv, omemo ? _("Messages to this chat will be encrypted with OMEMO.")
+                              : _("Encryption turned off: new messages to this chat "
+                                  "will NOT be encrypted."),
+                 omemo ? MSG_INFO : MSG_ERROR);
 }
 
 static void on_omemo_fps(GtkMenuItem *mi, gpointer ud)
@@ -682,10 +690,21 @@ static void on_lock_clicked(GtkButton *b, gpointer ud)
     Conv *c = ud;
     GtkWidget *m = gtk_menu_new(), *mi;
     (void)b;
-    mi = gtk_check_menu_item_new_with_mnemonic(_("_Encrypt with OMEMO"));
-    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), c->omemo);
-    g_signal_connect(mi, "toggled", G_CALLBACK(on_omemo_toggle), c);
-    gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
+    {
+        GSList *grp = NULL;
+        GtkWidget *on, *off;
+        on = gtk_radio_menu_item_new_with_mnemonic(grp, _("Encrypt with _OMEMO"));
+        grp = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(on));
+        off = gtk_radio_menu_item_new_with_mnemonic(grp, _("_No encryption"));
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(c->omemo ? on : off), TRUE);
+        g_object_set_data(G_OBJECT(on), "omemo", GINT_TO_POINTER(TRUE));
+        g_object_set_data(G_OBJECT(off), "omemo", GINT_TO_POINTER(FALSE));
+        g_signal_connect(on, "toggled", G_CALLBACK(on_enc_choice), c);
+        g_signal_connect(off, "toggled", G_CALLBACK(on_enc_choice), c);
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), on);
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), off);
+        gtk_menu_shell_append(GTK_MENU_SHELL(m), gtk_separator_menu_item_new());
+    }
     mi = gtk_menu_item_new_with_mnemonic(_("OMEMO _fingerprints…"));
     g_signal_connect(mi, "activate", G_CALLBACK(on_omemo_fps), c);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), mi);
@@ -1587,6 +1606,16 @@ static void on_search_clicked(GtkButton *b, gpointer ud)
     search_window_show(((Conv *)ud)->bare);
 }
 
+static void on_info_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    (void)b;
+    if (c->room)
+        profile_show_room(c->bare);
+    else
+        profile_show(c->bare, NULL);
+}
+
 static void on_gallery_clicked(GtkButton *b, gpointer ud)
 {
     (void)b;
@@ -1674,6 +1703,18 @@ static Conv *conv_new(const char *bare)
         gtk_button_set_focus_on_click(GTK_BUTTON(gb), FALSE);
         gtk_widget_set_tooltip_text(gb, _("Images and files from this chat"));
         g_signal_connect(gb, "clicked", G_CALLBACK(on_gallery_clicked), c);
+        {
+            /* información del contacto o de la sala */
+            GtkWidget *ib = gtk_button_new();
+            gtk_container_add(GTK_CONTAINER(ib), gtk_image_new_from_stock(
+                GTK_STOCK_INFO, GTK_ICON_SIZE_LARGE_TOOLBAR));
+            gtk_button_set_relief(GTK_BUTTON(ib), GTK_RELIEF_NONE);
+            gtk_button_set_focus_on_click(GTK_BUTTON(ib), FALSE);
+            gtk_widget_set_tooltip_text(ib, c->room ? _("Group Information")
+                                                    : _("Contact Information"));
+            g_signal_connect(ib, "clicked", G_CALLBACK(on_info_clicked), c);
+            gtk_box_pack_start(GTK_BOX(head), ib, FALSE, FALSE, 0);
+        }
         gtk_box_pack_start(GTK_BOX(head), sb, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(head), gb, FALSE, FALSE, 0);
     }
