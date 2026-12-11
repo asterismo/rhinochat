@@ -85,6 +85,8 @@ typedef struct {
     gint64 (*mam_since)(void);
     gboolean (*seen)(const char *peer, const char *id, gboolean outgoing);
     void (*mam_done)(gboolean ok, int count);
+    /* XEP-0191: cambió la lista de bloqueados */
+    void (*blocklist_changed)(void);
     /* último mensaje guardado de una sala (para pedir lo que falta) */
     gint64 (*room_since)(const char *room);
     /* XEP-0424: el autor borró para todos el mensaje target_id (en 1 a 1
@@ -158,6 +160,11 @@ void core_set_presence(PresenceShow show, const char *status);
    stanza-id que le dio la sala en grupos */
 gboolean core_send_retract(const char *to_bare, gboolean groupchat,
                            const char *target_id);
+/* bloqueo (XEP-0191): la lista vive en el servidor */
+gboolean core_block(const char *jid);
+gboolean core_unblock(const char *jid);
+gboolean core_is_blocked(const char *jid);
+GList *core_blocked_list(void);   /* g_list_free (las cadenas son internas) */
 const char *core_send_message(const char *to_bare, const char *body,
                               const char *replace_id);
 /* OMEMO (core_omemo.c). core_omemo_send cifra body para los

@@ -47,6 +47,11 @@ int buddy_get_unread(const char *bare);
 void buddy_recent_changed(void);
 /* marca en la barra lateral la conversación que se está viendo */
 void buddy_select(const char *jid);
+/* cambió el roster o la lista de bloqueados */
+void chat_contacts_changed(void);
+void buddy_blocklist_changed(void);
+void dialog_blocked(void);
+void dialog_blocked_refresh(void);
 const char *buddy_display_name(const char *bare);
 gboolean buddy_is_contact(const char *bare);
 GdkPixbuf *status_icon(PresenceShow s);

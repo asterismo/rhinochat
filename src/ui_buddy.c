@@ -335,6 +335,7 @@ void buddy_roster_item(const char *bare, const char *name,
     refilter();
     chat_presence_changed(bare);
     chat_contact_known(bare);
+    chat_contacts_changed();
     buddy_recent_changed();
 }
 
@@ -350,6 +351,15 @@ void buddy_roster_removed(const char *bare)
     drop_group_if_empty(grp);
     g_free(grp);
     refilter();
+    chat_contacts_changed();
+    buddy_recent_changed();
+}
+
+void buddy_blocklist_changed(void)
+{
+    dialog_blocked_refresh();
+    chat_contacts_changed();
+    buddy_recent_changed();
 }
 
 void buddy_presence_changed(const char *bare)
@@ -1003,6 +1013,10 @@ static const char *menu_jid(GtkMenuItem *mi)
 static void ctx_message(GtkMenuItem *mi, gpointer ud) { (void)ud; chat_open(menu_jid(mi), TRUE); }
 static void ctx_info(GtkMenuItem *mi, gpointer ud)    { (void)ud; profile_show(menu_jid(mi), NULL); }
 
+static void ctx_add(GtkMenuItem *mi, gpointer ud)   { (void)ud; dialog_add_contact(menu_jid(mi)); }
+static void ctx_block(GtkMenuItem *mi, gpointer ud) { (void)ud; core_block(menu_jid(mi)); }
+static void ctx_unblock(GtkMenuItem *mi, gpointer ud) { (void)ud; core_unblock(menu_jid(mi)); }
+
 static void ctx_remove(GtkMenuItem *mi, gpointer ud)
 {
     const char *jid = menu_jid(mi);
@@ -1098,7 +1112,14 @@ static gboolean popup_for(GtkWidget *w, GdkEventButton *ev, GtkTreeModel *m,
         menu_item(menu, GTK_STOCK_EDIT, _("_Send Message"), G_CALLBACK(ctx_message), TRUE);
         menu_item(menu, GTK_STOCK_INFO, _("Show _Information"), G_CALLBACK(ctx_info), online);
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
-        menu_item(menu, GTK_STOCK_REMOVE, _("_Remove Contact"), G_CALLBACK(ctx_remove), online);
+        if (core_is_blocked(jid))
+            menu_item(menu, GTK_STOCK_YES, _("_Unblock"), G_CALLBACK(ctx_unblock), online);
+        else
+            menu_item(menu, GTK_STOCK_STOP, _("_Block"), G_CALLBACK(ctx_block), online);
+        if (buddy_is_contact(jid))
+            menu_item(menu, GTK_STOCK_REMOVE, _("_Remove Contact"), G_CALLBACK(ctx_remove), online);
+        else
+            menu_item(menu, GTK_STOCK_ADD, _("_Add to Contacts"), G_CALLBACK(ctx_add), online);
     }
     gtk_widget_show_all(menu);
     g_signal_connect(menu, "deactivate", G_CALLBACK(menu_destroy_later), NULL);
@@ -1528,6 +1549,8 @@ static void m_search_all(GtkMenuItem *mi, gpointer ud)
     search_window_show(NULL);
 }
 
+static void m_blocked(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; dialog_blocked(); }
+
 static GtkWidget *build_menu(GtkAccelGroup *ag)
 {
     GtkWidget *bar = gtk_menu_bar_new(), *menu, *mi;
@@ -1557,6 +1580,8 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     g_signal_connect(mi, "toggled", G_CALLBACK(m_offline), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
     B.mi_offline = mi;
+    add_item(menu, GTK_STOCK_STOP, _("_Blocked Addresses…"),
+             G_CALLBACK(m_blocked), NULL, 0, 0);
 
     menu = submenu(bar, _("_Groups"));
     B.mi_join = add_item(menu, GTK_STOCK_ADD, _("_Join or Create a Group…"),
@@ -1698,12 +1723,6 @@ static GtkWidget *build_recent(void)
     return scrolled(B.ctree);
 }
 
-static void on_side_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
-{
-    (void)nb; (void)page; (void)ud;
-    store_set_int("side_tab2", (int)n);
-}
-
 GtkWidget *buddy_window_create(void)
 {
     GtkWidget *vbox, *hbox, *bottom, *left;
@@ -1842,10 +1861,7 @@ GtkWidget *buddy_window_create(void)
 
     gtk_widget_show_all(B.win);
     gtk_widget_hide(B.state_label);
-    /* volver a la pestaña que estaba abierta la última vez */
-    gtk_notebook_set_current_page(GTK_NOTEBOOK(B.side_nb),
-                                  CLAMP(store_get_int("side_tab2", 0), 0, 2));
-    g_signal_connect(B.side_nb, "switch-page", G_CALLBACK(on_side_page), NULL);
+    /* siempre arranca en Recientes, el centro de la barra */
     buddy_state_changed(CORE_DISCONNECTED, NULL);
     buddy_recent_changed();
     return B.win;

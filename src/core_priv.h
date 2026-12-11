@@ -34,6 +34,7 @@
 #define NS_BOOKMARKS "urn:xmpp:bookmarks:1"
 #define NS_XDATA    "jabber:x:data"
 #define NS_MAM      "urn:xmpp:mam:2"
+#define NS_BLOCKING "urn:xmpp:blocking"
 #define NS_RSM      "http://jabber.org/protocol/rsm"
 #define NS_SID      "urn:xmpp:sid:0"
 #define NS_RETRACT  "urn:xmpp:message-retract:1"
@@ -134,6 +135,9 @@ gboolean mam_handle_message(xmpp_stanza_t *st);
 gboolean mam_active(void);
 void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing);
 void pep_on_connected(void);
+/* core_block.c */
+void block_on_connected(void);
+gboolean block_handle_iq(xmpp_stanza_t *st);
 
 /* core_muc.c */
 gboolean muc_handle_presence(xmpp_stanza_t *st);    /* TRUE si era de una sala */

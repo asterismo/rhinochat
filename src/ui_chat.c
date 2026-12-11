@@ -50,6 +50,8 @@ typedef struct {
     int entry_w;              /* ancho con el que se midió la entrada */
     gboolean omemo;           /* cifrar lo que se manda */
     GtkWidget *lock_img, *lock_btn;
+    GtkWidget *who_bar, *who_label, *who_add, *who_block, *who_ignore,
+              *who_unblock;       /* "no está en tus contactos" / bloqueado */
 } Conv;
 
 static struct {
@@ -60,6 +62,8 @@ static struct {
 } W;
 
 static void update_placeholder(void);
+static void update_who_bar(Conv *c);
+static GtkWidget *build_who_bar(Conv *c);
 static Conv *get_conv(const char *bare, gboolean create);
 
 /* ------------------------------------------------------------------ */
@@ -1742,6 +1746,8 @@ static Conv *conv_new(const char *bare)
         gtk_box_pack_start(GTK_BOX(head), xb, FALSE, FALSE, 0);
     }
     gtk_box_pack_start(GTK_BOX(vbox), head, FALSE, FALSE, 0);
+    if (!c->room)
+        gtk_box_pack_start(GTK_BOX(vbox), build_who_bar(c), FALSE, FALSE, 0);
 
     /* mensajes arriba, entrada abajo (la entrada crece sola) */
     main_vb = gtk_vbox_new(FALSE, 4);
@@ -1893,7 +1899,136 @@ static Conv *conv_new(const char *bare)
     update_tab_label(c);
     if (!c->room)
         avatar_maybe_fetch(bare);
+    update_who_bar(c);
     return c;
+}
+
+/* ------------------------------------------------------------------ */
+/* alguien que no está en los contactos: agregar, bloquear o ignorar    */
+
+static char *ignore_key(const char *bare)
+{
+    return g_strconcat("ignore_unknown:", bare, NULL);
+}
+
+static void update_who_bar(Conv *c)
+{
+    gboolean blocked, unknown;
+    char *m, *esc;
+    if (!c->who_bar)
+        return;
+    blocked = core_is_blocked(c->bare);
+    if (!blocked) {
+        char *k = ignore_key(c->bare);
+        unknown = !buddy_is_contact(c->bare) && !store_get_int(k, 0);
+        g_free(k);
+    } else
+        unknown = FALSE;
+    if (!blocked && !unknown) {
+        gtk_widget_hide(c->who_bar);
+        return;
+    }
+    esc = g_markup_escape_text(c->bare, -1);
+    m = blocked
+        ? g_strdup_printf(_("<b>You blocked %s.</b> You won't get their messages "
+                            "and they don't see when you are online."), esc)
+        : g_strdup_printf(_("<b>%s is not in your contacts.</b>"), esc);
+    gtk_label_set_markup(GTK_LABEL(c->who_label), m);
+    g_free(m);
+    g_free(esc);
+    gtk_info_bar_set_message_type(GTK_INFO_BAR(c->who_bar),
+                                  blocked ? GTK_MESSAGE_WARNING : GTK_MESSAGE_QUESTION);
+    gtk_widget_set_visible(c->who_add, !blocked);
+    gtk_widget_set_visible(c->who_block, !blocked);
+    gtk_widget_set_visible(c->who_ignore, !blocked);
+    gtk_widget_set_visible(c->who_unblock, blocked);
+    gtk_widget_set_sensitive(c->who_bar, core_get_state() == CORE_CONNECTED || !blocked);
+    gtk_widget_show(c->who_bar);
+}
+
+enum { WHO_ADD = 1, WHO_BLOCK, WHO_IGNORE, WHO_UNBLOCK };
+
+static void on_who_response(GtkInfoBar *bar, int resp, gpointer ud)
+{
+    Conv *c = ud;
+    (void)bar;
+    switch (resp) {
+    case WHO_ADD:
+        dialog_add_contact(c->bare);
+        break;
+    case WHO_BLOCK:
+        if (core_get_state() == CORE_CONNECTED)
+            core_block(c->bare);
+        break;
+    case WHO_UNBLOCK:
+        if (core_get_state() == CORE_CONNECTED)
+            core_unblock(c->bare);
+        break;
+    case WHO_IGNORE: {
+        char *k = ignore_key(c->bare);
+        store_set_int(k, 1);
+        g_free(k);
+        break;
+    }
+    }
+    update_who_bar(c);
+}
+
+static void who_clicked(GtkButton *b, gpointer ud)
+{
+    Conv *c = ud;
+    gtk_info_bar_response(GTK_INFO_BAR(c->who_bar),
+                          GPOINTER_TO_INT(g_object_get_data(G_OBJECT(b), "resp")));
+}
+
+/* botones en fila, debajo del texto (el área de acciones de GtkInfoBar en
+   GTK2 los apila en vertical y ocupa media pantalla) */
+static GtkWidget *who_button(Conv *c, GtkWidget *row, const char *label,
+                             const char *stock, int resp)
+{
+    GtkWidget *b = gtk_button_new_with_mnemonic(label);
+    gtk_button_set_image(GTK_BUTTON(b), gtk_image_new_from_stock(stock, GTK_ICON_SIZE_BUTTON));
+    g_object_set_data(G_OBJECT(b), "resp", GINT_TO_POINTER(resp));
+    g_signal_connect(b, "clicked", G_CALLBACK(who_clicked), c);
+    gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+    return b;
+}
+
+static GtkWidget *build_who_bar(Conv *c)
+{
+    GtkWidget *area, *vb, *row;
+    c->who_bar = gtk_info_bar_new();
+    vb = gtk_vbox_new(FALSE, 4);
+    row = gtk_hbox_new(FALSE, 4);
+    c->who_label = gtk_label_new(NULL);
+    gtk_label_set_line_wrap(GTK_LABEL(c->who_label), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(c->who_label), 0.0, 0.5);
+    gtk_box_pack_start(GTK_BOX(vb), c->who_label, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(vb), row, FALSE, FALSE, 0);
+    c->who_add = who_button(c, row, _("_Add to Contacts"), GTK_STOCK_ADD, WHO_ADD);
+    c->who_block = who_button(c, row, _("_Block"), GTK_STOCK_STOP, WHO_BLOCK);
+    c->who_ignore = who_button(c, row, _("_Ignore"), GTK_STOCK_CLOSE, WHO_IGNORE);
+    c->who_unblock = who_button(c, row, _("_Unblock"), GTK_STOCK_YES, WHO_UNBLOCK);
+    gtk_widget_set_tooltip_text(c->who_ignore,
+        _("Hide this bar and keep talking without adding them"));
+    area = gtk_info_bar_get_content_area(GTK_INFO_BAR(c->who_bar));
+    gtk_container_add(GTK_CONTAINER(area), vb);
+    g_signal_connect(c->who_bar, "response", G_CALLBACK(on_who_response), c);
+    gtk_widget_show_all(c->who_bar);
+    gtk_widget_set_no_show_all(c->who_bar, TRUE);
+    return c->who_bar;
+}
+
+/* cambió el roster o la lista de bloqueados */
+void chat_contacts_changed(void)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    if (!W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        update_who_bar(v);
 }
 
 static Conv *get_conv(const char *bare, gboolean create)
@@ -2157,6 +2292,7 @@ void chat_state_changed(CoreState st)
     const char *msg = NULL;
     if (st == W.last_state)
         return;
+    chat_contacts_changed();
     if (st == CORE_CONNECTED && W.last_state != CORE_DISCONNECTED)
         msg = _("Connected");
     else if (st == CORE_DISCONNECTED && W.last_state == CORE_CONNECTED)

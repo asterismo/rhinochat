@@ -684,3 +684,137 @@ void dialog_about(void)
     if (logo)
         g_object_unref(logo);
 }
+
+/* ------------------------------------------------------------------ */
+/* direcciones bloqueadas (XEP-0191)                                   */
+
+static struct {
+    GtkWidget *dlg, *view, *entry, *unblock;
+    GtkListStore *store;
+} BL;
+
+void dialog_blocked_refresh(void)
+{
+    GList *l, *all;
+    if (!BL.store)
+        return;
+    gtk_list_store_clear(BL.store);
+    all = core_blocked_list();
+    for (l = all; l; l = l->next) {
+        GtkTreeIter it;
+        gtk_list_store_append(BL.store, &it);
+        gtk_list_store_set(BL.store, &it, 0, l->data, -1);
+    }
+    g_list_free(all);
+}
+
+static void bl_sel_changed(GtkTreeSelection *sel, gpointer ud)
+{
+    (void)ud;
+    gtk_widget_set_sensitive(BL.unblock,
+        gtk_tree_selection_count_selected_rows(sel) > 0 &&
+        core_get_state() == CORE_CONNECTED);
+}
+
+static void bl_response(GtkDialog *d, int resp, gpointer ud)
+{
+    (void)ud;
+    if (resp == 1) {   /* bloquear lo escrito */
+        char *j = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(BL.entry))));
+        if (*j && core_get_state() == CORE_CONNECTED) {
+            core_block(j);
+            gtk_entry_set_text(GTK_ENTRY(BL.entry), "");
+        }
+        g_free(j);
+        return;
+    }
+    if (resp == 2) {   /* desbloquear lo seleccionado */
+        GtkTreeModel *m;
+        GtkTreeIter it;
+        if (gtk_tree_selection_get_selected(
+                gtk_tree_view_get_selection(GTK_TREE_VIEW(BL.view)), &m, &it)) {
+            char *j;
+            gtk_tree_model_get(m, &it, 0, &j, -1);
+            core_unblock(j);
+            g_free(j);
+        }
+        return;
+    }
+    gtk_widget_destroy(GTK_WIDGET(d));
+    BL.dlg = NULL;
+    BL.store = NULL;
+}
+
+static void bl_block_clicked(GtkWidget *w, gpointer ud)
+{
+    (void)w; (void)ud;
+    bl_response(GTK_DIALOG(BL.dlg), 1, NULL);
+}
+
+void dialog_blocked(void)
+{
+    GtkWidget *box, *sw, *lbl, *row;
+    gboolean online = core_get_state() == CORE_CONNECTED;
+    if (BL.dlg) {
+        gtk_window_present(GTK_WINDOW(BL.dlg));
+        return;
+    }
+    BL.dlg = gtk_dialog_new_with_buttons(_("Blocked Addresses"),
+                                         GTK_WINDOW(buddy_window()),
+                                         GTK_DIALOG_DESTROY_WITH_PARENT,
+                                         GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
+    BL.unblock = gtk_dialog_add_button(GTK_DIALOG(BL.dlg), _("_Unblock"), 2);
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(BL.dlg)->action_area), BL.unblock, 0);
+    gtk_window_set_default_size(GTK_WINDOW(BL.dlg), 360, 320);
+    box = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 8);
+    lbl = gtk_label_new(_("Blocked addresses can't write to you or see when you "
+                          "are online. The list is kept on the server, so it "
+                          "applies to all your devices."));
+    gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(lbl), 0.0, 0.5);
+    gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
+
+    BL.store = gtk_list_store_new(1, G_TYPE_STRING);
+    BL.view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(BL.store));
+    g_object_unref(BL.store);
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(BL.view), FALSE);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(BL.view),
+        gtk_tree_view_column_new_with_attributes("", gtk_cell_renderer_text_new(),
+                                                 "text", 0, NULL));
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(BL.view)), "changed",
+                     G_CALLBACK(bl_sel_changed), NULL);
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(sw), BL.view);
+    gtk_box_pack_start(GTK_BOX(box), sw, TRUE, TRUE, 0);
+
+    row = gtk_hbox_new(FALSE, 4);
+    BL.entry = gtk_entry_new();
+    gtk_widget_set_tooltip_text(BL.entry, _("Address to block (user@server or a whole server)"));
+    gtk_box_pack_start(GTK_BOX(row), BL.entry, TRUE, TRUE, 0);
+    {
+        GtkWidget *b = gtk_button_new_with_mnemonic(_("_Block"));
+        gtk_button_set_image(GTK_BUTTON(b),
+            gtk_image_new_from_stock(GTK_STOCK_STOP, GTK_ICON_SIZE_BUTTON));
+        gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+        gtk_widget_set_sensitive(row, online);
+        g_signal_connect(BL.entry, "activate", G_CALLBACK(bl_block_clicked), NULL);
+        g_signal_connect(b, "clicked", G_CALLBACK(bl_block_clicked), NULL);
+    }
+    gtk_box_pack_start(GTK_BOX(box), row, FALSE, FALSE, 0);
+    if (!online) {
+        GtkWidget *w = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(w), _("<i>Connect to change the list.</i>"));
+        gtk_misc_set_alignment(GTK_MISC(w), 0.0, 0.5);
+        gtk_box_pack_start(GTK_BOX(box), w, FALSE, FALSE, 0);
+    }
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(BL.dlg)->vbox), box, TRUE, TRUE, 0);
+    g_signal_connect(BL.dlg, "response", G_CALLBACK(bl_response), NULL);
+    dialog_blocked_refresh();
+    gtk_widget_set_sensitive(BL.unblock, FALSE);
+    gtk_widget_show_all(BL.dlg);
+    gtk_widget_grab_focus(BL.entry);
+}

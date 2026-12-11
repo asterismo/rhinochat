@@ -315,6 +315,7 @@ static int roster_result(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     muc_on_connected();
     upload_on_connected();
     omemo_on_connected();
+    block_on_connected();
     mam_on_connected();   /* traer lo que llegó mientras no estábamos */
     return 0;
 }
@@ -427,6 +428,8 @@ static int iq_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     if (!type || (strcmp(type, "get") && strcmp(type, "set")))
         return 1; /* result/error: los manejan los id handlers */
     if (pep_handle_iq(st))
+        return 1;
+    if (block_handle_iq(st))
         return 1;
 
     if (!strcmp(type, "get") && xmpp_stanza_get_child_by_ns(st, NS_PING)) {

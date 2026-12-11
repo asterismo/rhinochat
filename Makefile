@@ -27,7 +27,7 @@ ALL_LIBS = $(shell pkg-config --libs $(PKGS)) -lm $(LDLIBS)
 SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/store.c \
       src/avatar.c src/msgview.c src/ui_buddy.c src/ui_chat.c \
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
-      src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/core_mam.c src/ui_omemo.c \
+      src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/core_mam.c src/core_block.c src/ui_omemo.c \
       src/emoji.c src/emoji_data.c src/search.c \
       src/files.c src/gallery.c
 OBJ = $(SRC:.c=.o)
