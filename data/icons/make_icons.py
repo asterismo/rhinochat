@@ -6,18 +6,21 @@
 #
 # Es el mismo archivo en los ocho repos, así siguen siendo del mismo juego.
 # De cada programa salen dos dibujos:
-#   - el ÍCONO (PROGRAMA.svg/.png): lo que hace el programa en grande (la
-#     carpeta, el sobre, el globo...) y el animalito chico abajo a la
-#     izquierda, asomando por el borde. Es el de la ventana, la barra de
-#     tareas, el menú y el dock de WindowMaker: ahí se tiene que entender
-#     qué programa es. De 16 a 24 px va sin el animalito (sería una mancha).
+#   - el ÍCONO (PROGRAMA.svg/.png): lo que hace el programa, grande y
+#     llenando el cuadrado (la carpeta, el sobre, los dos globos, el foro, el
+#     PDF rojo...), con el animalito chico abajo a la izquierda, asomando
+#     por el borde. Es el de la ventana, la barra de tareas, el menú y el
+#     dock de WindowMaker: ahí se tiene que entender de un vistazo qué
+#     programa es, así que cada uno tiene su forma y su color. De 16 a 24 px
+#     va sin el animalito (sería una mancha) y con el contorno más grueso.
 #   - el LOGO (PROGRAMA-logo.svg/.png): el animal grande con su objeto. Va
 #     en Ayuda → Acerca de y en los README.
 # Reglas comunes: lienzo de 64x64, luz arriba a la izquierda y sombra suave
 # abajo a la derecha; contorno fino oscuro, degradés cortos y brillos
 # blancos. En el logo, el animal de perfil mirando a la derecha y su objeto
-# adelante, abajo a la derecha. En el ícono, unos 6 px de aire alrededor,
-# como los íconos GNUstep dentro de la baldosa de WindowMaker.
+# adelante, abajo a la derecha. En el ícono, el objeto ocupa casi todo el
+# lienzo (a 16 px, la barra de tareas no deja lugar para aire) y la sombra
+# sigue su forma.
 #
 # Uso (desde la raíz del proyecto):  make icons
 #                               o:  python3 data/icons/make_icons.py [PROGRAMA]
@@ -447,45 +450,146 @@ bat = (f'<g {BAT_AT}>{thick(bat_fly, .83)}</g>' + radio(*RADIO_AT, antxy=(4, 9))
 bat_sh = f'<g {BAT_AT}>{bat_fly_sh}</g>' + radio_sh(*RADIO_AT)
 
 
-def bubble_r(x, y, w, h):
-    """El globo con la puntita a la derecha (a la izquierda está el rinoceronte)."""
-    return (f'<path d="M{x + 3} {y} h{w - 6} q3 0 3 3 v{h - 6} q0 3 -3 3 h-3 l1.5 5.5 l-7 -5.5 '
-            f'h{-(w - 13)} q-3 0 -3 -3 v{-h + 6} q0 -3 3 -3 z" fill="url(#bub)" {LINE}/>'
-            + "".join(f'<circle cx="{x + w / 2 - 6 + i * 6}" cy="{y + h / 2}" r="1.7" fill="#3d6f95"/>'
-                      for i in range(3))
-            + f'<path d="M{x + 3} {y + 2} h{w - 8}" stroke="#fff" stroke-width="1" opacity=".9"/>')
+# ---- los objetos del ícono ------------------------------------------------
+# Cada uno en una caja de 24 x 24 unidades; lw es el grosor del contorno en
+# esas unidades (lo calcula icon_svg según el tamaño). Formas y colores bien
+# distintos entre sí, para que a 16 px no se confundan.
+
+def stroke(lw):
+    return f'stroke="#1c1c22" stroke-width="{lw}" stroke-linejoin="round"'
 
 
-def big_object(key):
-    """(dibujo, sombra, caja x0 y0 w h): el objeto casi derecho y más cuadrado."""
-    global LINE
-    keep, LINE = LINE, LINE.replace('stroke-width="1"', 'stroke-width=".5"')   # se agranda ~2,2 veces
-    try:
-        if key == "crowfiler":
-            r = folder(0, 0, 24, 20, -2), '<rect x="-1.5" y="0" width="26" height="20"/>', (-1.5, 0, 26, 20)
-        elif key == "lynxview":
-            r = photo(0, 0, 24, 21, 2), '<rect width="24" height="21"/>', (0, 0, 24, 21)
-        elif key == "rhinochat":
-            r = bubble_r(0, 0, 25, 19), '<rect width="25" height="19" rx="3"/>', (0, 0, 25, 24)
-        elif key == "pelicanmail":
-            r = envelope(0, 0, 24, 18, -2), '<rect width="24" height="18"/>', (0, 0, 24, 18)
-        elif key == "otternews":
-            r = newspaper(0, 0, 23, 21, 2), '<rect width="25" height="23"/>', (0, 0, 25, 23)
-        elif key == "owledit":
-            r = (page(0, 0, 22, 25, 2) + pencil(24, 10, 118, 22),
-                 '<rect width="22" height="25"/>', (0, 0, 25, 25))
-        elif key == "dogreader":
-            r = book(1, 1, 28, 20), BOOK_SH, (-1, -1, 32, 25)
-        elif key == "batradio":   # la radio derecha, con un poco de antena
-            r = (radio(0, 0, 26, 18, 0, antenna=False)
-                 + '<path d="M20.3 0 L15.8 -8.5" stroke="#4b535e" stroke-width="1" stroke-linecap="round"/>'
-                 f'<circle cx="15.8" cy="-8.5" r=".8" fill="#c9d0d8" {LINE}/>',
-                 '<rect width="26" height="18" rx="3"/>', (0, -9, 26, 27))
-        else:
-            raise SystemExit("programa desconocido: %s" % key)
-    finally:
-        LINE = keep
-    return r
+def with_line(svg, lw):
+    """Un dibujo de los de arriba (hecho con LINE) con otro grosor de contorno."""
+    return svg.replace('stroke-width="1" stroke-linejoin', f'stroke-width="{lw}" stroke-linejoin')
+
+
+def gallery(lw):
+    """LynxView: dos fotos, la de atrás inclinada con marco cálido y la de
+    adelante con cielo azul fuerte, sol y lomas verdes."""
+    return (f'<g transform="rotate(-10 12 12)"><rect x="3" y="2" width="19" height="15" rx="1" '
+            f'fill="url(#gback)" {stroke(lw)}/><rect x="5" y="4" width="15" height="11" fill="url(#gback2)"/></g>'
+            f'<rect x="1" y="6.5" width="21" height="16.5" rx="1" fill="#ffffff" {stroke(lw)}/>'
+            '<rect x="2.8" y="8.3" width="17.4" height="12.9" fill="url(#gsky)"/>'
+            '<circle cx="16.3" cy="11.6" r="2.3" fill="url(#gsun)"/>'
+            '<path d="M2.8 21.2 L2.8 17.5 L8 12.8 L12 16.4 L14.6 14.3 L20.2 19 L20.2 21.2 Z" fill="url(#ghill)"/>'
+            '<path d="M2.8 21.2 L2.8 19.3 C7 17.5 12 18 20.2 20.2 L20.2 21.2 Z" fill="#2f8a2a"/>')
+
+
+GALLERY_DEFS = (lg("gback", "#ffd27a", "#e08a1e") + lg("gback2", "#c44d8a", "#7a2c9e")
+                + lg("gsky", "#2a7fe0", "#8fd0ff") + rg("gsun", "#fff6a0", "#ffb020", .4, .35, .7)
+                + lg("ghill", "#7bd44a", "#2f8a2a"))
+
+
+def chat2(lw):
+    """RhinoChat: un globo grande azul y uno chico naranja que le contesta."""
+    return (f'<path d="M3 1.5 h14 q2.5 0 2.5 2.5 v7.5 q0 2.5 -2.5 2.5 h-8.5 l-4.5 4 l.8 -4 h-1.8 '
+            f'q-2.5 0 -2.5 -2.5 v-7.5 q0 -2.5 2.5 -2.5 z" fill="url(#cblue)" {stroke(lw)}/>'
+            + "".join(f'<circle cx="{5.5 + i * 4.5}" cy="7.8" r="1.35" fill="#ffffff"/>' for i in range(3))
+            + '<path d="M3.2 3 h12" stroke="#bfe0ff" stroke-width=".9" stroke-linecap="round" opacity=".8"/>'
+            f'<path d="M12 12.5 h8.5 q2.5 0 2.5 2.5 v4 q0 2.5 -2.5 2.5 h-.5 l.6 2.8 l-3.8 -2.8 h-4.8 '
+            f'q-2.5 0 -2.5 -2.5 v-4 q0 -2.5 2.5 -2.5 z" fill="url(#corange)" {stroke(lw)}/>'
+            '<path d="M12.5 16.3 h7.5 M12.5 18.6 h5" stroke="#ffffff" stroke-width="1.2" stroke-linecap="round"/>')
+
+
+CHAT_DEFS = lg("cblue", "#5aaeff", "#1f63c2") + lg("corange", "#ffb24a", "#e86a10")
+
+
+def envelope_big(lw):
+    """PelicanMail: el sobre de frente, ocupando todo el ancho, con borde de
+    correo aéreo, la solapa marcada y el lacre rojo."""
+    x, y, w, h = .5, 4, 23, 16.5
+    stripes, t, i = "", x + 1, 0
+    while t < x + w - 1.5:   # franjas rojas y azules, arriba y abajo
+        c = "#d0283a" if i % 2 == 0 else "#2a58b0"
+        stripes += (f'<path d="M{t:.2f} {y + .9} l1.3 0" stroke="{c}" stroke-width="1.5"/>'
+                    f'<path d="M{t:.2f} {y + h - .9} l1.3 0" stroke="{c}" stroke-width="1.5"/>')
+        t, i = t + 2.6, i + 1
+    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="1.2" fill="url(#eback)" {stroke(lw)}/>'
+            + stripes
+            + f'<path d="M{x + .8} {y + 2} L12 13.6 L{x + w - .8} {y + 2}" fill="url(#eflap)" {stroke(lw)}/>'
+            + f'<path d="M{x + .8} {y + h - 1.2} L9.3 12.2 M{x + w - .8} {y + h - 1.2} L14.7 12.2" '
+              f'stroke="#8a8270" stroke-width="{lw * .8}" fill="none"/>'
+            + f'<circle cx="12" cy="13.4" r="2.6" fill="url(#eseal)" stroke="#6b0f1a" stroke-width="{lw * .7}"/>'
+            + '<path d="M11 12.4 l1 1 l1 -1" stroke="#ffd0d0" stroke-width=".7" fill="none" opacity=".8"/>')
+
+
+ENV_BIG_DEFS = (lg("eback", "#ffffff", "#ece6d2") + lg("eflap", "#fffdf4", "#e0d8bf")
+                + rg("eseal", "#ff5a5a", "#a8101e", .35, .3, .8))
+
+
+def forum(lw):
+    """OtterNews: un foro (BBS): la ventana con la barra verde azulada y tres
+    hilos, cada uno con su avatar de color y sus renglones."""
+    out = (f'<rect x="1" y="1.5" width="22" height="21" rx="1.6" fill="#ffffff" {stroke(lw)}/>'
+           f'<path d="M1 3.1 q0 -1.6 1.6 -1.6 h18.8 q1.6 0 1.6 1.6 v2.9 h-22 z" fill="url(#fbar)" {stroke(lw)}/>'
+           + "".join(f'<circle cx="{4 + i * 2.2}" cy="3.8" r=".7" fill="#e8fffb"/>' for i in range(3)))
+    for i, (c1, c2) in enumerate((("#ff7a6a", "#c8281a"), ("#6ab0ff", "#1f5fc0"), ("#ffd04a", "#d08a10"))):
+        yy = 7.6 + i * 5
+        out += (f'<rect x="3" y="{yy}" width="4" height="4" rx=".8" fill="{c1}" stroke="{c2}" stroke-width=".7"/>'
+                f'<path d="M9 {yy + 1.2} h11 M9 {yy + 3} h{7 - i * 1.5}" stroke="#7b8290" stroke-width="1.1" '
+                'stroke-linecap="round"/>')
+        if i < 2:
+            out += f'<path d="M3 {yy + 4.8} h18" stroke="#d5dbe2" stroke-width=".5"/>'
+    return out
+
+
+FORUM_DEFS = lg("fbar", "#2ec4b0", "#13806f")
+
+# «PDF» con cuadraditos de 3 x 5 (dibujado, sin depender de una fuente)
+PDF_FONT = {"P": ["###", "#.#", "###", "#..", "#.."],
+            "D": ["##.", "#.#", "#.#", "#.#", "##."],
+            "F": ["###", "#..", "##.", "#..", "#.."]}
+
+
+def pdf_letters(x, y, u, fill="#ffffff"):
+    out = ""
+    for k, ch in enumerate("PDF"):
+        for r, row in enumerate(PDF_FONT[ch]):
+            for c, on in enumerate(row):
+                if on == "#":
+                    out += (f'<rect x="{x + (k * 4 + c) * u:.2f}" y="{y + r * u:.2f}" '
+                            f'width="{u + .02:.2f}" height="{u + .02:.2f}" fill="{fill}"/>')
+    return out
+
+
+def pdfdoc(lw):
+    """DogReader: la hoja roja con la esquina doblada y «PDF» en blanco."""
+    return (f'<path d="M3 .8 h12.5 l5.5 5.5 v16.9 h-18 z" fill="url(#pdfred)" {stroke(lw)}/>'
+            f'<path d="M15.5 .8 v5.5 h5.5" fill="url(#pdffold)" {stroke(lw)}/>'
+            '<path d="M5 3 h8" stroke="#ff9a9a" stroke-width=".9" stroke-linecap="round" opacity=".9"/>'
+            + pdf_letters(4.6, 9.8, 1.15)
+            + '<path d="M5.4 18.4 h12.2 M5.4 20.6 h8.6" stroke="#ffc8c8" stroke-width="1" stroke-linecap="round"/>')
+
+
+PDF_DEFS2 = lg("pdfred", "#f0443a", "#b5121b") + lg("pdffold", "#ffd0cc", "#e07a72", 0, 0, 1, 1)
+
+
+def folder_big(lw):
+    return with_line(folder(1.5, 3, 21, 18, -2), lw)
+
+
+def page_pencil(lw):
+    return with_line(page(2, 1, 17, 21, 2) + pencil(22.5, 6, 120, 19), lw)
+
+
+def radio_big(lw):
+    return with_line(radio(0, 6, 24, 16.5, 0, antenna=False)
+                     + '<path d="M18.5 6 L13 -.5" stroke="#4b535e" stroke-width="1.3" stroke-linecap="round"/>'
+                     '<circle cx="13" cy="-.5" r="1" fill="#c9d0d8" stroke="#1c1c22" stroke-width=".6"/>', lw)
+
+
+# programa: (dibujo, defs propias del ícono, caja x0 y0 ancho alto)
+ICON_OBJECT = {
+    "lynxview": (gallery, GALLERY_DEFS, (0.5, 0, 23, 24)),
+    "rhinochat": (chat2, CHAT_DEFS, (0, 1, 24, 23)),
+    "pelicanmail": (envelope_big, ENV_BIG_DEFS, (0, 3.5, 24, 17.5)),
+    "otternews": (forum, FORUM_DEFS, (0.5, 1, 23, 22)),
+    "crowfiler": (folder_big, "", (0, 2.5, 24, 19.5)),
+    "owledit": (page_pencil, "", (1, 0.5, 23, 23)),
+    "dogreader": (pdfdoc, PDF_DEFS2, (2.5, .3, 19, 23.4)),
+    "batradio": (radio_big, "", (0, -1.5, 24, 24)),
+}
 
 
 # el animal solo, sin el objeto que sostiene en el logo
@@ -533,20 +637,33 @@ def logo_svg(key):
 
 
 def icon_svg(key, animal=True):
-    """El ícono: el objeto grande y, si animal, el animalito abajo a la izquierda."""
+    """El ícono: el objeto grande, llenando el cuadrado, con una sombra que
+    sigue su forma. Con animal (desde 32 px), el animalito abajo a la
+    izquierda; sin él (de 16 a 24 px), el contorno más grueso para que se lea."""
     title, defs, sh = [(t, d, s) for k, t, d, _b, s in ICONS if k == key][0]
-    obj, osh, (x0, y0, w, h) = big_object(key)
-    s = min(50 / w, 47 / h)
-    big = (f'transform="translate({64 - 6 - (w + x0) * s:.2f} {5 + (47 - h * s) / 2 - y0 * s:.2f}) '
-           f'scale({s:.3f})"')
+    draw, extra, (x0, y0, w, h) = ICON_OBJECT[key]
+    small = not animal
+    margin = 1.5 if small else 3.5               # en unidades del lienzo de 64
+    s = min((64 - 2 * margin) / w, (64 - 2 * margin) / h)
+    lw = (3.0 if small else 1.1) / s             # ~0,75 px a 16 px; la línea fina desde 32
+    tx = (64 - w * s) / 2 - x0 * s
+    ty = (64 - h * s) / 2 - y0 * s
+    if animal:                                   # un poco arriba a la derecha: abajo va el animalito
+        tx, ty = tx + 2.5, ty - 1.5
+    big = f'transform="translate({tx:.2f} {ty:.2f}) scale({s:.3f})"'
+    blur, dx, dy, alpha = (0.9, 1.2, 1.4, 0.3) if small else (1.5, 1.8, 2.2, 0.38)
     out = (f'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">'
            f'<!-- {title}: ícono de Santiago Roland Alvarez (@asterismo), CC BY-SA 4.0 -->'
-           f'<defs>{COMMON}{defs}</defs>'
-           f'<g opacity=".38" filter="url(#sh)" transform="translate(2.2 2.6)"><g {big}>{osh}</g></g>'
-           f'<g {big}>{obj}</g>')
+           f'<defs>{COMMON}{defs}{extra}'
+           f'<filter id="osh" x="-20%" y="-20%" width="140%" height="140%">'
+           f'<feGaussianBlur in="SourceAlpha" stdDeviation="{blur}"/>'
+           f'<feOffset dx="{dx}" dy="{dy}" result="b"/>'
+           f'<feComponentTransfer in="b" result="s"><feFuncA type="linear" slope="{alpha}"/></feComponentTransfer>'
+           f'<feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'
+           f'<g filter="url(#osh)"><g {big}>{draw(lw)}</g></g>')
     if animal:
         head = ANIMAL_SH.get(key) or re.match(r'<path d="[^"]*"/>', sh).group(0)   # sin la del objeto
-        t = 'transform="translate(2 29) scale(.5)"'
+        t = 'transform="translate(1 30) scale(.5)"'
         out += (f'<g opacity=".45" filter="url(#sh)" transform="translate(1.4 1.6)"><g {t}>{head}</g></g>'
                 f'<g {t}>{thick(ANIMAL[key], 1.8)}</g>')
     return out + '</svg>\n'
