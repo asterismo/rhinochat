@@ -262,48 +262,138 @@ static char *kget(const char *grp, const char *key)
     return v;
 }
 
-gboolean store_load_account(CoreAccount *acc, gboolean *remember_pw)
+/* Las cuentas van en grupos "account" (la primera, como antes), "account 2",
+   "account 3"… El número ("ranura") no cambia aunque se quiten otras. */
+static char *acc_group(int slot)
 {
+    return slot <= 0 ? g_strdup(GRP_ACC) : g_strdup_printf(GRP_ACC " %d", slot + 1);
+}
+
+int *store_account_slots(int *n)
+{
+    gsize ng, i;
+    char **groups = g_key_file_get_groups(kf, &ng);
+    GArray *a = g_array_new(FALSE, FALSE, sizeof(int));
+    for (i = 0; i < ng; i++) {
+        int slot = -1;
+        if (!strcmp(groups[i], GRP_ACC))
+            slot = 0;
+        else if (g_str_has_prefix(groups[i], GRP_ACC " "))
+            slot = atoi(groups[i] + strlen(GRP_ACC " ")) - 1;
+        if (slot >= 0) {
+            char *j = kget(groups[i], "jid");
+            if (j)
+                g_array_append_val(a, slot);
+            g_free(j);
+        }
+    }
+    g_strfreev(groups);
+    *n = a->len;
+    return (int *)g_array_free(a, FALSE);
+}
+
+int store_account_new_slot(void)
+{
+    int n, i, max = -1, *s = store_account_slots(&n);
+    for (i = 0; i < n; i++)
+        max = MAX(max, s[i]);
+    g_free(s);
+    return max + 1;
+}
+
+gboolean store_load_account_slot(int slot, CoreAccount *acc, gboolean *remember_pw)
+{
+    char *g = acc_group(slot);
     memset(acc, 0, sizeof *acc);
-    acc->jid = kget(GRP_ACC, "jid");
-    if (!acc->jid)
+    acc->jid = kget(g, "jid");
+    if (!acc->jid) {
+        g_free(g);
         return FALSE;
-    acc->password = kget(GRP_ACC, "password");
-    acc->resource = kget(GRP_ACC, "resource");
-    acc->host = kget(GRP_ACC, "host");
-    acc->port = (unsigned short)g_key_file_get_integer(kf, GRP_ACC, "port", NULL);
-    acc->pinned_cert = kget(GRP_ACC, "pinned_cert");
+    }
+    acc->password = kget(g, "password");
+    acc->resource = kget(g, "resource");
+    acc->host = kget(g, "host");
+    acc->port = (unsigned short)g_key_file_get_integer(kf, g, "port", NULL);
+    acc->pinned_cert = kget(g, "pinned_cert");
     if (remember_pw)
         *remember_pw = acc->password != NULL;
+    g_free(g);
     return TRUE;
+}
+
+gboolean store_load_account(CoreAccount *acc, gboolean *remember_pw)
+{
+    return store_load_account_slot(0, acc, remember_pw);
+}
+
+void store_save_account_slot(int slot, const CoreAccount *acc, gboolean remember_pw)
+{
+    char *g = acc_group(slot);
+    char *old_jid = kget(g, "jid");
+    /* si cambió la cuenta, el certificado fijado ya no aplica */
+    if (old_jid && g_strcmp0(old_jid, acc->jid))
+        g_key_file_remove_key(kf, g, "pinned_cert", NULL);
+    g_free(old_jid);
+    g_key_file_set_string(kf, g, "jid", acc->jid ? acc->jid : "");
+    if (remember_pw && acc->password)
+        g_key_file_set_string(kf, g, "password", acc->password);
+    else
+        g_key_file_remove_key(kf, g, "password", NULL);
+    g_key_file_set_string(kf, g, "resource", acc->resource ? acc->resource : "");
+    g_key_file_set_string(kf, g, "host", acc->host ? acc->host : "");
+    g_key_file_set_integer(kf, g, "port", acc->port);
+    conf_save();
+    g_free(g);
 }
 
 void store_save_account(const CoreAccount *acc, gboolean remember_pw)
 {
-    char *old_jid = kget(GRP_ACC, "jid");
-    /* si cambió la cuenta, el certificado fijado ya no aplica */
-    if (old_jid && g_strcmp0(old_jid, acc->jid))
-        g_key_file_remove_key(kf, GRP_ACC, "pinned_cert", NULL);
-    g_free(old_jid);
-    g_key_file_set_string(kf, GRP_ACC, "jid", acc->jid ? acc->jid : "");
-    if (remember_pw && acc->password)
-        g_key_file_set_string(kf, GRP_ACC, "password", acc->password);
-    else
-        g_key_file_remove_key(kf, GRP_ACC, "password", NULL);
-    g_key_file_set_string(kf, GRP_ACC, "resource",
-                          acc->resource ? acc->resource : "");
-    g_key_file_set_string(kf, GRP_ACC, "host", acc->host ? acc->host : "");
-    g_key_file_set_integer(kf, GRP_ACC, "port", acc->port);
+    store_save_account_slot(0, acc, remember_pw);
+}
+
+void store_remove_account_slot(int slot)
+{
+    char *g = acc_group(slot);
+    g_key_file_remove_group(kf, g, NULL);
     conf_save();
+    g_free(g);
+}
+
+gboolean store_account_enabled(int slot)
+{
+    char *g = acc_group(slot);
+    GError *e = NULL;
+    gboolean on = g_key_file_get_boolean(kf, g, "enabled", &e);
+    if (e) {           /* no está la clave: activada */
+        g_error_free(e);
+        on = TRUE;
+    }
+    g_free(g);
+    return on;
+}
+
+void store_account_set_enabled(int slot, gboolean on)
+{
+    char *g = acc_group(slot);
+    g_key_file_set_boolean(kf, g, "enabled", on);
+    conf_save();
+    g_free(g);
+}
+
+void store_set_pinned_cert_slot(int slot, const char *sha256)
+{
+    char *g = acc_group(slot);
+    if (sha256)
+        g_key_file_set_string(kf, g, "pinned_cert", sha256);
+    else
+        g_key_file_remove_key(kf, g, "pinned_cert", NULL);
+    conf_save();
+    g_free(g);
 }
 
 void store_set_pinned_cert(const char *sha256)
 {
-    if (sha256)
-        g_key_file_set_string(kf, GRP_ACC, "pinned_cert", sha256);
-    else
-        g_key_file_remove_key(kf, GRP_ACC, "pinned_cert", NULL);
-    conf_save();
+    store_set_pinned_cert_slot(0, sha256);
 }
 
 void store_account_clear(CoreAccount *acc)
@@ -819,6 +909,7 @@ GList *store_rooms(void)
         r->nick = kget(groups[i], "nick");
         r->name = kget(groups[i], "name");
         r->autojoin = g_key_file_get_boolean(kf, groups[i], "autojoin", NULL);
+        r->account = kget(groups[i], "account");
         out = g_list_prepend(out, r);
     }
     g_strfreev(groups);
@@ -828,7 +919,7 @@ GList *store_rooms(void)
 static void store_room_free1(gpointer p)
 {
     StoreRoom *r = p;
-    g_free(r->room); g_free(r->nick); g_free(r->name);
+    g_free(r->room); g_free(r->nick); g_free(r->name); g_free(r->account);
     g_free(r);
 }
 
@@ -838,9 +929,11 @@ void store_rooms_free(GList *l)
 }
 
 void store_room_set(const char *room, const char *nick, const char *name,
-                    gboolean autojoin)
+                    gboolean autojoin, const char *account)
 {
     char *g = g_strdup_printf("room %s", room);
+    if (account)
+        g_key_file_set_string(kf, g, "account", account);
     g_key_file_set_string(kf, g, "nick", nick ? nick : "");
     g_key_file_set_string(kf, g, "name", name ? name : "");
     g_key_file_set_boolean(kf, g, "autojoin", autojoin);

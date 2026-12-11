@@ -24,67 +24,232 @@
 #include "media.h"
 #include "i18n.h"
 
-static char *session_password; /* contraseña no guardada en disco */
-static char *account_jid;
-static gboolean reconnect_pending;
+/* ------------------------------------------------------------------ */
+/* cuentas                                                             */
+/*                                                                     */
+/* Cada cuenta tiene su índice en el núcleo (estable mientras corre el */
+/* programa) y su "ranura" en rhinochat.conf.                          */
 
-const char *app_account_jid(void) { return account_jid; }
+typedef struct {
+    int slot;                 /* -1 = libre */
+    char *session_password;   /* contraseña no guardada en disco */
+    char *error;              /* último error de conexión, para la etiqueta */
+    gboolean reconnect_pending;
+} AppAcct;
 
-void app_set_session_password(const char *pw)
+static GPtrArray *apps;   /* AppAcct*, índice = el del núcleo */
+
+static AppAcct *app_acct(int i)
 {
-    if (session_password) {
-        memset(session_password, 0, strlen(session_password));
-        g_free(session_password);
+    while (apps && i >= 0 && (int)apps->len <= i) {
+        AppAcct *a = g_new0(AppAcct, 1);
+        a->slot = -1;
+        g_ptr_array_add(apps, a);
     }
-    session_password = g_strdup(pw);
+    return apps && i >= 0 ? apps->pdata[i] : NULL;
 }
 
-static void refresh_account_jid(void)
+/* la cuenta del callback en curso (o la elegida) */
+const char *app_account_jid(void)
 {
-    CoreAccount acc;
-    g_free(account_jid);
-    account_jid = store_load_account(&acc, NULL) ? g_strdup(acc.jid) : NULL;
-    store_account_clear(&acc);
+    return core_account_jid(core_account_current());
 }
 
-/* se llama después de guardar la cuenta en el diálogo */
-void app_account_saved(const char *old_jid)
+/* la cuenta con la que se habla con peer */
+const char *app_account_for(const char *peer)
 {
-    refresh_account_jid();
-    if (g_strcmp0(old_jid, account_jid))
-        buddy_clear();
-    if (core_get_state() != CORE_DISCONNECTED) {
-        /* reconectamos con los datos nuevos al terminar la desconexión */
-        reconnect_pending = TRUE;
-        core_disconnect();
-    }
+    const char *j = core_account_jid(core_account_for(peer));
+    return j ? j : core_account_jid(core_account_selected());
 }
 
-void app_connect(void)
+int app_account_n(void)
 {
-    CoreAccount acc;
-    gboolean remember;
-    char *status;
+    int i, n = 0;
+    for (i = 0; i < core_account_count(); i++)
+        n += core_account_jid(i) != NULL;
+    return n;
+}
 
-    if (core_get_state() != CORE_DISCONNECTED)
+int app_account_index(const char *jid)
+{
+    int i;
+    for (i = 0; jid && i < core_account_count(); i++)
+        if (!g_strcmp0(core_account_jid(i), jid))
+            return i;
+    return -1;
+}
+
+int app_account_slot(int i)
+{
+    AppAcct *a = app_acct(i);
+    return a ? a->slot : -1;
+}
+
+/* color de la marca de cada cuenta en la barra lateral */
+const char *app_account_color(int i)
+{
+    static const char *colors[] = { "#3b82c4", "#d9822b", "#3aa357", "#a34fb5",
+                                    "#c43b5d", "#2aa7a0" };
+    return colors[(i < 0 ? 0 : i) % G_N_ELEMENTS(colors)];
+}
+
+void app_set_session_password_for(int i, const char *pw)
+{
+    AppAcct *a = app_acct(i);
+    if (!a)
         return;
-    if (!store_load_account(&acc, &remember)) {
-        dialog_account(TRUE);
+    if (a->session_password) {
+        memset(a->session_password, 0, strlen(a->session_password));
+        g_free(a->session_password);
+    }
+    a->session_password = g_strdup(pw);
+}
+
+void app_connect_account(int i)
+{
+    CoreAccount acc;
+    AppAcct *a = app_acct(i);
+    char *status;
+    if (!a || a->slot < 0 || core_account_state(i) != CORE_DISCONNECTED ||
+        !store_account_enabled(a->slot))
+        return;
+    if (!store_load_account_slot(a->slot, &acc, NULL)) {
+        dialog_account(i, TRUE);
         return;
     }
     if (!acc.password) {
-        if (!session_password) {
+        if (!a->session_password) {
             store_account_clear(&acc);
-            dialog_password();
+            dialog_password(i);
             return;
         }
-        acc.password = g_strdup(session_password);
+        acc.password = g_strdup(a->session_password);
     }
     status = store_get_str("status_message");
-    if (!core_connect(&acc, store_get_int("show", SHOW_AVAILABLE), status))
+    if (!core_account_connect(i, &acc, store_get_int("show", SHOW_AVAILABLE), status))
         dialog_error(buddy_window(), _("The configured account is not valid."));
     g_free(status);
     store_account_clear(&acc);
+}
+
+/* conectar todas las cuentas activadas */
+void app_connect(void)
+{
+    int i;
+    if (!app_account_n()) {
+        dialog_account(-1, TRUE);
+        return;
+    }
+    for (i = 0; i < core_account_count(); i++)
+        if (core_account_jid(i))
+            app_connect_account(i);
+}
+
+/* una cuenta nueva (todavía sin guardar): devuelve su índice */
+int app_account_new(void)
+{
+    int i = core_account_add(NULL);
+    AppAcct *a = app_acct(i);
+    a->slot = store_account_new_slot();
+    g_clear_pointer(&a->error, g_free);
+    return i;
+}
+
+/* se llama después de guardar la cuenta i en el diálogo */
+void app_account_saved(int i, const char *old_jid)
+{
+    CoreAccount acc;
+    AppAcct *a = app_acct(i);
+    if (!a || !store_load_account_slot(a->slot, &acc, NULL))
+        return;
+    core_account_set_jid(i, acc.jid);
+    if (g_strcmp0(old_jid, acc.jid))
+        buddy_clear_account(i);
+    store_account_clear(&acc);
+    if (core_account_state(i) != CORE_DISCONNECTED) {
+        /* reconectamos con los datos nuevos al terminar la desconexión */
+        a->reconnect_pending = TRUE;
+        core_account_disconnect(i);
+    }
+    buddy_accounts_changed();
+}
+
+void app_account_remove(int i)
+{
+    AppAcct *a = app_acct(i);
+    if (!a || a->slot < 0)
+        return;
+    core_account_disconnect(i);
+    store_remove_account_slot(a->slot);
+    a->slot = -1;
+    app_set_session_password_for(i, NULL);
+    g_clear_pointer(&a->error, g_free);
+    buddy_clear_account(i);
+    chat_close_account(i);
+    groups_forget_account(i);
+    core_account_remove(i);
+    buddy_accounts_changed();
+}
+
+void app_account_set_enabled(int i, gboolean on)
+{
+    AppAcct *a = app_acct(i);
+    if (!a || a->slot < 0)
+        return;
+    store_account_set_enabled(a->slot, on);
+    if (on)
+        app_connect_account(i);
+    else
+        core_account_disconnect(i);
+}
+
+gboolean app_account_enabled(int i)
+{
+    AppAcct *a = app_acct(i);
+    return a && a->slot >= 0 && store_account_enabled(a->slot);
+}
+
+/* las cuentas guardadas, al arrancar */
+static void load_accounts(void)
+{
+    int n, k, *slots = store_account_slots(&n);
+    for (k = 0; k < n; k++) {
+        CoreAccount acc;
+        int i;
+        if (!store_load_account_slot(slots[k], &acc, NULL))
+            continue;
+        /* la primera usa la cuenta 0 que el núcleo ya tiene */
+        i = core_account_jid(0) ? core_account_add(acc.jid) : 0;
+        core_account_set_jid(i, acc.jid);
+        app_acct(i)->slot = slots[k];
+        store_account_clear(&acc);
+    }
+    g_free(slots);
+}
+
+/* texto para la etiqueta de estado: qué cuentas no están conectadas */
+static char *state_text(void)
+{
+    GString *s = g_string_new(NULL);
+    int i, n = app_account_n();
+    for (i = 0; i < core_account_count(); i++) {
+        AppAcct *a = app_acct(i);
+        const char *msg = NULL;
+        if (!core_account_jid(i) || !app_account_enabled(i))
+            continue;
+        if (core_account_state(i) == CORE_CONNECTING)
+            msg = _("Connecting…");
+        else if (core_account_state(i) == CORE_DISCONNECTED)
+            msg = a->error;
+        if (!msg)
+            continue;
+        if (s->len)
+            g_string_append_c(s, '\n');
+        if (n > 1)
+            g_string_append_printf(s, "%s: ", core_account_jid(i));
+        g_string_append(s, msg);
+    }
+    return g_string_free(s, s->len == 0);
 }
 
 /* El ícono: se carga el PNG del tamaño más cercano por debajo (16 a 256,
@@ -181,14 +346,23 @@ static gboolean on_signal(gpointer ud)
 
 static void on_state(CoreState st, const char *error)
 {
+    int i = core_account_current();
+    AppAcct *a = app_acct(i);
+    char *txt;
     if (st == CORE_CONNECTED)
-        buddy_clear(); /* el roster completo llega enseguida */
-    if (st == CORE_DISCONNECTED && core_auth_failed())
-        app_set_session_password(NULL); /* que la pida de nuevo */
-    buddy_state_changed(st, error);
-    if (st == CORE_DISCONNECTED && reconnect_pending) {
-        reconnect_pending = FALSE;
-        app_connect();
+        buddy_clear_account(i); /* el roster completo llega enseguida */
+    if (st == CORE_DISCONNECTED && core_account_auth_failed(i))
+        app_set_session_password_for(i, NULL); /* que la pida de nuevo */
+    if (a) {
+        g_free(a->error);
+        a->error = st == CORE_DISCONNECTED ? g_strdup(error) : NULL;
+    }
+    txt = state_text();
+    buddy_state_changed(core_get_state(), txt);
+    g_free(txt);
+    if (st == CORE_DISCONNECTED && a && a->reconnect_pending) {
+        a->reconnect_pending = FALSE;
+        app_connect_account(i);
     }
 }
 
@@ -294,7 +468,6 @@ int main(int argc, char **argv)
         gtk_dialog_run(GTK_DIALOG(d));
         return 1;
     }
-    refresh_account_jid();
     avatar_init(on_avatar_changed);
     media_init(&argc, &argv);
     files_init();
@@ -329,16 +502,18 @@ int main(int argc, char **argv)
     cb.muc_subject = chat_muc_subject;
     cb.bookmark = groups_bookmark;
     core_init(&cb, debug);
+    apps = g_ptr_array_new();
+    load_accounts();
 
     g_unix_signal_add(SIGTERM, on_signal, NULL);
     g_unix_signal_add(SIGINT, on_signal, NULL);
     buddy_window_create();
     groups_load_local();
-    if (account_jid) {
+    if (app_account_n()) {
         if (store_get_int("show", SHOW_AVAILABLE) != SHOW_OFFLINE)
             app_connect();
     } else {
-        dialog_account(TRUE);
+        dialog_account(-1, TRUE);
     }
 
     gtk_main();
@@ -347,7 +522,5 @@ int main(int argc, char **argv)
     avatar_shutdown();
     media_shutdown();
     store_close();
-    app_set_session_password(NULL);
-    g_free(account_jid);
     return 0;
 }

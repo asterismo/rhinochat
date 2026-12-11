@@ -54,7 +54,7 @@ static void set_contact_line(Profile *p)
     char *m;
     if (!p->jid)
         txt = _("The group does not show their real address");
-    else if (p->jid && !g_strcmp0(p->jid, app_account_jid()))
+    else if (p->jid && app_account_index(p->jid) >= 0)
         txt = _("It's you");
     else if (!sub)
         txt = _("<span foreground=\"#b05000\">Not in your contacts</span>");
@@ -71,7 +71,7 @@ static void set_contact_line(Profile *p)
     g_free(m);
     if (p->btn_add)
         gtk_widget_set_visible(p->btn_add, p->jid && !sub &&
-                               g_strcmp0(p->jid, app_account_jid()));
+                               app_account_index(p->jid) < 0);
 }
 
 static void set_resources(Profile *p)

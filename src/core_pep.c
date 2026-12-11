@@ -200,7 +200,7 @@ static int meta_result(xmpp_stanza_t *st, gpointer data)
     return 0;
 }
 
-void core_fetch_avatar_meta(const char *bare)
+void ci_fetch_avatar_meta(const char *bare)
 {
     if (C.state != CORE_CONNECTED || !bare)
         return;
@@ -229,7 +229,7 @@ static int data_result(xmpp_stanza_t *st, gpointer data)
     return 0;
 }
 
-void core_fetch_avatar_pep(const char *bare, const char *hash)
+void ci_fetch_avatar_pep(const char *bare, const char *hash)
 {
     if (C.state != CORE_CONNECTED || !bare || !hash || !*hash)
         return;
@@ -238,7 +238,7 @@ void core_fetch_avatar_pep(const char *bare, const char *hash)
 }
 
 /* --- vCard --- */
-void core_vcard_free(CoreVCard *v)
+void ci_vcard_free(CoreVCard *v)
 {
     if (!v)
         return;
@@ -300,11 +300,11 @@ static int vcard_result(xmpp_stanza_t *st, gpointer data)
     }
     if (C.cb.vcard)
         C.cb.vcard(r->jid, v);
-    core_vcard_free(v);
+    ci_vcard_free(v);
     return 0;
 }
 
-void core_fetch_vcard(const char *bare)
+void ci_fetch_vcard(const char *bare)
 {
     xmpp_stanza_t *iq;
     gboolean own = !bare || !g_strcmp0(bare, C.own_bare);
@@ -331,7 +331,7 @@ static int version_result(xmpp_stanza_t *st, gpointer data)
     return 0;
 }
 
-void core_fetch_version(const char *full)
+void ci_fetch_version(const char *full)
 {
     xmpp_stanza_t *iq;
     if (C.state != CORE_CONNECTED || !full)

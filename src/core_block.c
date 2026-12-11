@@ -14,6 +14,8 @@
 
 static GHashTable *blocked;   /* jid -> 1 */
 
+void block_register_state(void) { core_state_slot(&blocked, sizeof blocked); }
+
 static void ensure(void)
 {
     if (!blocked)
@@ -132,15 +134,15 @@ static gboolean change(const char *jid, gboolean block)
     return TRUE;
 }
 
-gboolean core_block(const char *jid)   { return change(jid, TRUE); }
-gboolean core_unblock(const char *jid) { return change(jid, FALSE); }
+gboolean ci_block(const char *jid)   { return change(jid, TRUE); }
+gboolean ci_unblock(const char *jid) { return change(jid, FALSE); }
 
-gboolean core_is_blocked(const char *jid)
+gboolean ci_is_blocked(const char *jid)
 {
     return jid && blocked && g_hash_table_contains(blocked, jid);
 }
 
-GList *core_blocked_list(void)
+GList *ci_blocked_list(void)
 {
     GList *l = blocked ? g_hash_table_get_keys(blocked) : NULL;
     return g_list_sort(l, (GCompareFunc)g_strcmp0);

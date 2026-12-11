@@ -18,6 +18,15 @@ void store_close(void);
 gboolean store_load_account(CoreAccount *acc, gboolean *remember_pw);
 void store_save_account(const CoreAccount *acc, gboolean remember_pw);
 void store_account_clear(CoreAccount *acc);
+/* varias cuentas: cada una en su "ranura" del archivo de configuración */
+int *store_account_slots(int *n);          /* g_free */
+int store_account_new_slot(void);
+gboolean store_load_account_slot(int slot, CoreAccount *acc, gboolean *remember_pw);
+void store_save_account_slot(int slot, const CoreAccount *acc, gboolean remember_pw);
+void store_remove_account_slot(int slot);
+gboolean store_account_enabled(int slot);
+void store_account_set_enabled(int slot, gboolean on);
+void store_set_pinned_cert_slot(int slot, const char *sha256);
 void store_set_pinned_cert(const char *sha256);
 
 /* preferencias simples */
@@ -74,12 +83,13 @@ void history_recent(const char *account, int n, RecentFn fn, gpointer ud);
 /* grupos guardados localmente (además de los marcadores del servidor) */
 typedef struct {
     char *room, *nick, *name;
+    char *account;    /* con qué cuenta (NULL: la primera, de antes) */
     gboolean autojoin;
 } StoreRoom;
 GList *store_rooms(void);                 /* lista de StoreRoom*, liberar con store_rooms_free */
 void store_rooms_free(GList *l);
 void store_room_set(const char *room, const char *nick, const char *name,
-                    gboolean autojoin);
+                    gboolean autojoin, const char *account);
 void store_room_remove(const char *room);
 void history_load_last(const char *account, const char *peer, int n,
                        HistoryFn fn, gpointer ud);

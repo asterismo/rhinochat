@@ -27,6 +27,8 @@ static struct {
     gboolean active;
 } M;
 
+void mam_register_state(void) { core_state_slot(&M, sizeof M); }
+
 gboolean mam_active(void)
 {
     return M.active;

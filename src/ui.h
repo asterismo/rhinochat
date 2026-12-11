@@ -25,8 +25,19 @@ const char *app_account_jid(void);
 char *app_default_nick(void);          /* parte local del JID (g_free) */
 GdkPixbuf *app_logo(int size);         /* el ícono: el globo con el rinoceronte chico */
 GdkPixbuf *app_brand_logo(int size);   /* el logo: el rinoceronte grande (nueva referencia) */
-void app_set_session_password(const char *pw);
-void app_account_saved(const char *old_jid);
+/* varias cuentas (índice = el del núcleo) */
+const char *app_account_for(const char *peer);   /* cuenta para hablar con peer */
+int app_account_n(void);                         /* cuántas hay configuradas */
+int app_account_index(const char *jid);
+int app_account_slot(int i);
+const char *app_account_color(int i);
+void app_set_session_password_for(int i, const char *pw);
+void app_connect_account(int i);
+int app_account_new(void);
+void app_account_saved(int i, const char *old_jid);
+void app_account_remove(int i);
+void app_account_set_enabled(int i, gboolean on);
+gboolean app_account_enabled(int i);
 /* devolver al sistema la memoria liberada (al cerrar pestañas, ventanas) */
 void app_trim_memory(void);
 
@@ -40,6 +51,10 @@ void buddy_roster_removed(const char *bare);
 void buddy_presence_changed(const char *bare);
 void buddy_state_changed(CoreState st, const char *error);
 void buddy_clear(void);
+void buddy_clear_account(int i);   /* quita los contactos de esa cuenta */
+void buddy_accounts_changed(void); /* se agregó, quitó o cambió una cuenta */
+/* marca de color de la cuenta de jid (markup, "" con una sola cuenta) */
+char *buddy_account_mark(const char *jid);
 void buddy_avatar_changed(const char *bare);
 void buddy_set_unread(const char *bare, int n);
 int buddy_get_unread(const char *bare);
@@ -47,6 +62,9 @@ int buddy_get_unread(const char *bare);
 void buddy_recent_changed(void);
 /* marca en la barra lateral la conversación que se está viendo */
 void buddy_select(const char *jid);
+void chat_close_account(int i);
+void groups_forget_account(int i);   /* saca de la lista los grupos de esa cuenta */
+void chat_accounts_changed(void);
 /* cambió el roster o la lista de bloqueados */
 void chat_contacts_changed(void);
 void buddy_blocklist_changed(void);
@@ -121,8 +139,13 @@ void chat_muc_notice(const char *room, const char *text);
 void chat_room_info(const char *room, const char *text, gboolean error);
 
 /* ---- ui_dialogs.c ---- */
-void dialog_account(gboolean connect_after);
-void dialog_password(void);
+void dialog_account(int i, gboolean connect_after);   /* i = -1: nueva */
+void dialog_password(int i);
+void dialog_accounts(void);
+void dialog_accounts_refresh(void);
+/* selector de cuenta para los diálogos (NULL si hay una sola) */
+GtkWidget *account_combo_new(int active);
+int account_combo_get(GtkWidget *combo);
 void dialog_add_contact(const char *prefill_jid);
 void dialog_new_message(void);
 void dialog_join_group(const char *prefill_room);

@@ -52,9 +52,11 @@ igual.
 - Si un contacto o un grupo tiene mensajes sin leer, aparece **en negrita**
   con un contador rojo, y la pestaña muestra cuántos hay. Un contacto con
   mensajes sin leer se ve aunque esté desconectado.
-- Abajo, una **búsqueda** filtra contactos y grupos mientras escribís (por
-  nombre o por la parte de la dirección antes de la @; con una @ busca la
-  dirección entera). Enter abre el primero y Esc borra. El mensaje de
+- Abajo, una **búsqueda** encuentra contactos y grupos a la vez mientras
+  escribís: pasa a Recientes, que muestra los grupos y los contactos que
+  coinciden (también los desconectados), y al borrar vuelve a la pestaña
+  que estaba. Busca por nombre o por la parte de la dirección antes de la
+  @ (con una @, la dirección entera). Enter abre el primero y Esc borra. El mensaje de
   estado se cambia desde el último ítem del selector de estado.
 
 **Mensajes**
@@ -158,6 +160,22 @@ igual.
   **Conectados** que no aparecieron antes. Cada fila tiene una vista previa
   ("Vos: …", "carla: …") y la hora o el día; con mensajes sin leer, en
   negrita con su contador.
+
+**Varias cuentas**
+- En **RhinoChat → Cuentas…** se agregan, editan, desactivan y quitan
+  cuentas. Todas se conectan a la vez y sus contactos, grupos y
+  conversaciones se ven mezclados en la barra lateral; con más de una
+  cuenta, un puntito de color al lado del nombre dice de cuál es (y la
+  cabecera de la conversación, desde cuál se escribe).
+- Se contesta siempre con la cuenta por la que llegó el mensaje. Al
+  escribir un mensaje nuevo, agregar un contacto o entrar a un grupo se
+  elige la cuenta.
+- Cada cuenta tiene su historial, sus claves OMEMO, sus grupos y su
+  archivo del servidor. El estado (disponible, ausente…) y el mensaje de
+  estado valen para todas; si alguna no se pudo conectar, abajo dice cuál
+  y por qué.
+- Quitar una cuenta sólo la saca de esta computadora: el historial local y
+  las claves quedan, y vuelven si se la agrega otra vez.
 
 **Desconocidos y bloqueo** (XEP-0191)
 - Si te escribe alguien que no está en tus contactos, arriba de la
@@ -394,7 +412,7 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 
 | Archivo                               | Contenido                       |
 |---------------------------------------|---------------------------------|
-| `~/.config/rhinochat/rhinochat.conf`        | cuenta y preferencias (0600)    |
+| `~/.config/rhinochat/rhinochat.conf`        | cuentas y preferencias (0600)   |
 | `~/.local/share/rhinochat/history.db`    | historial SQLite (0600)         |
 | `~/.local/share/rhinochat/omemo.db`      | claves OMEMO (0600)             |
 | `~/.cache/rhinochat/avatars/`            | avatares (nombre = SHA-1)       |
@@ -417,9 +435,7 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
 
 ## Hoja de ruta
 
-1. **Varias cuentas** conectadas a la vez, con todos los contactos
-   mezclados en la barra lateral (una marca de color por cuenta), y panel
-   de cuentas: crear cuentas desde RhinoChat
+1. **Cuentas:** crear cuentas desde RhinoChat
    (XEP-0077) y elegir con qué cuenta agregar un contacto o un grupo.
    También estados personalizados al estilo ICQ, tu avatar con recorte,
    la edición del perfil y notificaciones del sistema (D-Bus)

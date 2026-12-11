@@ -18,6 +18,8 @@ static struct {
     int asked;           /* consultas disco#info pendientes */
 } U;
 
+void upload_register_state(void) { core_state_slot(&U, sizeof U); }
+
 /* ¿la respuesta disco#info anuncia el servicio de subida? */
 static gboolean is_upload(xmpp_stanza_t *q, gint64 *max)
 {
@@ -106,7 +108,7 @@ void upload_on_disconnected(void)
     U.max = 0;
 }
 
-gint64 core_upload_max(void)
+gint64 ci_upload_max(void)
 {
     if (!U.service)
         return U.asked > 0 ? -2 : -1;
@@ -167,7 +169,7 @@ static int slot_result(xmpp_stanza_t *st, gpointer data)
     return 0;
 }
 
-void core_upload_slot(const char *filename, gint64 size, const char *ctype,
+void ci_upload_slot(const char *filename, gint64 size, const char *ctype,
                       UploadSlotFn fn, gpointer ud)
 {
     xmpp_stanza_t *iq, *rq;
@@ -192,7 +194,7 @@ void core_upload_slot(const char *filename, gint64 size, const char *ctype,
     send_iq(iq, slot_result, r, g_free);
 }
 
-const char *core_send_file(const char *to, const char *url, gboolean groupchat)
+const char *ci_send_file(const char *to, const char *url, gboolean groupchat)
 {
     xmpp_stanza_t *m, *x;
     char *id;

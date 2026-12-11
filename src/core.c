@@ -107,7 +107,7 @@ static void set_state(CoreState st, const char *err)
         C.cb.state_changed(st, err);
 }
 
-const char *core_show_label(PresenceShow s)
+const char *ci_show_label(PresenceShow s)
 {
     switch (s) {
     case SHOW_CHAT:      return _("Free for chat");
@@ -145,7 +145,7 @@ static const char *show_wire(PresenceShow s)
 /* ------------------------------------------------------------------ */
 /* presencia                                                           */
 
-PresenceShow core_best_presence(const char *bare, const char **status)
+PresenceShow ci_best_presence(const char *bare, const char **status)
 {
     GHashTable *res;
     GHashTableIter it;
@@ -202,7 +202,7 @@ static void send_own_presence(void)
     send_release(p);
 }
 
-void core_set_presence(PresenceShow show, const char *status)
+void ci_set_presence(PresenceShow show, const char *status)
 {
     C.show = show;
     g_free(C.status);
@@ -328,7 +328,7 @@ static void request_roster(void)
     send_release(iq);
 }
 
-void core_roster_add(const char *bare, const char *name, const char *group)
+void ci_roster_add(const char *bare, const char *name, const char *group)
 {
     char *id;
     xmpp_stanza_t *iq, *q, *item, *p;
@@ -354,7 +354,7 @@ void core_roster_add(const char *bare, const char *name, const char *group)
     send_release(p);
 }
 
-void core_roster_remove(const char *bare)
+void ci_roster_remove(const char *bare)
 {
     char *id;
     xmpp_stanza_t *iq, *q, *item;
@@ -372,7 +372,7 @@ void core_roster_remove(const char *bare)
     g_free(id);
 }
 
-void core_subscription_answer(const char *bare, gboolean accept)
+void ci_subscription_answer(const char *bare, gboolean accept)
 {
     xmpp_stanza_t *p;
     const char *sub;
@@ -557,7 +557,7 @@ void add_origin_id(xmpp_stanza_t *m, const char *id)
     add_child_release(m, o);
 }
 
-gboolean core_send_retract(const char *to_bare, gboolean groupchat,
+gboolean ci_send_retract(const char *to_bare, gboolean groupchat,
                            const char *target_id)
 {
     xmpp_stanza_t *m, *x;
@@ -584,7 +584,7 @@ gboolean core_send_retract(const char *to_bare, gboolean groupchat,
    lista, para no confirmarle a desconocidos que estamos conectados */
 static gboolean may_confirm(const char *bare)
 {
-    const char *sub = core_subscription(bare);
+    const char *sub = ci_subscription(bare);
     return sub && (!strcmp(sub, "from") || !strcmp(sub, "both") ||
                    !strcmp(sub, "to"));
 }
@@ -769,7 +769,7 @@ static int message_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     return 1;
 }
 
-const char *core_send_message(const char *to_bare, const char *body,
+const char *ci_send_message(const char *to_bare, const char *body,
                               const char *replace_id)
 {
     char *id;
@@ -793,7 +793,7 @@ const char *core_send_message(const char *to_bare, const char *body,
     return C.last_id;
 }
 
-void core_send_displayed(const char *to_bare, const char *id)
+void ci_send_displayed(const char *to_bare, const char *id)
 {
     xmpp_stanza_t *m, *d;
     char *mid;
@@ -867,12 +867,12 @@ void send_iq(xmpp_stanza_t *iq, IqFn fn, gpointer data, GDestroyNotify free_fn)
     send_release(iq);
 }
 
-const char *core_subscription(const char *bare)
+const char *ci_subscription(const char *bare)
 {
     return bare && C.subs ? g_hash_table_lookup(C.subs, bare) : NULL;
 }
 
-GList *core_resources(const char *bare)
+GList *ci_resources(const char *bare)
 {
     GHashTable *res = bare && C.presences
         ? g_hash_table_lookup(C.presences, bare) : NULL;
@@ -886,7 +886,7 @@ GList *core_resources(const char *bare)
     return g_list_sort(out, (GCompareFunc)g_strcmp0);
 }
 
-PresenceShow core_resource_presence(const char *bare, const char *resource,
+PresenceShow ci_resource_presence(const char *bare, const char *resource,
                                     const char **status)
 {
     GHashTable *res = bare && C.presences
@@ -1048,7 +1048,7 @@ static void keepalive_stop(void)
 }
 
 /* la UI puede pedir un chequeo ya (p.ej. volvió la red) */
-void core_check_connection(void)
+void ci_check_connection(void)
 {
     if (C.state == CORE_CONNECTED) {
         send_ping();
@@ -1265,7 +1265,7 @@ static gboolean reconnect_cb(gpointer ud)
     return G_SOURCE_REMOVE;
 }
 
-gboolean core_connect(const CoreAccount *acc, PresenceShow show,
+gboolean ci_connect(const CoreAccount *acc, PresenceShow show,
                       const char *status)
 {
     if (!acc || !acc->jid || !strchr(acc->jid, '@'))
@@ -1293,7 +1293,7 @@ gboolean core_connect(const CoreAccount *acc, PresenceShow show,
     return start_connection();
 }
 
-void core_disconnect(void)
+void ci_disconnect(void)
 {
     C.user_disconnect = TRUE;
     C.want_online = FALSE;
@@ -1312,11 +1312,11 @@ void core_disconnect(void)
     }
 }
 
-CoreState core_get_state(void) { return C.state; }
-gboolean core_auth_failed(void) { return C.auth_failed; }
-const char *core_own_bare(void) { return C.own_bare; }
+CoreState ci_get_state(void) { return C.state; }
+gboolean ci_auth_failed(void) { return C.auth_failed; }
+const char *ci_own_bare(void) { return C.own_bare; }
 
-void core_init(const CoreCallbacks *cb, gboolean debug)
+void ci_init(const CoreCallbacks *cb, gboolean debug)
 {
     memset(&C, 0, sizeof C);
     C.cb = *cb;
@@ -1327,10 +1327,9 @@ void core_init(const CoreCallbacks *cb, gboolean debug)
     C.subs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     C.pending = g_ptr_array_new_with_free_func(iq_req_free);
     muc_init();
-    xmpp_initialize();
 }
 
-void core_shutdown(void)
+void ci_shutdown(void)
 {
     int i;
     memset(&C.cb, 0, sizeof C.cb); /* la UI ya se está destruyendo */
@@ -1339,7 +1338,7 @@ void core_shutdown(void)
     keepalive_stop();
     if (C.conn && C.state != CORE_DISCONNECTED) {
         /* despedida prolija: presencia unavailable y cierre de flujo */
-        core_disconnect();
+        ci_disconnect();
         for (i = 0; i < 10 && C.ctx; i++)
             xmpp_run_once(C.ctx, 20);
     }
@@ -1357,5 +1356,9 @@ void core_shutdown(void)
     muc_free();
     g_free(C.caps_ver);
     memset(&C, 0, sizeof C);
-    xmpp_shutdown();
+}
+
+void core_register_state(void)
+{
+    core_state_slot(&C, sizeof C);
 }

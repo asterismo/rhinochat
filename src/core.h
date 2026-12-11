@@ -140,6 +140,39 @@ typedef struct {
 } CoreCallbacks;
 
 void core_init(const CoreCallbacks *cb, gboolean debug);
+
+/* ---- varias cuentas ----
+   Cada cuenta tiene un índice estable mientras corre el programa (las
+   quitadas quedan libres, con jid NULL). Las funciones de abajo que
+   reciben una dirección trabajan con la cuenta de esa dirección
+   (core_account_for); las que no, con la elegida (core_account_select).
+   Dentro de un callback, core_account_current() es la cuenta que lo
+   produjo. */
+int core_account_add(const char *jid);
+void core_account_set_jid(int i, const char *jid);
+void core_account_remove(int i);
+int core_account_count(void);
+const char *core_account_jid(int i);
+CoreState core_account_state(int i);
+gboolean core_account_auth_failed(int i);
+int core_account_current(void);
+int core_account_selected(void);
+void core_account_select(int i);
+/* la cuenta con la que se habla con jid: la última usada con esa
+   dirección, la que la tiene en el roster o la sala, o la elegida */
+int core_account_for(const char *jid);
+int core_account_lookup(const char *jid);   /* igual, pero -1 si no se sabe */
+int core_account_bound(const char *jid);    /* sólo si se usó o eligió (-1 si no) */
+void core_account_bind(const char *jid, int i);
+/* para código de la UI que usa directamente datos de una cuenta (p.ej.
+   las claves OMEMO): prev = enter(i); …; leave(prev) */
+int core_account_enter(int i);
+void core_account_leave(int prev);
+gboolean core_account_connect(int i, const CoreAccount *acc, PresenceShow show,
+                              const char *status);
+void core_account_disconnect(int i);
+/* estado de la cuenta con la que se habla con jid */
+CoreState core_state_for(const char *jid);
 void core_shutdown(void);
 
 gboolean core_connect(const CoreAccount *acc, PresenceShow show,
@@ -164,7 +197,9 @@ gboolean core_send_retract(const char *to_bare, gboolean groupchat,
 gboolean core_block(const char *jid);
 gboolean core_unblock(const char *jid);
 gboolean core_is_blocked(const char *jid);
-GList *core_blocked_list(void);   /* g_list_free (las cadenas son internas) */
+GList *core_blocked_list(void);
+/* bloquear o desbloquear en todas las cuentas conectadas */
+void core_block_all(const char *jid, gboolean block);   /* g_list_free (las cadenas son internas) */
 const char *core_send_message(const char *to_bare, const char *body,
                               const char *replace_id);
 /* OMEMO (core_omemo.c). core_omemo_send cifra body para los

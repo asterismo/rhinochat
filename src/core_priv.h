@@ -98,6 +98,30 @@ typedef struct {
 
 extern CoreCtx C;
 
+#include "core_ci.h"
+
+/* ---- varias cuentas (core_multi.c) ----
+   El estado de cada módulo del núcleo (C, M, OM, U, O…) es el de la
+   cuenta activa. Al cambiar de cuenta se guarda en la cuenta que se va y
+   se trae el de la que entra. Los timers del núcleo recuerdan la cuenta
+   que los creó. */
+void core_state_slot(void *ptr, gsize size);
+void core_register_state(void);
+void mam_register_state(void);
+void upload_register_state(void);
+void block_register_state(void);
+void omemo_register_state(void);
+void omemo_store_register_state(void);
+CoreCtx *core_ctx_of(int i);      /* estado (guardado o activo) de la cuenta i */
+guint core_timeout_add(guint ms, GSourceFunc fn, gpointer data);
+guint core_timeout_add_seconds(guint s, GSourceFunc fn, gpointer data);
+guint core_idle_add(GSourceFunc fn, gpointer data);
+#ifndef CORE_MULTI_IMPL
+#define g_timeout_add core_timeout_add
+#define g_timeout_add_seconds core_timeout_add_seconds
+#define g_idle_add core_idle_add
+#endif
+
 /* utilidades (core.c) */
 char *bare_of(const char *jid);
 const char *resource_of(const char *jid);

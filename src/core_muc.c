@@ -88,7 +88,7 @@ static void send_join(MucRoom *r)
     g_free(to);
 }
 
-void core_muc_join(const char *room, const char *nick, const char *password)
+void ci_muc_join(const char *room, const char *nick, const char *password)
 {
     MucRoom *r;
     char *key;
@@ -142,7 +142,7 @@ static void room_left(MucRoom *r, const char *why)
         C.cb.muc_state(r->room, FALSE, why);
 }
 
-void core_muc_leave(const char *room)
+void ci_muc_leave(const char *room)
 {
     MucRoom *r = room_get(room);
     if (!r)
@@ -159,16 +159,16 @@ void core_muc_leave(const char *room)
     room_left(r, NULL);
 }
 
-void core_muc_forget(const char *room)
+void ci_muc_forget(const char *room)
 {
     MucRoom *r = room_get(room);
     if (!r)
         return;
-    core_muc_leave(room);
+    ci_muc_leave(room);
     g_hash_table_remove(C.rooms, r->room);
 }
 
-const char *core_muc_send(const char *room, const char *body,
+const char *ci_muc_send(const char *room, const char *body,
                           const char *replace_id)
 {
     MucRoom *r = room_get(room);
@@ -191,33 +191,33 @@ const char *core_muc_send(const char *room, const char *body,
     return C.last_id;
 }
 
-gboolean core_muc_joined(const char *room)
+gboolean ci_muc_joined(const char *room)
 {
     MucRoom *r = room_get(room);
     return r && r->joined;
 }
 
-gboolean core_is_room(const char *bare) { return room_get(bare) != NULL; }
+gboolean ci_is_room(const char *bare) { return room_get(bare) != NULL; }
 
-const char *core_muc_nick(const char *room)
+const char *ci_muc_nick(const char *room)
 {
     MucRoom *r = room_get(room);
     return r ? r->nick : NULL;
 }
 
-const char *core_muc_subject(const char *room)
+const char *ci_muc_subject(const char *room)
 {
     MucRoom *r = room_get(room);
     return r ? r->subject : NULL;
 }
 
-int core_muc_count(const char *room)
+int ci_muc_count(const char *room)
 {
     MucRoom *r = room_get(room);
     return r ? (int)g_hash_table_size(r->occ) : 0;
 }
 
-void core_muc_foreach(const char *room, MucOccFn fn, gpointer ud)
+void ci_muc_foreach(const char *room, MucOccFn fn, gpointer ud)
 {
     MucRoom *r = room_get(room);
     GHashTableIter it;
@@ -231,7 +231,7 @@ void core_muc_foreach(const char *room, MucOccFn fn, gpointer ud)
     }
 }
 
-const char *core_muc_real_jid(const char *room, const char *nick)
+const char *ci_muc_real_jid(const char *room, const char *nick)
 {
     MucRoom *r = room_get(room);
     Occupant *o = r && nick ? g_hash_table_lookup(r->occ, nick) : NULL;
@@ -250,7 +250,7 @@ static void members_got(const char *room, const char *affil, char **jids,
         g_hash_table_add(r->members, bare_of(jids[i]));
 }
 
-char **core_muc_real_jids(const char *room)
+char **ci_muc_real_jids(const char *room)
 {
     MucRoom *r = room_get(room);
     GHashTableIter it;
@@ -298,28 +298,28 @@ static Occupant *occ_get(MucRoom *r, const char *nick)
     return r && nick ? g_hash_table_lookup(r->occ, nick) : NULL;
 }
 
-const char *core_muc_role(const char *room, const char *nick)
+const char *ci_muc_role(const char *room, const char *nick)
 {
     Occupant *o = occ_get(room_get(room), nick);
     return o && o->role ? o->role : "none";
 }
 
-const char *core_muc_affil(const char *room, const char *nick)
+const char *ci_muc_affil(const char *room, const char *nick)
 {
     Occupant *o = occ_get(room_get(room), nick);
     return o && o->affil ? o->affil : "none";
 }
 
-const char *core_muc_own_role(const char *room)
+const char *ci_muc_own_role(const char *room)
 {
     MucRoom *r = room_get(room);
-    return r && r->joined ? core_muc_role(room, r->nick) : "none";
+    return r && r->joined ? ci_muc_role(room, r->nick) : "none";
 }
 
-const char *core_muc_own_affil(const char *room)
+const char *ci_muc_own_affil(const char *room)
 {
     MucRoom *r = room_get(room);
-    return r && r->joined ? core_muc_affil(room, r->nick) : "none";
+    return r && r->joined ? ci_muc_affil(room, r->nick) : "none";
 }
 
 typedef struct {
@@ -390,7 +390,7 @@ static AdminReq *admin_req(const char *room, MucAdminFn fn, gpointer ud)
     return a;
 }
 
-void core_muc_set_role(const char *room, const char *nick, const char *role,
+void ci_muc_set_role(const char *room, const char *nick, const char *role,
                        const char *reason, MucAdminFn fn, gpointer ud)
 {
     xmpp_stanza_t *item = el("item", NULL);
@@ -402,7 +402,7 @@ void core_muc_set_role(const char *room, const char *nick, const char *role,
              admin_req(room, fn, ud));
 }
 
-void core_muc_set_affil(const char *room, const char *jid, const char *affil,
+void ci_muc_set_affil(const char *room, const char *jid, const char *affil,
                         const char *reason, MucAdminFn fn, gpointer ud)
 {
     xmpp_stanza_t *item = el("item", NULL);
@@ -444,7 +444,7 @@ static int list_result(xmpp_stanza_t *st, gpointer data)
     return 0;
 }
 
-void core_muc_get_list(const char *room, const char *affil, MucListFn fn,
+void ci_muc_get_list(const char *room, const char *affil, MucListFn fn,
                        gpointer ud)
 {
     xmpp_stanza_t *item = el("item", NULL);
@@ -455,7 +455,7 @@ void core_muc_get_list(const char *room, const char *affil, MucListFn fn,
     admin_iq(room, item, NS_MUC_ADMIN, "get", list_result, a);
 }
 
-void core_muc_set_subject(const char *room, const char *subject)
+void ci_muc_set_subject(const char *room, const char *subject)
 {
     MucRoom *r = room_get(room);
     xmpp_stanza_t *m;
@@ -469,7 +469,7 @@ void core_muc_set_subject(const char *room, const char *subject)
     g_free(id);
 }
 
-void core_muc_destroy(const char *room, const char *reason, MucAdminFn fn,
+void ci_muc_destroy(const char *room, const char *reason, MucAdminFn fn,
                       gpointer ud)
 {
     xmpp_stanza_t *d = el("destroy", NULL);
@@ -646,7 +646,7 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
            cifra con OMEMO (si el grupo deja ver la lista) */
         g_hash_table_remove_all(r->members);
         for (i = 0; i < 3; i++)
-            core_muc_get_list(r->room, affs[i], members_got, NULL);
+            ci_muc_get_list(r->room, affs[i], members_got, NULL);
         if (C.cb.muc_state)
             C.cb.muc_state(r->room, TRUE, NULL);
     }
@@ -697,7 +697,7 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
             if (encx && body) {
                 /* OMEMO en grupo: se descifra con el JID real del autor */
                 const char *own_plain = core_omemo_sent_plain(xmpp_stanza_get_id(st));
-                const char *real = core_muc_real_jid(r->room, nick);
+                const char *real = ci_muc_real_jid(r->room, nick);
                 char *plain = NULL, *err = NULL;
                 gboolean own = r->nick && !strcmp(nick, r->nick);
                 xmpp_free(C.ctx, body);
@@ -819,7 +819,7 @@ static xmpp_stanza_t *field(const char *var, const char *val, gboolean hidden)
     return f;
 }
 
-void core_bookmark_set(const char *room, const char *name, const char *nick,
+void ci_bookmark_set(const char *room, const char *name, const char *nick,
                        gboolean autojoin)
 {
     xmpp_stanza_t *iq, *ps, *pub, *item, *conf, *opts, *x;
@@ -857,7 +857,7 @@ void core_bookmark_set(const char *room, const char *name, const char *nick,
     send_iq(iq, NULL, NULL, NULL);
 }
 
-void core_bookmark_remove(const char *room)
+void ci_bookmark_remove(const char *room)
 {
     xmpp_stanza_t *iq, *ps, *ret, *item;
     if (C.state != CORE_CONNECTED || !room)

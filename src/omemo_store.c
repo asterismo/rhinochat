@@ -27,6 +27,11 @@ static struct {
     signal_protocol_store_context *sctx;
 } O;
 
+/* una por cuenta: el núcleo la cambia junto con la cuenta activa */
+void omemo_store_register_state(void);
+extern void core_state_slot(void *ptr, gsize size);
+void omemo_store_register_state(void) { core_state_slot(&O, sizeof O); }
+
 /* ------------------------------------------------------------------ */
 /* criptografía (OpenSSL)                                              */
 

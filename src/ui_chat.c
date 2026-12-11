@@ -151,9 +151,20 @@ static void update_header(Conv *c)
 {
     char *esc = g_markup_escape_text(conv_name(c), -1);
     char *jid = g_markup_escape_text(c->bare, -1);
-    char *m = g_strdup_printf("<span size=\"large\" weight=\"bold\">%s</span>  "
-                              "<span foreground=\"#808080\">%s</span>", esc, jid);
-    char *st;
+    char *m, *st, *via = NULL;
+    /* con varias cuentas: desde cuál se habla */
+    if (app_account_n() > 1) {
+        int a = core_account_for(c->bare);
+        char *aj = g_markup_escape_text(core_account_jid(a) ? core_account_jid(a) : "", -1);
+        via = g_strdup_printf("  <span foreground=\"%s\">\342\227\217</span> "
+                              "<span foreground=\"#808080\" size=\"small\">%s</span>",
+                              app_account_color(a), aj);
+        g_free(aj);
+    }
+    m = g_strdup_printf("<span size=\"large\" weight=\"bold\">%s</span>  "
+                        "<span foreground=\"#808080\">%s</span>%s", esc, jid,
+                        via ? via : "");
+    g_free(via);
     GdkPixbuf *head, *tab;
     gtk_label_set_markup(GTK_LABEL(c->head_name), m);
 
@@ -201,7 +212,7 @@ static void send_displayed(Conv *c)
 {
     if (!c || c->room || !c->last_markable)
         return;
-    if (core_get_state() != CORE_CONNECTED)
+    if (core_state_for(c->bare) != CORE_CONNECTED)
         return; /* queda pendiente para cuando volvamos a mirar */
     core_send_displayed(c->bare, c->last_markable);
     g_free(c->last_markable);
@@ -266,7 +277,7 @@ static void show_msg_full(Conv *c, gboolean outgoing, gint64 ts, const char *nic
         m.name = nick;
         m.show_name = TRUE;
     } else {
-        key = g_strdup(outgoing ? app_account_jid() : c->bare);
+        key = g_strdup(outgoing ? app_account_for(c->bare) : c->bare);
         m.name = outgoing ? "" : buddy_display_name(c->bare);
     }
     /* adjuntos: se bajan solos en grupos y de contactos; de desconocidos
@@ -415,14 +426,14 @@ static void on_act_retract(GtkMenuItem *mi, gpointer ud)
                "support it (Conversations, Gajim, Dino and others). Apps that don't "
                "will keep showing it."), _("_Delete for Everyone")))
         return;
-    if (core_get_state() != CORE_CONNECTED) {
+    if (core_state_for(c->bare) != CORE_CONNECTED) {
         msgview_info(c->mv, _("No connection: the message was not deleted."), MSG_ERROR);
         return;
     }
     nick = ref_nick(c, a->ref);
     if (c->room) {
         /* en grupos se nombra con el id que le dio la sala */
-        target = history_stanza_id(app_account_jid(), c->bare, id);
+        target = history_stanza_id(app_account_for(c->bare), c->bare, id);
         if (!target || !*target || !g_strcmp0(target, id)) {
             g_free(target);
             target = g_strdup(id);
@@ -432,7 +443,7 @@ static void on_act_retract(GtkMenuItem *mi, gpointer ud)
     if (!core_send_retract(c->bare, c->room, target)) {
         msgview_info(c->mv, _("The message could not be deleted."), MSG_ERROR);
     } else {
-        done = history_retract(app_account_jid(), c->bare, nick, TRUE, id, FALSE);
+        done = history_retract(app_account_for(c->bare), c->bare, nick, TRUE, id, FALSE);
         g_free(done);
         msgview_retract(c->mv, a->ref);
         if (!g_strcmp0(id, c->last_out_id)) {
@@ -456,7 +467,7 @@ static void on_act_delete_local(GtkMenuItem *mi, gpointer ud)
                      "people keep it."), GTK_STOCK_DELETE))
         return;
     nick = ref_nick(c, a->ref);
-    history_delete(app_account_jid(), c->bare, a->outgoing ? (c->room ? nick : NULL) : nick,
+    history_delete(app_account_for(c->bare), c->bare, a->outgoing ? (c->room ? nick : NULL) : nick,
                    a->outgoing, ref_id(a->ref));
     msgview_remove(c->mv, a->ref);
     buddy_recent_changed();
@@ -531,7 +542,7 @@ static void sent_ok(Conv *c, const char *id, const char *orig,
     char *mid = g_strdup(id);
     if (orig) {
         char *r1 = msg_ref(c, TRUE, NULL, orig), *r2 = msg_ref(c, TRUE, NULL, mid);
-        history_correct(app_account_jid(), c->bare, NULL, TRUE, orig, text);
+        history_correct(app_account_for(c->bare), c->bare, NULL, TRUE, orig, text);
         msgview_correct(c->mv, r1, r2, text);
         if (!g_strcmp0(orig, c->last_out_id))
             remember_out(c, orig, text);
@@ -539,7 +550,7 @@ static void sent_ok(Conv *c, const char *id, const char *orig,
         g_free(r2);
     } else {
         gint64 now = g_get_real_time() / G_USEC_PER_SEC;
-        history_add_enc(app_account_jid(), c->bare, NULL, TRUE, now, text,
+        history_add_enc(app_account_for(c->bare), c->bare, NULL, TRUE, now, text,
                         mid, mid, enc);
         show_msg(c, TRUE, now, NULL, text, FALSE, FALSE, mid, 0, FALSE, enc);
         remember_out(c, mid, text);
@@ -732,7 +743,7 @@ static void send_current(Conv *c)
         g_free(text);
         return;
     }
-    if (core_get_state() != CORE_CONNECTED) {
+    if (core_state_for(c->bare) != CORE_CONNECTED) {
         msgview_info(c->mv, _("No connection: the message was not sent."), MSG_ERROR);
         g_free(text);
         return;
@@ -776,6 +787,36 @@ static void send_current(Conv *c)
     }
     msgview_scroll_end(c->mv);
     g_free(text);
+}
+
+/* cambiaron las cuentas: la cabecera dice desde cuál se habla */
+void chat_accounts_changed(void)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    if (!W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        update_header(v);
+}
+
+/* se quitó una cuenta: cerrar sus conversaciones */
+void chat_close_account(int i)
+{
+    GHashTableIter hi;
+    gpointer k, v;
+    GPtrArray *gone = g_ptr_array_new_with_free_func(g_free);
+    guint n;
+    if (!W.convs)
+        return;
+    g_hash_table_iter_init(&hi, W.convs);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        if (core_account_lookup(k) == i)
+            g_ptr_array_add(gone, g_strdup(k));
+    for (n = 0; n < gone->len; n++)
+        chat_close(gone->pdata[n]);
+    g_ptr_array_free(gone, TRUE);
 }
 
 void chat_close(const char *bare)
@@ -981,7 +1022,7 @@ static void conv_wake(Conv *c)
     if (!msgview_asleep(c->mv))
         return;
     msgview_wake(c->mv);
-    history_load_last(app_account_jid(), c->bare, 50, history_cb, c);
+    history_load_last(app_account_for(c->bare), c->bare, 50, history_cb, c);
     msgview_scroll_end(c->mv);
 }
 
@@ -1181,7 +1222,7 @@ static void upload_done(const char *url, const char *path, const char *error,
     if (c && !u->room) {
         gint64 now = g_get_real_time() / G_USEC_PER_SEC;
         char *mid = g_strdup(id);
-        history_add(app_account_jid(), u->bare, NULL, TRUE, now, u->get_url,
+        history_add(app_account_for(u->bare), u->bare, NULL, TRUE, now, u->get_url,
                     mid, mid);
         show_msg(c, TRUE, now, NULL, u->get_url, FALSE, FALSE, mid, 0, FALSE,
                  CORE_ENC_NONE);
@@ -1228,11 +1269,15 @@ static void on_upload_cancel(GtkButton *b, gpointer row)
 static void send_file(Conv *c, const char *path)
 {
     GStatBuf st;
-    gint64 max = core_upload_max();
+    gint64 max;
     char *name = g_path_get_basename(path), *t, *sz, *ct;
     Upload *u;
     GtkWidget *cancel;
     GWeakRef *wr;
+
+    /* el servicio de subida es el del servidor de la cuenta del chat */
+    core_account_select(core_account_for(c->bare));
+    max = core_upload_max();
 
     if (g_stat(path, &st) != 0 || !S_ISREG(st.st_mode)) {
         t = g_strdup_printf(_("%s is not a file that can be sent"), name);
@@ -1240,8 +1285,8 @@ static void send_file(Conv *c, const char *path)
         g_free(t); g_free(name);
         return;
     }
-    if (core_get_state() != CORE_CONNECTED || max == -1 || max == -2) {
-        msgview_info(c->mv, core_get_state() != CORE_CONNECTED
+    if (core_state_for(c->bare) != CORE_CONNECTED || max == -1 || max == -2) {
+        msgview_info(c->mv, core_state_for(c->bare) != CORE_CONNECTED
             ? _("No connection: the file was not sent.")
             : max == -2 ? _("The server is still being queried; try again in a few seconds.")
                         : _("Your server does not allow file uploads (it "
@@ -1315,6 +1360,7 @@ static void send_file(Conv *c, const char *path)
 
     wr = g_new0(GWeakRef, 1);
     g_weak_ref_init(wr, u->row);
+    core_account_select(core_account_for(u->bare));
     core_upload_slot(u->name, u->size, u->ctype, slot_got, wr);
 }
 
@@ -1892,7 +1938,7 @@ static Conv *conv_new(const char *bare)
         c->joined_shown = core_muc_joined(bare);
     }
     c->last_seen = g_get_monotonic_time() / G_USEC_PER_SEC;
-    history_load_last(app_account_jid(), bare, 50, history_cb, c);
+    history_load_last(app_account_for(bare), bare, 50, history_cb, c);
     omemo_initial(c);
     c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));
     g_hash_table_remove(W.closed_unread, bare);
@@ -1942,7 +1988,7 @@ static void update_who_bar(Conv *c)
     gtk_widget_set_visible(c->who_block, !blocked);
     gtk_widget_set_visible(c->who_ignore, !blocked);
     gtk_widget_set_visible(c->who_unblock, blocked);
-    gtk_widget_set_sensitive(c->who_bar, core_get_state() == CORE_CONNECTED || !blocked);
+    gtk_widget_set_sensitive(c->who_bar, core_state_for(c->bare) == CORE_CONNECTED || !blocked);
     gtk_widget_show(c->who_bar);
 }
 
@@ -1957,11 +2003,11 @@ static void on_who_response(GtkInfoBar *bar, int resp, gpointer ud)
         dialog_add_contact(c->bare);
         break;
     case WHO_BLOCK:
-        if (core_get_state() == CORE_CONNECTED)
+        if (core_state_for(c->bare) == CORE_CONNECTED)
             core_block(c->bare);
         break;
     case WHO_UNBLOCK:
-        if (core_get_state() == CORE_CONNECTED)
+        if (core_state_for(c->bare) == CORE_CONNECTED)
             core_unblock(c->bare);
         break;
     case WHO_IGNORE: {
@@ -2128,7 +2174,7 @@ void chat_mam_done(gboolean ok, int count)
             if (c && !c->room) {
                 msgview_sleep(c->mv);
                 msgview_wake(c->mv);
-                history_load_last(app_account_jid(), c->bare, 50, history_cb, c);
+                history_load_last(app_account_for(c->bare), c->bare, 50, history_cb, c);
                 msgview_scroll_end(c->mv);
             }
         }
@@ -2142,6 +2188,9 @@ void chat_incoming(const CoreMsg *m)
     Conv *c;
     gboolean existed;
     const char *acc = app_account_jid();
+    /* se contesta con la cuenta por la que llegó */
+    if (!m->archived || core_account_lookup(m->peer) < 0)
+        core_account_bind(m->peer, core_account_current());
 
     if (m->archived && !m->replace_id) {
         /* del archivo: al historial, sin abrir pestañas ni avisar */

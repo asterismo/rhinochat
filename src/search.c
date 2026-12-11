@@ -258,7 +258,18 @@ static void do_search(void)
                            *trim ? _("Type at least two letters.") : "");
         return;
     }
-    n = history_search(app_account_jid(), scope_peer(), trim, LIMIT, add_hit, NULL);
+    if (scope_peer())
+        n = history_search(app_account_for(scope_peer()), scope_peer(), trim, LIMIT,
+                           add_hit, NULL);
+    else {
+        /* en todas: las de cada cuenta */
+        int a;
+        n = 0;
+        for (a = 0; a < core_account_count(); a++)
+            if (core_account_jid(a))
+                n = MAX(n, history_search(core_account_jid(a), NULL, trim, LIMIT,
+                                          add_hit, NULL));
+    }
     if (n == 0)
         gtk_label_set_text(GTK_LABEL(S.status), _("No messages found."));
     else if (n >= LIMIT) {
@@ -339,7 +350,7 @@ static void ctx_row(const HistoryRow *r, gpointer ud)
         m.name = r->sender;
         m.show_name = TRUE;
     } else {
-        key = g_strdup(r->outgoing ? app_account_jid() : c->peer);
+        key = g_strdup(r->outgoing ? app_account_for(c->peer) : c->peer);
         m.name = r->outgoing ? "" : buddy_display_name(c->peer);
     }
     m.key = key;
@@ -372,7 +383,7 @@ static void on_select(GtkTreeSelection *sel, gpointer ud)
     msgview_set_highlight(S.mv, S.query);
     gtk_box_pack_start(GTK_BOX(S.ctx_box), S.ctx_view, TRUE, TRUE, 0);
     gtk_widget_show_all(S.ctx_view);
-    history_load_around(app_account_jid(), peer, id, CONTEXT, ctx_row, &c);
+    history_load_around(app_account_for(peer), peer, id, CONTEXT, ctx_row, &c);
     msgview_scroll_to_mark(S.mv);
     {
         char *t = g_markup_printf_escaped("<b>%s</b>  <span foreground=\"#777777\">%s</span>",

@@ -39,6 +39,8 @@ static struct {
     gboolean published;
 } OM;
 
+void omemo_register_state(void) { core_state_slot(&OM, sizeof OM); }
+
 /* ------------------------------------------------------------------ */
 /* utilidades                                                          */
 
@@ -741,7 +743,7 @@ static gboolean send_timeout(gpointer p)
     return FALSE;
 }
 
-void core_omemo_send(const char *to, const char **jids, const char *body,
+void ci_omemo_send(const char *to, const char **jids, const char *body,
                      gboolean groupchat, const char *replace_id,
                      OmemoSentFn fn, gpointer ud)
 {
@@ -912,13 +914,13 @@ char *omemo_decrypt(xmpp_stanza_t *encx, const char *sender, int *enc, char **er
 /* ------------------------------------------------------------------ */
 /* consultas para la interfaz                                          */
 
-gboolean core_omemo_ready(void)
+gboolean ci_omemo_ready(void)
 {
     return omemo_store_ready() && C.state == CORE_CONNECTED;
 }
 
 /* ¿el contacto tiene OMEMO? (pide la lista si no se sabe) */
-gboolean core_omemo_supported(const char *jid)
+gboolean ci_omemo_supported(const char *jid)
 {
     GArray *d;
     gboolean r;
@@ -933,7 +935,7 @@ gboolean core_omemo_supported(const char *jid)
     return r;
 }
 
-void core_omemo_refresh(const char *jid)
+void ci_omemo_refresh(const char *jid)
 {
     if (C.state == CORE_CONNECTED && omemo_store_ready() && jid) {
         fetch_devices(jid, NULL);
@@ -944,11 +946,11 @@ void core_omemo_refresh(const char *jid)
 
 /* arma sesiones con los dispositivos que falten (para ver sus huellas
    antes de escribirles) */
-void core_omemo_build_sessions(const char *jid)
+void ci_omemo_build_sessions(const char *jid)
 {
     GArray *devs;
     guint i;
-    if (!core_omemo_ready() || !jid)
+    if (!ci_omemo_ready() || !jid)
         return;
     devs = omemo_devices_get(jid);
     for (i = 0; i < devs->len; i++) {

@@ -44,6 +44,7 @@ enum { R_ICON, R_MARKUP, R_JID, R_TIME, R_NCOLS };
 typedef struct {
     char *bare, *name, *group, *sub;
     int unread;
+    int acct;            /* cuenta que lo tiene en el roster */
     GtkTreeIter iter;
 } Contact;
 
@@ -76,6 +77,7 @@ static struct {
     GtkTreeModel *rfilter;  /* grupos filtrados por la búsqueda */
     char *search;           /* texto de búsqueda (casefold) o NULL */
     int combo_last;         /* para volver tras "Mensaje de estado…" */
+    int tab_before_search;  /* pestaña que estaba antes de buscar */
     gboolean show_offline;
     gboolean updating;
 } B;
@@ -163,16 +165,27 @@ const char *buddy_display_name(const char *bare)
 }
 
 /* nombre + contador; en negrita si hay mensajes sin leer */
-static char *name_markup(const char *name, int unread)
+/* con varias cuentas, un puntito del color de la cuenta antes del nombre */
+char *buddy_account_mark(const char *jid)
+{
+    if (app_account_n() < 2)
+        return g_strdup("");
+    return g_strdup_printf("<span foreground=\"%s\">\342\227\217</span> ",
+                           app_account_color(core_account_for(jid)));
+}
+
+static char *name_markup_j(const char *jid, const char *name, int unread)
 {
     char *esc = g_markup_escape_text(name, -1), *r;
+    char *mark = buddy_account_mark(jid);
     if (unread > 0)
-        r = g_strdup_printf("<b>%s</b>  <span background=\"#d9342b\" "
+        r = g_strdup_printf("%s<b>%s</b>  <span background=\"#d9342b\" "
                             "foreground=\"white\" weight=\"bold\"> %d </span>",
-                            esc, unread);
+                            mark, esc, unread);
     else
-        r = g_strdup(esc);
+        r = g_strdup_printf("%s%s", mark, esc);
     g_free(esc);
+    g_free(mark);
     return r;
 }
 
@@ -226,7 +239,7 @@ static void update_row(Contact *c)
     const char *status = NULL;
     PresenceShow show = core_best_presence(c->bare, &status);
     const char *dname = buddy_display_name(c->bare);
-    char *name = name_markup(dname, c->unread);
+    char *name = name_markup_j(c->bare, dname, c->unread);
     char *second = NULL, *markup, *sortname;
     GdkPixbuf *pb;
 
@@ -331,6 +344,8 @@ void buddy_roster_item(const char *bare, const char *name,
     c->name = g_strdup(name);
     g_free(c->sub);
     c->sub = g_strdup(sub);
+    c->acct = core_account_current();
+    core_account_bind(bare, c->acct);
     update_row(c);
     refilter();
     chat_presence_changed(bare);
@@ -379,6 +394,49 @@ void buddy_clear(void)
     g_hash_table_remove_all(B.contacts);
     g_hash_table_remove_all(B.groups);
     gtk_tree_store_clear(B.store);
+}
+
+/* al (re)conectar una cuenta se borran sólo sus contactos: el roster
+   completo llega enseguida */
+void buddy_clear_account(int i)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    GPtrArray *gone = g_ptr_array_new_with_free_func(g_free);
+    guint n;
+    g_hash_table_iter_init(&it, B.contacts);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        if (((Contact *)v)->acct == i)
+            g_ptr_array_add(gone, g_strdup(k));
+    for (n = 0; n < gone->len; n++) {
+        Contact *c = g_hash_table_lookup(B.contacts, gone->pdata[n]);
+        char *grp = g_strdup(c->group);
+        gtk_tree_store_remove(B.store, &c->iter);
+        g_hash_table_remove(B.contacts, gone->pdata[n]);
+        drop_group_if_empty(grp);
+        g_free(grp);
+    }
+    g_ptr_array_free(gone, TRUE);
+    if (n)
+        buddy_recent_changed();
+}
+
+/* se agregó, quitó o cambió una cuenta: las marcas de color cambian */
+void buddy_accounts_changed(void)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    if (!B.contacts)
+        return;
+    g_hash_table_iter_init(&it, B.contacts);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        update_row(v);
+    g_hash_table_iter_init(&it, B.rooms);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        groups_update(k);
+    buddy_recent_changed();
+    dialog_accounts_refresh();
+    chat_accounts_changed();
 }
 
 /* ------------------------------------------------------------------ */
@@ -448,7 +506,7 @@ void groups_update(const char *room)
     GdkPixbuf *pb;
     if (!r)
         return;
-    name = name_markup(groups_name(room), r->unread);
+    name = name_markup_j(room, groups_name(room), r->unread);
     second = room_second(room);
     markup = g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
                              name, second);
@@ -481,8 +539,29 @@ void groups_add(const char *room, const char *name, const char *nick,
     }
     r->autojoin = autojoin;
     if (save)
-        store_room_set(room, r->nick, r->name, autojoin);
+        store_room_set(room, r->nick, r->name, autojoin, app_account_for(room));
     groups_update(room);
+}
+
+/* se quitó una cuenta: sus grupos salen de la lista (quedan guardados
+   con la cuenta, por si se vuelve a agregar) */
+void groups_forget_account(int i)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    GPtrArray *gone = g_ptr_array_new_with_free_func(g_free);
+    guint n;
+    g_hash_table_iter_init(&it, B.rooms);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        if (core_account_lookup(k) == i)
+            g_ptr_array_add(gone, g_strdup(k));
+    for (n = 0; n < gone->len; n++) {
+        Room *r = g_hash_table_lookup(B.rooms, gone->pdata[n]);
+        gtk_list_store_remove(B.rstore, &r->iter);
+        g_hash_table_remove(B.rooms, gone->pdata[n]);
+    }
+    g_ptr_array_free(gone, TRUE);
+    update_tab_labels();
 }
 
 void groups_forget(const char *room)
@@ -513,6 +592,8 @@ void groups_bookmark(const char *room, const char *name, const char *nick,
         }
         return;
     }
+    /* el marcador es de la cuenta que lo trajo */
+    core_account_bind(room, core_account_current());
     groups_add(room, name, nick, autojoin, TRUE);
     if (autojoin && !core_muc_joined(room)) {
         Room *r = g_hash_table_lookup(B.rooms, room);
@@ -530,6 +611,11 @@ void groups_load_local(void)
     char *def = app_default_nick();
     for (l = rooms; l; l = l->next) {
         StoreRoom *sr = l->data;
+        /* de antes de las varias cuentas: de la primera */
+        int i = sr->account ? app_account_index(sr->account) : 0;
+        if (i < 0 || !core_account_jid(i))
+            continue;   /* de una cuenta que se quitó */
+        core_account_bind(sr->room, i);
         groups_add(sr->room, sr->name, sr->nick, sr->autojoin, FALSE);
         if (sr->autojoin)
             core_muc_join(sr->room, sr->nick ? sr->nick : def, NULL);
@@ -639,6 +725,12 @@ static void recent_item_free(gpointer p)
     g_free(r);
 }
 
+static int recent_newest(gconstpointer a, gconstpointer b)
+{
+    const RecentItem *x = *(RecentItem * const *)a, *y = *(RecentItem * const *)b;
+    return x->ts < y->ts ? 1 : x->ts > y->ts ? -1 : 0;
+}
+
 static void recent_collect(const char *peer, gint64 ts, const char *sender,
                            gboolean outgoing, const char *body, gpointer ud)
 {
@@ -685,7 +777,7 @@ static void recent_row(RecentItem *ri)
     gboolean outgoing = ri->outgoing, room = groups_has(peer);
     int unread = GPOINTER_TO_INT(g_hash_table_lookup(B.unread, peer));
     const char *dname = buddy_display_name(peer);
-    char *name = name_markup(dname, unread), *one, *nl, *who, *esc;
+    char *name = name_markup_j(peer, dname, unread), *one, *nl, *who, *esc;
     char *tm = recent_time(ri->ts), *tmk;
     GdkPixbuf *pb;
 
@@ -781,8 +873,37 @@ static gboolean recent_refresh(gpointer ud)
     va = gtk_tree_view_get_vadjustment(GTK_TREE_VIEW(B.ctree));
     vpos = gtk_adjustment_get_value(va);
     gtk_list_store_clear(B.cstore);
-    if (app_account_jid())
-        history_recent(app_account_jid(), RECENT_MAX, recent_collect, items);
+    {
+        /* de todas las cuentas, mezclado por fecha; cada conversación con la
+           cuenta con que se habló */
+        int a;
+        for (a = 0; a < core_account_count(); a++) {
+            guint from = items->len, j;
+            if (!core_account_jid(a))
+                continue;
+            history_recent(core_account_jid(a), RECENT_MAX, recent_collect, items);
+            for (j = from; j < items->len; j++) {
+                RecentItem *ri = items->pdata[j];
+                if (core_account_bound(ri->peer) < 0)
+                    core_account_bind(ri->peer, a);
+            }
+        }
+        g_ptr_array_sort(items, recent_newest);
+        /* la misma dirección en dos cuentas: queda la más reciente */
+        {
+            GHashTable *dup = g_hash_table_new(g_str_hash, g_str_equal);
+            for (i = 0; i < items->len; ) {
+                RecentItem *ri = items->pdata[i];
+                if (!g_hash_table_add(dup, ri->peer))
+                    g_ptr_array_remove_index(items, i);
+                else
+                    i++;
+            }
+            g_hash_table_destroy(dup);
+            while (items->len > RECENT_MAX)
+                g_ptr_array_remove_index(items, items->len - 1);
+        }
+    }
 
     /* salas: con actividad, y después las demás guardadas */
     any = FALSE;
@@ -805,7 +926,7 @@ static gboolean recent_refresh(gpointer ud)
     for (i = 0; i < more->len; i++) {
         const char *room = more->pdata[i];
         Room *r = g_hash_table_lookup(B.rooms, room);
-        char *name = name_markup(groups_name(room), r->unread);
+        char *name = name_markup_j(room, groups_name(room), r->unread);
         char *second = room_second(room);
         GdkPixbuf *pb = room_icon(room);
         if (!any)
@@ -851,7 +972,7 @@ static gboolean recent_refresh(gpointer ud)
         const char *status = NULL;
         PresenceShow show = core_best_presence(c->bare, &status);
         const char *dname = buddy_display_name(c->bare);
-        char *name = name_markup(dname, c->unread);
+        char *name = name_markup_j(c->bare, dname, c->unread);
         char *second = contact_second(c, show, status);
         GdkPixbuf *pb = avatar_get_status(c->bare, dname, LIST_AVATAR, show);
         if (i == 0)
@@ -1048,7 +1169,7 @@ void groups_leave(const char *room)
     if (r && r->autojoin) {
         /* que no vuelva a entrar solo al reconectar */
         r->autojoin = FALSE;
-        store_room_set(room, r->nick, r->name, FALSE);
+        store_room_set(room, r->nick, r->name, FALSE, app_account_for(room));
         core_bookmark_set(room, r->name, r->nick, FALSE);
     }
     groups_update(room);
@@ -1066,7 +1187,7 @@ void groups_set_autojoin(const char *room, gboolean on)
     if (!r)
         return;
     r->autojoin = on;
-    store_room_set(room, r->nick, r->name, on);
+    store_room_set(room, r->nick, r->name, on, app_account_for(room));
     core_bookmark_set(room, r->name, r->nick, on);
 }
 
@@ -1141,7 +1262,7 @@ static gboolean on_room_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
 
 static void open_room(const char *room)
 {
-    if (!core_muc_joined(room) && core_get_state() == CORE_CONNECTED) {
+    if (!core_muc_joined(room) && core_state_for(room) == CORE_CONNECTED) {
         Room *r = g_hash_table_lookup(B.rooms, room);
         char *def = app_default_nick();
         core_muc_join(room, r && r->nick ? r->nick : def, NULL);
@@ -1272,10 +1393,10 @@ static void apply_status(void)
     status_tooltip();
     if (s == SHOW_OFFLINE)
         core_disconnect();
-    else if (core_get_state() == CORE_DISCONNECTED)
-        app_connect();
-    else
-        core_set_presence(s, msg);
+    else {
+        app_connect();               /* las que no estaban conectadas */
+        core_set_presence(s, msg);   /* y las que sí */
+    }
     g_free(msg);
 }
 
@@ -1353,9 +1474,19 @@ static void apply_search(void)
 {
     const char *t = gtk_entry_get_text(GTK_ENTRY(B.search_entry));
     char *st = g_strstrip(g_strdup(t));
+    gboolean was = B.search != NULL;
     g_free(B.search);
     B.search = *st ? g_utf8_casefold(st, -1) : NULL;
     g_free(st);
+    /* se busca en contactos y grupos a la vez: en Recientes salen los dos
+       (con los desconectados); al borrar, se vuelve a la pestaña de antes */
+    if (B.search && !was) {
+        B.tab_before_search = gtk_notebook_get_current_page(GTK_NOTEBOOK(B.side_nb));
+        gtk_notebook_set_current_page(GTK_NOTEBOOK(B.side_nb), 0);
+    } else if (!B.search && was && B.tab_before_search > 0) {
+        gtk_notebook_set_current_page(GTK_NOTEBOOK(B.side_nb), B.tab_before_search);
+        B.tab_before_search = 0;
+    }
     gtk_entry_set_icon_from_stock(GTK_ENTRY(B.search_entry),
                                   GTK_ENTRY_ICON_SECONDARY,
                                   B.search ? GTK_STOCK_CLEAR : NULL);
@@ -1440,10 +1571,21 @@ void buddy_state_changed(CoreState st, const char *error)
     gpointer k, v;
     switch (st) {
     case CORE_CONNECTING:
-        markup = g_strdup(_("<i>Connecting…</i>"));
+        if (error) {
+            char *e = g_markup_escape_text(error, -1);
+            markup = g_strdup_printf("<i>%s</i>", e);
+            g_free(e);
+        } else
+            markup = g_strdup(_("<i>Connecting…</i>"));
         break;
     case CORE_CONNECTED:
         set_combo(store_get_int("show", SHOW_AVAILABLE));
+        /* con varias cuentas: alguna puede no estar conectada */
+        if (error) {
+            char *e = g_markup_escape_text(error, -1);
+            markup = g_strdup_printf("<span foreground=\"#cc0000\">%s</span>", e);
+            g_free(e);
+        }
         break;
     case CORE_DISCONNECTED:
         set_combo(SHOW_OFFLINE);
@@ -1469,12 +1611,13 @@ void buddy_state_changed(CoreState st, const char *error)
     while (g_hash_table_iter_next(&it, &k, &v))
         groups_update(k);
     chat_state_changed(st);
+    dialog_accounts_refresh();
 }
 
 /* ------------------------------------------------------------------ */
 /* menú                                                                */
 
-static void m_account(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; dialog_account(FALSE); }
+static void m_account(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; dialog_accounts(); }
 static void m_prefs(GtkMenuItem *mi, gpointer ud)   { (void)mi; (void)ud; dialog_prefs(); }
 static void m_quit(GtkMenuItem *mi, gpointer ud)    { (void)mi; (void)ud; app_quit(); }
 static void m_add(GtkMenuItem *mi, gpointer ud)     { (void)mi; (void)ud; dialog_add_contact(NULL); }
@@ -1556,7 +1699,7 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     GtkWidget *bar = gtk_menu_bar_new(), *menu, *mi;
 
     menu = submenu(bar, "_RhinoChat");
-    add_item(menu, GTK_STOCK_DIALOG_AUTHENTICATION, _("_Account…"),
+    add_item(menu, GTK_STOCK_DIALOG_AUTHENTICATION, _("_Accounts…"),
              G_CALLBACK(m_account), NULL, 0, 0);
     add_item(menu, GTK_STOCK_FIND, _("_Search in This Chat…"),
              G_CALLBACK(m_search), ag, GDK_f, GDK_CONTROL_MASK);

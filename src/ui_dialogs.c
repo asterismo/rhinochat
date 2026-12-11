@@ -87,14 +87,21 @@ void dialog_error(GtkWidget *parent, const char *fmt, ...)
 /* ------------------------------------------------------------------ */
 /* cuenta                                                              */
 
-void dialog_account(gboolean connect_after)
+/* i: índice de la cuenta, o -1 para una nueva */
+void dialog_account(int i, gboolean connect_after)
 {
     CoreAccount acc;
     gboolean remember = TRUE, have;
     GtkWidget *d, *t, *e_jid, *e_pw, *c_rem, *e_res, *exp, *t2, *e_host, *s_port;
     char *old_jid;
+    int slot = i >= 0 ? app_account_slot(i) : -1;
 
-    have = store_load_account(&acc, &remember);
+    if (slot >= 0)
+        have = store_load_account_slot(slot, &acc, &remember);
+    else {
+        memset(&acc, 0, sizeof acc);
+        have = FALSE;
+    }
     if (!have)
         remember = TRUE;
     old_jid = g_strdup(acc.jid);
@@ -155,13 +162,27 @@ void dialog_account(gboolean connect_after)
         acc.port = (unsigned short)gtk_spin_button_get_value_as_int(
             GTK_SPIN_BUTTON(s_port));
         remember = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(c_rem));
-        store_save_account(&acc, remember);
-        app_set_session_password(*acc.password ? acc.password : NULL);
+        {
+            int other = app_account_index(acc.jid);
+            if (other >= 0 && other != i) {
+                GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(d), GTK_DIALOG_MODAL,
+                    GTK_MESSAGE_WARNING, GTK_BUTTONS_OK,
+                    _("That account is already configured."));
+                gtk_dialog_run(GTK_DIALOG(m));
+                gtk_widget_destroy(m);
+                store_account_clear(&acc);
+                continue;
+            }
+        }
+        if (i < 0)
+            i = app_account_new();
+        store_save_account_slot(app_account_slot(i), &acc, remember);
+        app_set_session_password_for(i, *acc.password ? acc.password : NULL);
         store_account_clear(&acc);
         gtk_widget_destroy(d);
-        app_account_saved(old_jid);
+        app_account_saved(i, old_jid);
         if (connect_after)
-            app_connect();
+            app_connect_account(i);
         g_free(old_jid);
         return;
     }
@@ -170,12 +191,13 @@ void dialog_account(gboolean connect_after)
 }
 
 /* contraseña cuando no está guardada; devuelve TRUE si se ingresó */
-void dialog_password(void)
+void dialog_password(int i)
 {
     CoreAccount acc;
     GtkWidget *d, *t, *l, *e;
     char *txt;
-    store_load_account(&acc, NULL);
+    if (!store_load_account_slot(app_account_slot(i), &acc, NULL))
+        return;
     d = new_dialog(_("Password"), _("_Connect"));
     t = new_table(2);
     txt = g_strdup_printf(_("Enter the password for <b>%s</b>"),
@@ -191,9 +213,9 @@ void dialog_password(void)
     store_account_clear(&acc);
     if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK &&
         *gtk_entry_get_text(GTK_ENTRY(e))) {
-        app_set_session_password(gtk_entry_get_text(GTK_ENTRY(e)));
+        app_set_session_password_for(i, gtk_entry_get_text(GTK_ENTRY(e)));
         gtk_widget_destroy(d);
-        app_connect();
+        app_connect_account(i);
         return;
     }
     gtk_widget_destroy(d);
@@ -210,6 +232,11 @@ void dialog_add_contact(const char *prefill_jid)
     GtkWidget *e_jid = table_row(t, 0, _("_Address (JID):"), activating_entry());
     GtkWidget *e_name = table_row(t, 1, _("_Alias (optional):"), activating_entry());
     GtkWidget *e_grp = table_row(t, 2, _("_Group (optional):"), activating_entry());
+    GtkWidget *ac = account_combo_new(core_account_for(prefill_jid));
+    if (ac) {
+        gtk_table_resize(GTK_TABLE(t), 4, 2);
+        table_row(t, 3, _("A_ccount:"), ac);
+    }
     if (prefill_jid)
         gtk_entry_set_text(GTK_ENTRY(e_jid), prefill_jid);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
@@ -221,6 +248,8 @@ void dialog_add_contact(const char *prefill_jid)
             gtk_widget_grab_focus(e_jid);
             continue;
         }
+        if (ac)
+            core_account_bind(j, account_combo_get(ac));
         core_roster_add(j, gtk_entry_get_text(GTK_ENTRY(e_name)),
                         gtk_entry_get_text(GTK_ENTRY(e_grp)));
         g_free(j);
@@ -234,11 +263,18 @@ void dialog_new_message(void)
     GtkWidget *d = new_dialog(_("New Message"), _("_Open Conversation"));
     GtkWidget *t = new_table(1);
     GtkWidget *e = table_row(t, 0, _("_To (JID):"), activating_entry());
+    GtkWidget *ac = account_combo_new(core_account_selected());
+    if (ac) {
+        gtk_table_resize(GTK_TABLE(t), 2, 2);
+        table_row(t, 1, _("_From:"), ac);
+    }
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), t, TRUE, TRUE, 0);
     gtk_widget_show_all(d);
     while (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
         char *j = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(e))));
         if (valid_jid(j)) {
+            if (ac)
+                core_account_bind(j, account_combo_get(ac));
             gtk_widget_destroy(d);
             chat_open(j, TRUE);
             g_free(j);
@@ -260,9 +296,18 @@ void dialog_join_group(const char *prefill_room)
     GtkWidget *e_nick = table_row(t, 1, _("_Your nickname:"), activating_entry());
     GtkWidget *e_name = table_row(t, 2, _("_Name in the list:"), activating_entry());
     GtkWidget *e_pw = table_row(t, 3, _("_Password:"), activating_entry());
-    char *def = app_default_nick(), *domain = NULL, *tip;
-    const char *acc = app_account_jid();
+    char *def, *domain = NULL, *tip;
+    GtkWidget *ac = account_combo_new(prefill_room ? core_account_for(prefill_room)
+                                                   : core_account_selected());
+    const char *acc;
 
+    if (ac) {
+        gtk_table_resize(GTK_TABLE(t), 7, 2);
+        table_row(t, 6, _("A_ccount:"), ac);
+        core_account_select(account_combo_get(ac));
+    }
+    acc = core_account_jid(core_account_selected());
+    def = app_default_nick();
     if (acc && strchr(acc, '@'))
         domain = g_strdup_printf("conference.%s", strchr(acc, '@') + 1);
     gtk_entry_set_visibility(GTK_ENTRY(e_pw), FALSE);
@@ -293,6 +338,13 @@ void dialog_join_group(const char *prefill_room)
             g_free(r);
             continue;
         }
+        if (ac) {
+            /* el servidor de grupos y el apodo de la cuenta elegida */
+            const char *aj = core_account_jid(account_combo_get(ac));
+            g_free(domain);
+            domain = aj && strchr(aj, '@')
+                ? g_strdup_printf("conference.%s", strchr(aj, '@') + 1) : NULL;
+        }
         if (!strchr(r, '@') && domain) {
             char *full = g_strdup_printf("%s@%s", r, domain);
             g_free(r);
@@ -315,6 +367,8 @@ void dialog_join_group(const char *prefill_room)
         aj = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(c_auto));
         gtk_widget_destroy(d);
 
+        if (ac)
+            core_account_bind(room, account_combo_get(ac));
         groups_add(room, name, nick, aj, TRUE);
         core_bookmark_set(room, name, nick, aj);
         core_muc_join(room, nick, *pw ? pw : NULL);
@@ -593,6 +647,8 @@ void dialog_subscribe_request(const char *bare)
                                              g_free, NULL);
     if (g_hash_table_contains(pending_subs, bare))
         return;
+    /* contestar con la cuenta que recibió el pedido */
+    core_account_bind(bare, core_account_current());
     g_hash_table_add(pending_subs, g_strdup(bare));
     d = gtk_message_dialog_new(GTK_WINDOW(buddy_window()), 0,
                                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
@@ -616,9 +672,11 @@ static void on_cert_response(GtkDialog *d, int resp, gpointer ud)
 {
     (void)ud;
     if (resp == GTK_RESPONSE_ACCEPT) {
-        store_set_pinned_cert(g_object_get_data(G_OBJECT(d), "sha256"));
+        int i = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(d), "acct"));
+        store_set_pinned_cert_slot(app_account_slot(i),
+                                   g_object_get_data(G_OBJECT(d), "sha256"));
         gtk_widget_destroy(GTK_WIDGET(d));
-        app_connect();
+        app_connect_account(i);
         return;
     }
     gtk_widget_destroy(GTK_WIDGET(d));
@@ -644,6 +702,12 @@ void dialog_cert_failed(const char *sha256, const char *subject,
         GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
         _("The server certificate could not be verified"));
     char *fp = pretty_fingerprint(sha256);
+    if (app_account_n() > 1 && core_account_jid(core_account_current())) {
+        char *t = g_markup_printf_escaped(_("<b>The server certificate of %s could not be verified</b>"),
+                                          core_account_jid(core_account_current()));
+        gtk_message_dialog_set_markup(GTK_MESSAGE_DIALOG(d), t);
+        g_free(t);
+    }
     gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d),
         _("Reason: %s\n\nSubject: %s\nIssuer: %s\n\nSHA-256 "
           "fingerprint:\n%s\n\nIf this is your own server with a "
@@ -657,6 +721,7 @@ void dialog_cert_failed(const char *sha256, const char *subject,
                            NULL);
     gtk_window_set_title(GTK_WINDOW(d), _("Untrusted Certificate"));
     g_object_set_data_full(G_OBJECT(d), "sha256", g_strdup(sha256), g_free);
+    g_object_set_data(G_OBJECT(d), "acct", GINT_TO_POINTER(core_account_current()));
     g_signal_connect(d, "response", G_CALLBACK(on_cert_response), NULL);
     gtk_widget_show(d);
     g_free(fp);
@@ -722,7 +787,7 @@ static void bl_response(GtkDialog *d, int resp, gpointer ud)
     if (resp == 1) {   /* bloquear lo escrito */
         char *j = g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(BL.entry))));
         if (*j && core_get_state() == CORE_CONNECTED) {
-            core_block(j);
+            core_block_all(j, TRUE);
             gtk_entry_set_text(GTK_ENTRY(BL.entry), "");
         }
         g_free(j);
@@ -735,7 +800,7 @@ static void bl_response(GtkDialog *d, int resp, gpointer ud)
                 gtk_tree_view_get_selection(GTK_TREE_VIEW(BL.view)), &m, &it)) {
             char *j;
             gtk_tree_model_get(m, &it, 0, &j, -1);
-            core_unblock(j);
+            core_block_all(j, FALSE);
             g_free(j);
         }
         return;
@@ -770,7 +835,8 @@ void dialog_blocked(void)
     gtk_container_set_border_width(GTK_CONTAINER(box), 8);
     lbl = gtk_label_new(_("Blocked addresses can't write to you or see when you "
                           "are online. The list is kept on the server, so it "
-                          "applies to all your devices."));
+                          "applies to all your devices. With several accounts, "
+                          "addresses are blocked in all of them."));
     gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
     gtk_misc_set_alignment(GTK_MISC(lbl), 0.0, 0.5);
     gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
@@ -817,4 +883,234 @@ void dialog_blocked(void)
     gtk_widget_set_sensitive(BL.unblock, FALSE);
     gtk_widget_show_all(BL.dlg);
     gtk_widget_grab_focus(BL.entry);
+}
+
+/* ------------------------------------------------------------------ */
+/* varias cuentas                                                      */
+
+/* selector de cuenta: NULL si hay una sola (no hace falta elegir) */
+GtkWidget *account_combo_new(int active)
+{
+    GtkListStore *ls;
+    GtkWidget *cb;
+    GtkCellRenderer *r;
+    int i, pos = 0, n = 0;
+    if (app_account_n() < 2)
+        return NULL;
+    ls = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_INT);
+    for (i = 0; i < core_account_count(); i++) {
+        GtkTreeIter it;
+        char *m;
+        if (!core_account_jid(i))
+            continue;
+        m = g_markup_printf_escaped("<span foreground=\"%s\">\342\227\217</span> %s",
+                                    app_account_color(i), core_account_jid(i));
+        gtk_list_store_append(ls, &it);
+        gtk_list_store_set(ls, &it, 0, m, 1, i, -1);
+        g_free(m);
+        if (i == active)
+            pos = n;
+        n++;
+    }
+    cb = gtk_combo_box_new_with_model(GTK_TREE_MODEL(ls));
+    g_object_unref(ls);
+    r = gtk_cell_renderer_text_new();
+    gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(cb), r, TRUE);
+    gtk_cell_layout_set_attributes(GTK_CELL_LAYOUT(cb), r, "markup", 0, NULL);
+    gtk_combo_box_set_active(GTK_COMBO_BOX(cb), pos);
+    return cb;
+}
+
+int account_combo_get(GtkWidget *combo)
+{
+    GtkTreeIter it;
+    int i = core_account_selected();
+    if (combo && gtk_combo_box_get_active_iter(GTK_COMBO_BOX(combo), &it))
+        gtk_tree_model_get(gtk_combo_box_get_model(GTK_COMBO_BOX(combo)),
+                           &it, 1, &i, -1);
+    return i;
+}
+
+/* panel de cuentas */
+enum { AC_ON, AC_MARK, AC_JID, AC_STATE, AC_IDX, AC_N };
+
+static struct {
+    GtkWidget *dlg, *view, *edit, *remove;
+    GtkListStore *store;
+} AC;
+
+static const char *acct_state_text(int i)
+{
+    if (!app_account_enabled(i))
+        return _("Disabled");
+    switch (core_account_state(i)) {
+    case CORE_CONNECTED:  return _("Connected");
+    case CORE_CONNECTING: return _("Connecting…");
+    default:              return _("Disconnected");
+    }
+}
+
+void dialog_accounts_refresh(void)
+{
+    int i;
+    if (!AC.store)
+        return;
+    gtk_list_store_clear(AC.store);
+    for (i = 0; i < core_account_count(); i++) {
+        GtkTreeIter it;
+        char *mark;
+        if (!core_account_jid(i))
+            continue;
+        mark = g_strdup_printf("<span foreground=\"%s\">\342\227\217</span>",
+                               app_account_color(i));
+        gtk_list_store_append(AC.store, &it);
+        gtk_list_store_set(AC.store, &it, AC_ON, app_account_enabled(i),
+                           AC_MARK, mark, AC_JID, core_account_jid(i),
+                           AC_STATE, acct_state_text(i), AC_IDX, i, -1);
+        g_free(mark);
+    }
+}
+
+static int ac_selected(void)
+{
+    GtkTreeModel *m;
+    GtkTreeIter it;
+    int i = -1;
+    if (gtk_tree_selection_get_selected(
+            gtk_tree_view_get_selection(GTK_TREE_VIEW(AC.view)), &m, &it))
+        gtk_tree_model_get(m, &it, AC_IDX, &i, -1);
+    return i;
+}
+
+static void ac_sel_changed(GtkTreeSelection *sel, gpointer ud)
+{
+    gboolean any = gtk_tree_selection_count_selected_rows(sel) > 0;
+    (void)ud;
+    gtk_widget_set_sensitive(AC.edit, any);
+    gtk_widget_set_sensitive(AC.remove, any);
+}
+
+static void ac_toggled(GtkCellRendererToggle *r, char *path, gpointer ud)
+{
+    GtkTreeIter it;
+    int i;
+    gboolean on;
+    (void)ud;
+    if (!gtk_tree_model_get_iter_from_string(GTK_TREE_MODEL(AC.store), &it, path))
+        return;
+    gtk_tree_model_get(GTK_TREE_MODEL(AC.store), &it, AC_ON, &on, AC_IDX, &i, -1);
+    (void)r;
+    app_account_set_enabled(i, !on);
+    dialog_accounts_refresh();
+}
+
+static void ac_response(GtkDialog *d, int resp, gpointer ud)
+{
+    int i = ac_selected();
+    (void)ud;
+    switch (resp) {
+    case 1:
+        dialog_account(-1, TRUE);
+        break;
+    case 2:
+        if (i >= 0)
+            dialog_account(i, FALSE);
+        break;
+    case 3:
+        if (i >= 0) {
+            GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(d), GTK_DIALOG_MODAL,
+                GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+                _("Remove the account %s from RhinoChat?"), core_account_jid(i));
+            gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(m),
+                _("It is only removed from this computer: the account, its "
+                  "contacts and its history stay on the server. The local "
+                  "history and the OMEMO keys are kept, so adding it again "
+                  "brings everything back."));
+            gtk_dialog_add_buttons(GTK_DIALOG(m), GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                   GTK_STOCK_REMOVE, GTK_RESPONSE_OK, NULL);
+            if (gtk_dialog_run(GTK_DIALOG(m)) == GTK_RESPONSE_OK)
+                app_account_remove(i);
+            gtk_widget_destroy(m);
+        }
+        break;
+    default:
+        gtk_widget_destroy(GTK_WIDGET(d));
+        AC.dlg = NULL;
+        AC.store = NULL;
+        return;
+    }
+    dialog_accounts_refresh();
+}
+
+static void ac_activated(GtkTreeView *tv, GtkTreePath *p, GtkTreeViewColumn *c,
+                         gpointer ud)
+{
+    (void)tv; (void)p; (void)c; (void)ud;
+    ac_response(GTK_DIALOG(AC.dlg), 2, NULL);
+}
+
+void dialog_accounts(void)
+{
+    GtkWidget *sw, *box, *add, *lbl;
+    GtkCellRenderer *r;
+    GtkTreeViewColumn *col;
+    if (AC.dlg) {
+        gtk_window_present(GTK_WINDOW(AC.dlg));
+        return;
+    }
+    AC.dlg = gtk_dialog_new_with_buttons(_("Accounts"), GTK_WINDOW(buddy_window()),
+                                         GTK_DIALOG_DESTROY_WITH_PARENT,
+                                         GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
+    add = gtk_dialog_add_button(GTK_DIALOG(AC.dlg), GTK_STOCK_ADD, 1);
+    AC.edit = gtk_dialog_add_button(GTK_DIALOG(AC.dlg), GTK_STOCK_EDIT, 2);
+    AC.remove = gtk_dialog_add_button(GTK_DIALOG(AC.dlg), GTK_STOCK_REMOVE, 3);
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), add, 0);
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.edit, 1);
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.remove, 2);
+    gtk_window_set_default_size(GTK_WINDOW(AC.dlg), 460, 260);
+
+    AC.store = gtk_list_store_new(AC_N, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING,
+                                  G_TYPE_STRING, G_TYPE_INT);
+    AC.view = gtk_tree_view_new_with_model(GTK_TREE_MODEL(AC.store));
+    g_object_unref(AC.store);
+    r = gtk_cell_renderer_toggle_new();
+    g_signal_connect(r, "toggled", G_CALLBACK(ac_toggled), NULL);
+    col = gtk_tree_view_column_new_with_attributes(_("On"), r, "active", AC_ON, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(AC.view), col);
+    r = gtk_cell_renderer_text_new();
+    col = gtk_tree_view_column_new_with_attributes("", r, "markup", AC_MARK, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(AC.view), col);
+    r = gtk_cell_renderer_text_new();
+    g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
+    col = gtk_tree_view_column_new_with_attributes(_("Account"), r, "text", AC_JID, NULL);
+    gtk_tree_view_column_set_expand(col, TRUE);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(AC.view), col);
+    r = gtk_cell_renderer_text_new();
+    col = gtk_tree_view_column_new_with_attributes(_("Status"), r, "text", AC_STATE, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(AC.view), col);
+    g_signal_connect(gtk_tree_view_get_selection(GTK_TREE_VIEW(AC.view)), "changed",
+                     G_CALLBACK(ac_sel_changed), NULL);
+    g_signal_connect(AC.view, "row-activated", G_CALLBACK(ac_activated), NULL);
+
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    gtk_container_add(GTK_CONTAINER(sw), AC.view);
+    box = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 8);
+    lbl = gtk_label_new(_("All accounts are connected at the same time and their "
+                          "contacts and groups are shown together; the colored "
+                          "dot tells which account each one belongs to."));
+    gtk_label_set_line_wrap(GTK_LABEL(lbl), TRUE);
+    gtk_widget_set_size_request(lbl, 440, -1);
+    gtk_misc_set_alignment(GTK_MISC(lbl), 0.0, 0.5);
+    gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), sw, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(AC.dlg)->vbox), box, TRUE, TRUE, 0);
+    g_signal_connect(AC.dlg, "response", G_CALLBACK(ac_response), NULL);
+    dialog_accounts_refresh();
+    gtk_widget_set_sensitive(AC.edit, FALSE);
+    gtk_widget_set_sensitive(AC.remove, FALSE);
+    gtk_widget_show_all(AC.dlg);
 }

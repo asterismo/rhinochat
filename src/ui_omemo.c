@@ -108,9 +108,13 @@ static void on_trust_changed(GtkComboBox *cb, gpointer ud)
                                OMEMO_UNDECIDED };
     int i = gtk_combo_box_get_active(cb);
     (void)ud;
+    int prev;
     if (i < 0 || i > 3)
         return;
+    /* las claves son de la cuenta del diálogo */
+    prev = core_account_enter(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(cb), "acct")));
     omemo_trust_set(jid, dev, map[i]);
+    core_account_leave(prev);
     /* reconstruir después: este combo se destruye al rehacer la lista */
     g_idle_add(refresh_idle, NULL);
 }
@@ -154,6 +158,7 @@ static void add_device(uint32_t dev, gboolean active, int trust, GBytes *key,
             : trust == OMEMO_UNDECIDED ? 3 : 0);
         g_object_set_data_full(G_OBJECT(cb), "jid", g_strdup(f->jid), g_free);
         g_object_set_data(G_OBJECT(cb), "dev", GUINT_TO_POINTER(dev));
+        g_object_set_data(G_OBJECT(cb), "acct", GINT_TO_POINTER(core_account_current()));
         g_signal_connect(cb, "changed", G_CALLBACK(on_trust_changed), NULL);
         gtk_widget_set_tooltip_text(cb,
             _("Verified: you compared this fingerprint with the contact.\n"
@@ -181,11 +186,21 @@ static void fill_jid(GtkWidget *box, const char *title, const char *jid)
             small_label(_("No devices with OMEMO were found.")), FALSE, FALSE, 0);
 }
 
+static void rebuild_in(Dlg *d);
+
+/* la ventana muestra las claves de la cuenta con que se habla con d->bare */
 static void rebuild(Dlg *d)
+{
+    int prev = core_account_enter(core_account_for(d->bare));
+    rebuild_in(d);
+    core_account_leave(prev);
+}
+
+static void rebuild_in(Dlg *d)
 {
     GList *ch = gtk_container_get_children(GTK_CONTAINER(d->box)), *l;
     char *fp = omemo_own_fingerprint(), *t;
-    const char *own = app_account_jid();
+    const char *own = app_account_for(d->bare);
     for (l = ch; l; l = l->next)
         gtk_widget_destroy(l->data);
     g_list_free(ch);
@@ -262,7 +277,7 @@ static void on_refresh(GtkButton *b, gpointer ud)
         core_omemo_refresh(d->bare);
         core_omemo_build_sessions(d->bare);
     }
-    core_omemo_build_sessions(app_account_jid());
+    core_omemo_build_sessions(app_account_for(d->bare));
     rebuild(d);
 }
 
