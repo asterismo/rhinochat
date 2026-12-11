@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-11 07:48-0300\n"
+"POT-Creation-Date: 2026-12-11 08:00-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: German\n"
@@ -56,15 +56,15 @@ msgstr "Nicht verfügbar"
 msgid "Do not disturb"
 msgstr "Nicht stören"
 
-#: src/core.c:118 src/ui_chat.c:2143
+#: src/core.c:118 src/ui_chat.c:2299
 msgid "Offline"
 msgstr "Offline"
 
-#: src/core.c:510 src/core.c:530
+#: src/core.c:513 src/core.c:533
 msgid "unknown error"
 msgstr "unbekannter Fehler"
 
-#: src/core.c:572
+#: src/core.c:575
 msgid ""
 "This person attempted to retract a previous message, but it's unsupported by "
 "your client."
@@ -72,173 +72,173 @@ msgstr ""
 "Diese Person hat versucht, eine frühere Nachricht zurückzuziehen, aber dein "
 "Client unterstützt das nicht."
 
-#: src/core.c:688 src/core_muc.c:708
+#: src/core.c:691 src/core_muc.c:721
 #, c-format
 msgid "[OMEMO encrypted message that could not be read: %s]"
 msgstr ""
 "[Mit OMEMO verschlüsselte Nachricht, die nicht gelesen werden konnte: %s]"
 
-#: src/core.c:999
+#: src/core.c:1002
 msgid "The server stopped answering"
 msgstr "Der Server antwortet nicht mehr"
 
-#: src/core.c:1090
+#: src/core.c:1093
 #, c-format
 msgid "Reconnecting in %d s…"
 msgstr "Neuer Verbindungsversuch in %d s…"
 
-#: src/core.c:1092
+#: src/core.c:1095
 msgid "Connection lost"
 msgstr "Verbindung verloren"
 
-#: src/core.c:1107
+#: src/core.c:1110
 msgid "Session replaced by another connection with the same resource"
 msgstr "Sitzung durch eine andere Verbindung mit derselben Ressource ersetzt"
 
-#: src/core.c:1110
+#: src/core.c:1113
 msgid "Not authorized"
 msgstr "Nicht autorisiert"
 
-#: src/core.c:1111
+#: src/core.c:1114
 msgid "The server does not host that domain"
 msgstr "Der Server bedient diese Domain nicht"
 
-#: src/core.c:1112
+#: src/core.c:1115
 msgid "The server is shutting down"
 msgstr "Der Server fährt herunter"
 
-#: src/core.c:1113
+#: src/core.c:1116
 msgid "Server policy violation"
 msgstr "Verstoß gegen die Serverrichtlinien"
 
-#: src/core.c:1114
+#: src/core.c:1117
 msgid "Connection timed out"
 msgstr "Zeitüberschreitung der Verbindung"
 
-#: src/core.c:1115
+#: src/core.c:1118
 msgid "XMPP stream error"
 msgstr "XMPP-Datenstromfehler"
 
-#: src/core.c:1145
+#: src/core.c:1148
 msgid "Untrusted server certificate"
 msgstr "Nicht vertrauenswürdiges Serverzertifikat"
 
-#: src/core.c:1155
+#: src/core.c:1158
 msgid "Could not connect to the server (is it down, or is there no network?)"
 msgstr "Keine Verbindung zum Server (ist er aus oder fehlt das Netzwerk?)"
 
-#: src/core.c:1163
+#: src/core.c:1166
 msgid "Could not log in (wrong user name or password?)"
 msgstr "Anmeldung fehlgeschlagen (falscher Benutzername oder Passwort?)"
 
-#: src/core.c:1248
+#: src/core.c:1251
 msgid "Could not start the connection"
 msgstr "Die Verbindung konnte nicht gestartet werden"
 
-#: src/core_muc.c:332
+#: src/core_muc.c:345
 msgid "you are not allowed to do that"
 msgstr "Sie dürfen das nicht tun"
 
-#: src/core_muc.c:334
+#: src/core_muc.c:347
 msgid "the group does not accept it (would it be left without an owner?)"
 msgstr "die Gruppe lässt es nicht zu (bliebe sie ohne Eigentümer?)"
 
-#: src/core_muc.c:336
+#: src/core_muc.c:349
 msgid "that person or the group was not found"
 msgstr "diese Person oder die Gruppe wurde nicht gefunden"
 
-#: src/core_muc.c:338
+#: src/core_muc.c:351
 msgid "conflict with the current state"
 msgstr "Konflikt mit dem aktuellen Zustand"
 
-#: src/core_muc.c:520
+#: src/core_muc.c:533
 msgid "That nickname is already in use in the group"
 msgstr "Dieser Spitzname wird in der Gruppe bereits verwendet"
 
-#: src/core_muc.c:522
+#: src/core_muc.c:535
 msgid "The group needs a password (or it is wrong)"
 msgstr "Die Gruppe verlangt ein Passwort (oder es ist falsch)"
 
-#: src/core_muc.c:524
+#: src/core_muc.c:537
 msgid "The group is members-only"
 msgstr "Die Gruppe ist nur für Mitglieder"
 
-#: src/core_muc.c:526
+#: src/core_muc.c:539
 msgid "You are not allowed to join this group"
 msgstr "Sie dürfen dieser Gruppe nicht beitreten"
 
-#: src/core_muc.c:528
+#: src/core_muc.c:541
 #, c-format
 msgid "Could not join the group: %s"
 msgstr "Beitritt zur Gruppe nicht möglich: %s"
 
-#: src/core_muc.c:567
+#: src/core_muc.c:580
 #, c-format
 msgid "%s was banned from the group: %s"
 msgstr "%s wurde aus der Gruppe verbannt: %s"
 
-#: src/core_muc.c:568
+#: src/core_muc.c:581
 #, c-format
 msgid "%s was banned from the group"
 msgstr "%s wurde aus der Gruppe verbannt"
 
-#: src/core_muc.c:570
+#: src/core_muc.c:583
 #, c-format
 msgid "%s was kicked out of the group: %s"
 msgstr "%s wurde aus der Gruppe geworfen: %s"
 
-#: src/core_muc.c:571
+#: src/core_muc.c:584
 #, c-format
 msgid "%s was kicked out of the group"
 msgstr "%s wurde aus der Gruppe geworfen"
 
-#: src/core_muc.c:580
+#: src/core_muc.c:593
 msgid "The group was deleted"
 msgstr "Die Gruppe wurde gelöscht"
 
-#: src/core_muc.c:582
+#: src/core_muc.c:595
 msgid "You were kicked out of the group"
 msgstr "Sie wurden aus der Gruppe geworfen"
 
-#: src/core_muc.c:584
+#: src/core_muc.c:597
 msgid "You were banned from the group"
 msgstr "Sie wurden aus der Gruppe verbannt"
 
-#: src/core_muc.c:609
+#: src/core_muc.c:622
 msgid "owner"
 msgstr "Eigentümer"
 
-#: src/core_muc.c:610
+#: src/core_muc.c:623
 msgid "administrator"
 msgstr "Administrator"
 
-#: src/core_muc.c:611
+#: src/core_muc.c:624
 msgid "moderator"
 msgstr "Moderator"
 
-#: src/core_muc.c:612
+#: src/core_muc.c:625
 msgid "visitor (no voice)"
 msgstr "Besucher (ohne Stimme)"
 
-#: src/core_muc.c:613
+#: src/core_muc.c:626
 msgid "member"
 msgstr "Mitglied"
 
-#: src/core_muc.c:613
+#: src/core_muc.c:626
 msgid "participant"
 msgstr "Teilnehmer"
 
-#: src/core_muc.c:614
+#: src/core_muc.c:627
 #, c-format
 msgid "You are now %s"
 msgstr "Sie sind jetzt %s"
 
-#: src/core_muc.c:615
+#: src/core_muc.c:628
 #, c-format
 msgid "%s is now %s"
 msgstr "%s ist jetzt %s"
 
-#: src/core_muc.c:701
+#: src/core_muc.c:714
 msgid "the real address of the sender is not known"
 msgstr "die echte Adresse des Absenders ist nicht bekannt"
 
@@ -321,154 +321,188 @@ msgstr "Mit OMEMO verschlüsselt, konnte aber nicht gelesen werden"
 msgid "Show information"
 msgstr "Informationen anzeigen"
 
-#: src/ui_buddy.c:42 src/ui_buddy.c:494 src/ui_buddy.c:1328
+#: src/ui_buddy.c:42 src/ui_buddy.c:858 src/ui_buddy.c:1774
 msgid "Contacts"
 msgstr "Kontakte"
 
-#: src/ui_buddy.c:192
+#: src/ui_buddy.c:218
 msgid "waiting for authorization"
 msgstr "wartet auf Autorisierung"
 
-#: src/ui_buddy.c:375
+#: src/ui_buddy.c:419
 msgid "you are not in"
 msgstr "Sie sind nicht drin"
 
-#: src/ui_buddy.c:383 src/ui_chat.c:165
+#: src/ui_buddy.c:428 src/ui_chat.c:169
 #, c-format
 msgid "%d participant"
 msgid_plural "%d participants"
 msgstr[0] "%d Teilnehmer"
 msgstr[1] "%d Teilnehmer"
 
-#: src/ui_buddy.c:494
-#, c-format
-msgid "<b>Contacts (%d)</b>"
-msgstr "<b>Kontakte (%d)</b>"
-
-#: src/ui_buddy.c:497
-#, c-format
-msgid "<b>Groups (%d)</b>"
-msgstr "<b>Gruppen (%d)</b>"
-
-#: src/ui_buddy.c:497 src/ui_buddy.c:1329
-msgid "Groups"
-msgstr "Gruppen"
-
-#: src/ui_buddy.c:502
+#: src/ui_buddy.c:565
 #, c-format
 msgid "<b>Recent (%d)</b>"
 msgstr "<b>Neueste (%d)</b>"
 
-#: src/ui_buddy.c:503 src/ui_buddy.c:1330
+#: src/ui_buddy.c:566 src/ui_buddy.c:1769
 msgid "Recent"
 msgstr "Neueste"
 
-#: src/ui_buddy.c:556
+#: src/ui_buddy.c:619
 msgid "yesterday"
 msgstr "gestern"
 
-#: src/ui_buddy.c:590
+#: src/ui_buddy.c:704
 #, c-format
 msgid "You: %s"
 msgstr "Sie: %s"
 
-#: src/ui_buddy.c:790
+#: src/ui_buddy.c:795 src/ui_buddy.c:812 src/ui_buddy.c:1774
+msgid "Groups"
+msgstr "Gruppen"
+
+#: src/ui_buddy.c:828
+msgid "Chats"
+msgstr "Unterhaltungen"
+
+#: src/ui_buddy.c:858
+msgid "Online"
+msgstr "Online"
+
+#: src/ui_buddy.c:1027
 #, c-format
 msgid "Remove %s from the contact list?"
 msgstr "%s aus der Kontaktliste entfernen?"
 
-#: src/ui_buddy.c:792
+#: src/ui_buddy.c:1029
 msgid "The presence subscription will also be cancelled both ways."
 msgstr "Das Präsenzabonnement wird ebenfalls in beide Richtungen gekündigt."
 
-#: src/ui_buddy.c:875 src/ui_profile.c:263
+#: src/ui_buddy.c:1112 src/ui_profile.c:263
 msgid "_Send Message"
 msgstr "_Nachricht senden"
 
-#: src/ui_buddy.c:876 src/ui_groupadmin.c:227
+#: src/ui_buddy.c:1113 src/ui_groupadmin.c:227
 msgid "Show _Information"
 msgstr "_Informationen anzeigen"
 
-#: src/ui_buddy.c:878
+#: src/ui_buddy.c:1116 src/ui_chat.c:2011 src/ui_dialogs.c:766
+msgid "_Unblock"
+msgstr "_Freigeben"
+
+#: src/ui_buddy.c:1118 src/ui_chat.c:2009 src/ui_dialogs.c:799
+msgid "_Block"
+msgstr "_Blockieren"
+
+#: src/ui_buddy.c:1120
 msgid "_Remove Contact"
 msgstr "Kontakt _entfernen"
 
-#: src/ui_buddy.c:1038
+#: src/ui_buddy.c:1122 src/ui_chat.c:2008 src/ui_profile.c:269
+msgid "_Add to Contacts"
+msgstr "Zu Kontakten _hinzufügen"
+
+#: src/ui_buddy.c:1287
+msgid "Status Message"
+msgstr "Statusnachricht"
+
+#: src/ui_buddy.c:1295
+msgid "What your contacts see next to your name:"
+msgstr "Was deine Kontakte neben deinem Namen sehen:"
+
+#: src/ui_buddy.c:1427
+msgid "Search contacts and groups"
+msgstr "Kontakte und Gruppen suchen"
+
+#: src/ui_buddy.c:1443
 msgid "<i>Connecting…</i>"
 msgstr "<i>Verbinde…</i>"
 
-#: src/ui_buddy.c:1134
+#: src/ui_buddy.c:1559
 msgid "_Account…"
 msgstr "_Konto…"
 
-#: src/ui_buddy.c:1136
+#: src/ui_buddy.c:1561
 msgid "_Search in This Chat…"
 msgstr "In diesem Chat _suchen…"
 
-#: src/ui_buddy.c:1138
+#: src/ui_buddy.c:1563
 msgid "Search in _All Chats…"
 msgstr "In _allen Chats suchen…"
 
-#: src/ui_buddy.c:1141
+#: src/ui_buddy.c:1566
 msgid "_Preferences…"
 msgstr "_Einstellungen…"
 
-#: src/ui_buddy.c:1144
+#: src/ui_buddy.c:1569
 msgid "_Quit"
 msgstr "_Beenden"
 
-#: src/ui_buddy.c:1147
+#: src/ui_buddy.c:1572
 msgid "C_ontacts"
 msgstr "_Kontakte"
 
-#: src/ui_buddy.c:1148
+#: src/ui_buddy.c:1573
 msgid "_New Message…"
 msgstr "_Neue Nachricht…"
 
-#: src/ui_buddy.c:1150
+#: src/ui_buddy.c:1575
 msgid "_Add Contact…"
 msgstr "Kontakt _hinzufügen…"
 
-#: src/ui_buddy.c:1153
+#: src/ui_buddy.c:1578
 msgid "Show _Offline Contacts"
 msgstr "_Offline-Kontakte anzeigen"
 
-#: src/ui_buddy.c:1158
+#: src/ui_buddy.c:1583
+msgid "_Blocked Addresses…"
+msgstr "_Blockierte Adressen…"
+
+#: src/ui_buddy.c:1586
 msgid "_Groups"
 msgstr "_Gruppen"
 
-#: src/ui_buddy.c:1159 src/ui_buddy.c:1250
+#: src/ui_buddy.c:1587 src/ui_buddy.c:1681
 msgid "_Join or Create a Group…"
 msgstr "Gruppe _beitreten oder erstellen…"
 
-#: src/ui_buddy.c:1162
+#: src/ui_buddy.c:1590
 msgid "_Help"
 msgstr "_Hilfe"
 
-#: src/ui_buddy.c:1163
+#: src/ui_buddy.c:1591
 msgid "_About"
 msgstr "_Über"
 
-#: src/ui_buddy.c:1389
-msgid "Status message (Enter to apply)"
-msgstr "Statusnachricht (Eingabe zum Übernehmen)"
+#: src/ui_buddy.c:1803
+msgid "Show offline contacts"
+msgstr "Offline-Kontakte anzeigen"
 
-#: src/ui_chat.c:159
+#: src/ui_buddy.c:1833
+msgid "Status Message…"
+msgstr "Statusnachricht…"
+
+#: src/ui_buddy.c:1853
+msgid "Search contacts and groups (Enter opens the first one, Esc clears)"
+msgstr "Kontakte und Gruppen suchen (Enter öffnet den ersten Treffer, Esc leert)"
+
+#: src/ui_chat.c:163
 msgid "You are not in the group"
 msgstr "Sie sind nicht in der Gruppe"
 
-#: src/ui_chat.c:161
+#: src/ui_chat.c:165
 #, c-format
 msgid "%s  ·  %d participant"
 msgid_plural "%s  ·  %d participants"
 msgstr[0] "%s  ·  %d Teilnehmer"
 msgstr[1] "%s  ·  %d Teilnehmer"
 
-#: src/ui_chat.c:409
+#: src/ui_chat.c:413
 msgid "Delete this message for everyone?"
 msgstr "Diese Nachricht für alle löschen?"
 
-#: src/ui_chat.c:410
+#: src/ui_chat.c:414
 msgid ""
 "It will be deleted in the apps of everyone in this conversation that support "
 "it (Conversations, Gajim, Dino and others). Apps that don't will keep "
@@ -477,51 +511,51 @@ msgstr ""
 "Sie wird in den Apps aller Teilnehmer gelöscht, die das unterstützen "
 "(Conversations, Gajim, Dino und andere). Andere zeigen sie weiterhin an."
 
-#: src/ui_chat.c:412
+#: src/ui_chat.c:416
 msgid "_Delete for Everyone"
 msgstr "Für alle _löschen"
 
-#: src/ui_chat.c:415
+#: src/ui_chat.c:419
 msgid "No connection: the message was not deleted."
 msgstr "Keine Verbindung: Die Nachricht wurde nicht gelöscht."
 
-#: src/ui_chat.c:429
+#: src/ui_chat.c:433
 msgid "The message could not be deleted."
 msgstr "Die Nachricht konnte nicht gelöscht werden."
 
-#: src/ui_chat.c:450
+#: src/ui_chat.c:454
 msgid "Delete this message from this computer?"
 msgstr "Diese Nachricht von diesem Computer löschen?"
 
-#: src/ui_chat.c:451
+#: src/ui_chat.c:455
 msgid ""
 "It is removed only from RhinoChat's history here; the other people keep it."
 msgstr ""
 "Sie wird nur aus dem RhinoChat-Verlauf hier entfernt; die anderen behalten "
 "sie."
 
-#: src/ui_chat.c:492
+#: src/ui_chat.c:496
 msgid "Copy the _Whole Message"
 msgstr "Ganze Nachricht _kopieren"
 
-#: src/ui_chat.c:495
+#: src/ui_chat.c:499
 msgid "_Edit"
 msgstr "_Bearbeiten"
 
-#: src/ui_chat.c:498
+#: src/ui_chat.c:502
 msgid "Delete for _Everyone…"
 msgstr "Für _alle löschen…"
 
-#: src/ui_chat.c:500
+#: src/ui_chat.c:504
 msgid "Delete for _Me…"
 msgstr "Nur für _mich löschen…"
 
-#: src/ui_chat.c:563
+#: src/ui_chat.c:567
 #, c-format
 msgid "Not sent with OMEMO: %s."
 msgstr "Nicht mit OMEMO gesendet: %s."
 
-#: src/ui_chat.c:584
+#: src/ui_chat.c:588
 msgid ""
 "OMEMO only works in groups where everyone can see the real addresses (non-"
 "anonymous). The message was not sent."
@@ -529,87 +563,87 @@ msgstr ""
 "OMEMO funktioniert nur in Gruppen, in denen alle die echten Adressen sehen "
 "können (nicht anonym). Die Nachricht wurde nicht gesendet."
 
-#: src/ui_chat.c:614
+#: src/ui_chat.c:618
 msgid "Encrypted with OMEMO (click for options and fingerprints)"
 msgstr "Mit OMEMO verschlüsselt (klicken für Optionen und Fingerabdrücke)"
 
-#: src/ui_chat.c:615
+#: src/ui_chat.c:619
 msgid "Not encrypted (click to turn on OMEMO)"
 msgstr "Nicht verschlüsselt (klicken, um OMEMO einzuschalten)"
 
-#: src/ui_chat.c:675
+#: src/ui_chat.c:679
 msgid "Messages to this chat will be encrypted with OMEMO."
 msgstr "Nachrichten in diesem Chat werden mit OMEMO verschlüsselt."
 
-#: src/ui_chat.c:676
+#: src/ui_chat.c:680
 msgid "Encryption turned off: new messages to this chat will NOT be encrypted."
 msgstr ""
 "Verschlüsselung aus: neue Nachrichten in diesem Chat werden NICHT "
 "verschlüsselt."
 
-#: src/ui_chat.c:696
+#: src/ui_chat.c:700
 msgid "Encrypt with _OMEMO"
 msgstr "Mit _OMEMO verschlüsseln"
 
-#: src/ui_chat.c:698
+#: src/ui_chat.c:702
 msgid "_No encryption"
 msgstr "_Keine Verschlüsselung"
 
-#: src/ui_chat.c:708
+#: src/ui_chat.c:712
 msgid "OMEMO _fingerprints…"
 msgstr "OMEMO-_Fingerabdrücke…"
 
-#: src/ui_chat.c:732
+#: src/ui_chat.c:736
 msgid "No connection: the message was not sent."
 msgstr "Keine Verbindung: Die Nachricht wurde nicht gesendet."
 
-#: src/ui_chat.c:744
+#: src/ui_chat.c:748
 msgid "You are not in the group: the message was not sent."
 msgstr "Sie sind nicht in der Gruppe: Die Nachricht wurde nicht gesendet."
 
-#: src/ui_chat.c:944
+#: src/ui_chat.c:948
 msgid "Participants"
 msgstr "Teilnehmer"
 
-#: src/ui_chat.c:954
+#: src/ui_chat.c:958
 msgid "Double click: mention · Right click: information and administration"
 msgstr "Doppelklick: erwähnen · Rechtsklick: Informationen und Verwaltung"
 
-#: src/ui_chat.c:1068
-msgid "Double-click a contact or a group to chat"
-msgstr "Doppelklicken Sie auf einen Kontakt oder eine Gruppe, um zu chatten"
+#: src/ui_chat.c:1076
+msgid "Click a contact or a group to chat"
+msgstr "Klicke auf einen Kontakt oder eine Gruppe, um zu chatten"
 
-#: src/ui_chat.c:1124
+#: src/ui_chat.c:1132
 #, c-format
 msgid "Could not send %s: %s"
 msgstr "%s konnte nicht gesendet werden: %s"
 
-#: src/ui_chat.c:1170 src/core_omemo.c:600
+#: src/ui_chat.c:1178 src/core_omemo.c:600
 msgid "the connection was lost"
 msgstr "die Verbindung wurde unterbrochen"
 
-#: src/ui_chat.c:1203
+#: src/ui_chat.c:1211
 msgid ""
 "the server does not use HTTPS for files, so an encrypted file cannot be sent"
 msgstr ""
 "der Server verwendet für Dateien kein HTTPS, daher kann keine verschlüsselte "
 "Datei gesendet werden"
 
-#: src/ui_chat.c:1230
+#: src/ui_chat.c:1238
 #, c-format
 msgid "%s is not a file that can be sent"
 msgstr "%s ist keine Datei, die gesendet werden kann"
 
-#: src/ui_chat.c:1237
+#: src/ui_chat.c:1245
 msgid "No connection: the file was not sent."
 msgstr "Keine Verbindung: Die Datei wurde nicht gesendet."
 
-#: src/ui_chat.c:1238
+#: src/ui_chat.c:1246
 msgid "The server is still being queried; try again in a few seconds."
 msgstr ""
 "Der Server wird noch abgefragt; versuchen Sie es in ein paar Sekunden erneut."
 
-#: src/ui_chat.c:1239
+#: src/ui_chat.c:1247
 msgid ""
 "Your server does not allow file uploads (it lacks HTTP File Upload, "
 "XEP-0363)."
@@ -617,147 +651,167 @@ msgstr ""
 "Ihr Server erlaubt kein Hochladen von Dateien (HTTP File Upload, XEP-0363, "
 "fehlt)."
 
-#: src/ui_chat.c:1246
+#: src/ui_chat.c:1254
 #, c-format
 msgid "%s weighs %s and your server accepts up to %s."
 msgstr "%s ist %s groß und Ihr Server akzeptiert bis zu %s."
 
-#: src/ui_chat.c:1273
+#: src/ui_chat.c:1281
 #, c-format
 msgid "%s could not be encrypted"
 msgstr "%s konnte nicht verschlüsselt werden"
 
-#: src/ui_chat.c:1287
+#: src/ui_chat.c:1295
 #, c-format
 msgid "Sending %s (%s)"
 msgstr "%s wird gesendet (%s)"
 
-#: src/ui_chat.c:1293
+#: src/ui_chat.c:1301
 msgid "asking for a slot…"
 msgstr "Platz wird angefragt…"
 
-#: src/ui_chat.c:1299
+#: src/ui_chat.c:1307
 msgid "Cancel the upload"
 msgstr "Hochladen abbrechen"
 
-#: src/ui_chat.c:1371
+#: src/ui_chat.c:1379
 msgid "Send Files"
 msgstr "Dateien senden"
 
-#: src/ui_chat.c:1375 src/ui_chat.c:1795
+#: src/ui_chat.c:1383 src/ui_chat.c:1816
 msgid "_Send"
 msgstr "_Senden"
 
-#: src/ui_chat.c:1388
+#: src/ui_chat.c:1396
 #, c-format
 msgid "Send this file to <b>%s</b>?"
 msgstr "Diese Datei an <b>%s</b> senden?"
 
-#: src/ui_chat.c:1390
+#: src/ui_chat.c:1398
 #, c-format
 msgid "Send %d file to <b>%s</b>?"
 msgid_plural "Send these %d files to <b>%s</b>?"
 msgstr[0] "%d Datei an <b>%s</b> senden?"
 msgstr[1] "Diese %d Dateien an <b>%s</b> senden?"
 
-#: src/ui_chat.c:1400
+#: src/ui_chat.c:1408
 msgid "🔒 Encrypted with OMEMO"
 msgstr "🔒 Mit OMEMO verschlüsselt"
 
-#: src/ui_chat.c:1401
+#: src/ui_chat.c:1409
 msgid "Not encrypted: the server can see the file."
 msgstr "Nicht verschlüsselt: Der Server kann die Datei sehen."
 
-#: src/ui_chat.c:1426
+#: src/ui_chat.c:1434
 msgid "Uncheck to leave this one out"
 msgstr "Abwählen, um diese nicht zu senden"
 
-#: src/ui_chat.c:1482
+#: src/ui_chat.c:1490
 msgid "Attach Files"
 msgstr "Dateien anhängen"
 
-#: src/ui_chat.c:1494
+#: src/ui_chat.c:1502
 msgid "All files"
 msgstr "Alle Dateien"
 
-#: src/ui_chat.c:1498 src/ui_dialogs.c:444 src/gallery.c:549
+#: src/ui_chat.c:1506 src/ui_dialogs.c:444 src/gallery.c:549
 msgid "Images"
 msgstr "Bilder"
 
-#: src/ui_chat.c:1502 src/media.c:120
+#: src/ui_chat.c:1510 src/media.c:120
 msgid "Audio"
 msgstr "Audio"
 
-#: src/ui_chat.c:1670 src/ui_chat.c:1713 src/ui_profile.c:407
+#: src/ui_chat.c:1678 src/ui_chat.c:1721 src/ui_profile.c:407
 msgid "Group Information"
 msgstr "Gruppeninformationen"
 
-#: src/ui_chat.c:1671 src/ui_chat.c:1714
+#: src/ui_chat.c:1679 src/ui_chat.c:1722
 msgid "Contact Information"
 msgstr "Kontaktinformationen"
 
-#: src/ui_chat.c:1694
+#: src/ui_chat.c:1702
 msgid "Search in this chat (Ctrl+F)"
 msgstr "In diesem Chat suchen (Strg+F)"
 
-#: src/ui_chat.c:1704
+#: src/ui_chat.c:1712
 msgid "Images and files from this chat"
 msgstr "Bilder und Dateien aus diesem Chat"
 
-#: src/ui_chat.c:1722
+#: src/ui_chat.c:1730
 msgid "Options ▾"
 msgstr "Optionen ▾"
 
-#: src/ui_chat.c:1725
+#: src/ui_chat.c:1733
 msgid "Group options and administration"
 msgstr "Gruppenoptionen und -verwaltung"
 
-#: src/ui_chat.c:1777
+#: src/ui_chat.c:1744 src/ui_chat.c:1868
+msgid "Close conversation (Ctrl+W)"
+msgstr "Gespräch schließen (Strg+W)"
+
+#: src/ui_chat.c:1798
 msgid "Insert emoji"
 msgstr "Emoji einfügen"
 
-#: src/ui_chat.c:1789
+#: src/ui_chat.c:1810
 msgid "Attach files (you can also drag them into the conversation)"
 msgstr "Dateien anhängen (Sie können sie auch in das Gespräch ziehen)"
 
-#: src/ui_chat.c:1806
+#: src/ui_chat.c:1827
 msgid ""
 "<small><b>✎ Correcting a message</b>  (Enter to send, Esc to cancel)</small>"
 msgstr ""
 "<small><b>✎ Nachricht wird korrigiert</b>  (Enter zum Senden, Esc zum "
 "Abbrechen)</small>"
 
-#: src/ui_chat.c:1814
+#: src/ui_chat.c:1835
 msgid "Cancel the correction"
 msgstr "Korrektur abbrechen"
 
-#: src/ui_chat.c:1847
-msgid "Close conversation (Ctrl+W)"
-msgstr "Gespräch schließen (Strg+W)"
+#: src/ui_chat.c:1933
+#, c-format
+msgid ""
+"<b>You blocked %s.</b> You won't get their messages and they don't see when "
+"you are online."
+msgstr "<b>Du hast %s blockiert.</b> Du bekommst keine Nachrichten mehr und er sieht nicht, wann du online bist."
 
-#: src/ui_chat.c:2088 src/ui_chat.c:2092
+#: src/ui_chat.c:1935
+#, c-format
+msgid "<b>%s is not in your contacts.</b>"
+msgstr "<b>%s ist nicht in deinen Kontakten.</b>"
+
+#: src/ui_chat.c:2010
+msgid "_Ignore"
+msgstr "_Ignorieren"
+
+#: src/ui_chat.c:2013
+msgid "Hide this bar and keep talking without adding them"
+msgstr "Diese Leiste ausblenden und weiterschreiben, ohne hinzuzufügen"
+
+#: src/ui_chat.c:2243 src/ui_chat.c:2247
 #, c-format
 msgid "Error: %s"
 msgstr "Fehler: %s"
 
-#: src/ui_chat.c:2141
+#: src/ui_chat.c:2297
 msgid "Connected"
 msgstr "Verbunden"
 
-#: src/ui_chat.c:2167
+#: src/ui_chat.c:2323
 msgid "You joined the group"
 msgstr "Sie sind der Gruppe beigetreten"
 
-#: src/ui_chat.c:2169
+#: src/ui_chat.c:2325
 msgid "You left the group"
 msgstr "Sie haben die Gruppe verlassen"
 
-#: src/ui_chat.c:2286
+#: src/ui_chat.c:2442
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr "%s hat das Thema geändert: %s"
 
-#: src/ui_chat.c:2287
+#: src/ui_chat.c:2443
 #, c-format
 msgid "Topic: %s"
 msgstr "Thema: %s"
@@ -1072,6 +1126,24 @@ msgstr "Lizenz: GNU GPL Version 3 oder neuer"
 msgid "Lightweight GTK2 XMPP client"
 msgstr "Schlanker XMPP-Client mit GTK2"
 
+#: src/ui_dialogs.c:762
+msgid "Blocked Addresses"
+msgstr "Blockierte Adressen"
+
+#: src/ui_dialogs.c:771
+msgid ""
+"Blocked addresses can't write to you or see when you are online. The list is "
+"kept on the server, so it applies to all your devices."
+msgstr "Blockierte Adressen können dir nicht schreiben und nicht sehen, wann du online bist. Die Liste liegt auf dem Server und gilt für alle deine Geräte."
+
+#: src/ui_dialogs.c:796
+msgid "Address to block (user@server or a whole server)"
+msgstr "Zu blockierende Adresse (benutzer@server oder ein ganzer Server)"
+
+#: src/ui_dialogs.c:810
+msgid "<i>Connect to change the list.</i>"
+msgstr "<i>Verbinde dich, um die Liste zu ändern.</i>"
+
 #: src/ui_profile.c:56
 msgid "The group does not show their real address"
 msgstr "Die Gruppe zeigt die echte Adresse nicht"
@@ -1114,10 +1186,6 @@ msgstr "(keine Ressource)"
 #, c-format
 msgid "Information about %s"
 msgstr "Informationen über %s"
-
-#: src/ui_profile.c:269
-msgid "_Add to Contacts"
-msgstr "Zu Kontakten _hinzufügen"
 
 #: src/ui_profile.c:285
 msgid "<small><i>No public information: this group is anonymous.</i></small>"
@@ -1936,6 +2004,17 @@ msgstr "Dateien von %s"
 #: src/gallery.c:724
 msgid "Open _Folder"
 msgstr "_Ordner öffnen"
+
+#, c-format
+#~ msgid "<b>Contacts (%d)</b>"
+#~ msgstr "<b>Kontakte (%d)</b>"
+
+#, c-format
+#~ msgid "<b>Groups (%d)</b>"
+#~ msgstr "<b>Gruppen (%d)</b>"
+
+#~ msgid "Status message (Enter to apply)"
+#~ msgstr "Statusnachricht (Eingabe zum Übernehmen)"
 
 #~ msgid "GNU General Public License, version 3 or later"
 #~ msgstr "GNU General Public License, Version 3 oder höher"

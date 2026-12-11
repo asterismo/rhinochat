@@ -7,8 +7,8 @@ in C/GTK2: Pidgin-style single window, chat bubbles, avatars and group
 chats.*
 
 Cliente XMPP (Jabber) liviano en C, con GTK2 y libstrophe. Se inspira en
-Pidgin, pero usa **una sola ventana fija**: la lista de contactos a la
-izquierda y las conversaciones en pestañas a la derecha.
+Pidgin, pero usa **una sola ventana fija**: la barra de contactos y grupos
+a la izquierda y la conversación a la derecha.
 
 Está pensado para Slackware 15.0 de **32 y 64 bits** y para máquinas con
 poca memoria.
@@ -40,13 +40,22 @@ igual.
 ## Qué hace (versión 0.3.0)
 
 **Ventana y listas**
-- Pestañas **Contactos** y **Grupos** a la izquierda y conversaciones a la
-  derecha, en una sola ventana.
-- Cada contacto muestra su avatar con un punto de estado.
+- La barra de la izquierda es el centro de todo. Tiene tres pestañas:
+  **Recientes** (la primera, con la que arranca), **Contactos** (ícono de
+  una persona) y **Grupos** (ícono de dos personas). Al lado, un botón para
+  ver también a los contactos desconectados (apagado de entrada).
+- A la derecha se ve una sola conversación, sin pestañas: se cambia desde
+  la barra, donde queda marcada la que está abierta. La ✕ de la cabecera
+  (o Ctrl+W) la cierra.
+- Los contactos tienen avatar redondo con un punto de estado y los grupos
+  avatar cuadrado, más chicos que antes para que entren más filas.
 - Si un contacto o un grupo tiene mensajes sin leer, aparece **en negrita**
-  con un contador rojo. Lo mismo pasa con la pestaña de la lista y con la
-  pestaña de la conversación. Un contacto con mensajes sin leer se ve
-  aunque esté desconectado.
+  con un contador rojo, y la pestaña muestra cuántos hay. Un contacto con
+  mensajes sin leer se ve aunque esté desconectado.
+- Abajo, una **búsqueda** filtra contactos y grupos mientras escribís (por
+  nombre o por la parte de la dirección antes de la @; con una @ busca la
+  dirección entera). Enter abre el primero y Esc borra. El mensaje de
+  estado se cambia desde el último ítem del selector de estado.
 
 **Mensajes**
 - **Globos** al estilo Delta Chat: los tuyos a la derecha y los del otro a
@@ -143,10 +152,33 @@ igual.
   la lista y de los marcadores y, si sos dueño, eliminar el grupo.
 
 **Pestaña Recientes**
-- Junto a Contactos y Grupos, las últimas conversaciones mezcladas y
-  ordenadas por el último mensaje, con una vista previa ("Vos: …",
-  "carla: …") y la hora o el día. Las que tienen mensajes sin leer van en
-  negrita con su contador. RhinoChat recuerda qué pestaña dejaste abierta.
+- En secciones: primero los **Grupos** (los que tuvieron actividad, del más
+  reciente al más viejo, y después los demás guardados), luego las
+  **Conversaciones** privadas por último mensaje y al final los contactos
+  **Conectados** que no aparecieron antes. Cada fila tiene una vista previa
+  ("Vos: …", "carla: …") y la hora o el día; con mensajes sin leer, en
+  negrita con su contador.
+
+**Desconocidos y bloqueo** (XEP-0191)
+- Si te escribe alguien que no está en tus contactos, arriba de la
+  conversación aparece una barra: **Agregar a contactos**, **Bloquear** o
+  **Ignorar** (oculta la barra y seguís hablando).
+- Una dirección bloqueada no te puede escribir ni ve cuándo estás
+  conectado. La lista se guarda en el servidor, así que vale para todos
+  tus dispositivos. También se bloquea y desbloquea con clic derecho en la
+  barra lateral, y en **Contactos → Direcciones bloqueadas…** se ve la
+  lista completa, se agregan direcciones (o servidores enteros) y se
+  quitan.
+
+**Lo que llegó mientras no estabas** (XEP-0313 y XEP-0198)
+- Al conectar, RhinoChat le pide al archivo del servidor (MAM) los
+  mensajes desde el último que tiene guardado (la primera vez, los de los
+  últimos 30 días), incluidos los que mandaste desde el celular. Los
+  descifra si vienen con OMEMO, los guarda en orden y marca los no leídos.
+- En los grupos pide lo que falta desde el último mensaje guardado.
+- Usa Stream Management: si la conexión se corta un momento, intenta
+  retomar la sesión sin perder mensajes; si el servidor no lo permite,
+  arma una nueva y el archivo completa lo que faltó.
 
 **Correcciones y avisos de lectura**
 - **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo
@@ -350,7 +382,7 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
   darse cuenta enseguida si la conexión quedó muerta.
 - Enter envía y Shift+Enter agrega una línea.
 - ↑ con la entrada vacía corrige el último mensaje; Esc cancela.
-- Ctrl+W cierra la pestaña.
+- Ctrl+W cierra la conversación.
 - Ctrl+F busca en la conversación y Ctrl+Shift+F en todas (también la
   lupa de la cabecera).
 - Ctrl+M abre una conversación nueva, Ctrl+B agrega un contacto,
@@ -385,7 +417,9 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
 
 ## Hoja de ruta
 
-1. **Varias cuentas** y panel de cuentas: crear cuentas desde RhinoChat
+1. **Varias cuentas** conectadas a la vez, con todos los contactos
+   mezclados en la barra lateral (una marca de color por cuenta), y panel
+   de cuentas: crear cuentas desde RhinoChat
    (XEP-0077) y elegir con qué cuenta agregar un contacto o un grupo.
    También estados personalizados al estilo ICQ, tu avatar con recorte,
    la edición del perfil y notificaciones del sistema (D-Bus)
@@ -395,8 +429,7 @@ verificado) y corta la conexión. Ver `certfail_handler()` en `src/core.c`.
    - grabar notas de voz;
    - pegar capturas de pantalla y quitar la ubicación (EXIF) de las fotos
      antes de enviarlas;
-   - reacciones con emojis (XEP-0444);
-   - bloqueo de usuarios (XEP-0191) e ignorar a desconocidos.
+   - reacciones con emojis (XEP-0444).
 3. **Buscar salas públicas** en tu servidor y en los servidores de tus
    contactos (disco#items).
 4. **OMEMO, siguientes pasos**: reparar sesiones rotas automáticamente,
