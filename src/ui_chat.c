@@ -1929,6 +1929,11 @@ gint64 chat_mam_since(void)
     return history_newest_chat(app_account_jid());
 }
 
+gint64 chat_room_since(const char *room)
+{
+    return history_newest_peer(app_account_jid(), room);
+}
+
 gboolean chat_seen(const char *peer, const char *id, gboolean outgoing)
 {
     (void)outgoing;

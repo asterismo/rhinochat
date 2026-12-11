@@ -78,6 +78,7 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel);
 void chat_open(const char *bare, gboolean focus);
 const char *chat_current_peer(void);   /* pestaña elegida, o NULL */
 gint64 chat_mam_since(void);
+gint64 chat_room_since(const char *room);
 gboolean chat_seen(const char *peer, const char *id, gboolean outgoing);
 void chat_mam_done(gboolean ok, int count);
 void chat_retracted(const char *peer, const char *nick, const char *target,

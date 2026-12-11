@@ -618,6 +618,22 @@ gint64 history_newest_chat(const char *account)
     return r;
 }
 
+gint64 history_newest_peer(const char *account, const char *peer)
+{
+    sqlite3_stmt *st;
+    gint64 r = 0;
+    if (!db || !account || !peer)
+        return 0;
+    sqlite3_prepare_v2(db, "SELECT MAX(ts) FROM messages WHERE account=? AND peer=?",
+                       -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW)
+        r = sqlite3_column_int64(st, 0);
+    sqlite3_finalize(st);
+    return r;
+}
+
 gboolean history_seen(const char *account, const char *peer, const char *id)
 {
     sqlite3_stmt *st;

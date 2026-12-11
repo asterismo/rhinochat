@@ -311,6 +311,7 @@ int main(int argc, char **argv)
     cb.mam_since = chat_mam_since;
     cb.seen = chat_seen;
     cb.mam_done = chat_mam_done;
+    cb.room_since = chat_room_since;
     cb.receipt = chat_receipt;
     cb.message_error = chat_error;
     cb.subscribe_request = dialog_subscribe_request;

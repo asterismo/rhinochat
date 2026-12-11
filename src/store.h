@@ -97,6 +97,7 @@ void history_delete(const char *account, const char *peer, const char *sender,
 
 /* MAM: último mensaje 1 a 1 guardado, y si un id ya está */
 gint64 history_newest_chat(const char *account);
+gint64 history_newest_peer(const char *account, const char *peer);
 gboolean history_seen(const char *account, const char *peer, const char *id);
 
 /* adjuntos: url -> ruta relativa a la carpeta de archivos */

@@ -85,6 +85,8 @@ typedef struct {
     gint64 (*mam_since)(void);
     gboolean (*seen)(const char *peer, const char *id, gboolean outgoing);
     void (*mam_done)(gboolean ok, int count);
+    /* último mensaje guardado de una sala (para pedir lo que falta) */
+    gint64 (*room_since)(const char *room);
     /* XEP-0424: el autor borró para todos el mensaje target_id (en 1 a 1
        el id del mensaje; en grupos el stanza-id de la sala). nick: en
        grupos, quién lo pide; own: lo borramos nosotros (otro dispositivo

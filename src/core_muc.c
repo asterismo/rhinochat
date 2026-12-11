@@ -65,7 +65,20 @@ static void send_join(MucRoom *r)
     xmpp_stanza_t *p = xmpp_presence_new(C.ctx), *x = el("x", NS_MUC), *h;
     xmpp_stanza_set_to(p, to);
     h = el("history", NULL);
-    xmpp_stanza_set_attribute(h, "maxstanzas", "30");
+    {
+        /* lo que pasó desde el último mensaje que tenemos (la sala manda
+           lo que guarda; lo repetido se descarta por stanza-id) */
+        gint64 last = C.cb.room_since ? C.cb.room_since(r->room) : 0;
+        if (last > 0) {
+            GDateTime *dt = g_date_time_new_from_unix_utc(last - 60);
+            char *since = g_date_time_format(dt, "%Y-%m-%dT%H:%M:%SZ");
+            xmpp_stanza_set_attribute(h, "since", since);
+            xmpp_stanza_set_attribute(h, "maxstanzas", "500");
+            g_free(since);
+            g_date_time_unref(dt);
+        } else
+            xmpp_stanza_set_attribute(h, "maxstanzas", "30");
+    }
     add_child_release(x, h);
     if (r->password && *r->password)
         add_text_child(x, "password", r->password);
