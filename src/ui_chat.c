@@ -1918,11 +1918,89 @@ static void count_unread(Conv *c)
         gtk_window_set_urgency_hint(GTK_WINDOW(W.win), TRUE);
 }
 
+/* ------------------------------------------------------------------ */
+/* puesta al día desde el archivo del servidor (MAM)                    */
+
+static GHashTable *mam_unread;   /* peer -> no leídos traídos del archivo */
+static GHashTable *mam_reload;   /* peers con pestaña abierta a recargar */
+
+gint64 chat_mam_since(void)
+{
+    return history_newest_chat(app_account_jid());
+}
+
+gboolean chat_seen(const char *peer, const char *id, gboolean outgoing)
+{
+    (void)outgoing;
+    return history_seen(app_account_jid(), peer, id);
+}
+
+static void mam_note(const char *peer, gboolean incoming)
+{
+    int n;
+    if (!mam_unread)
+        mam_unread = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    n = GPOINTER_TO_INT(g_hash_table_lookup(mam_unread, peer));
+    /* lo que escribimos nosotros (desde otro dispositivo) cuenta como leído */
+    g_hash_table_replace(mam_unread, g_strdup(peer), GINT_TO_POINTER(incoming ? n + 1 : 0));
+}
+
+void chat_mam_done(gboolean ok, int count)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    (void)ok; (void)count;
+    if (mam_unread) {
+        g_hash_table_iter_init(&it, mam_unread);
+        while (g_hash_table_iter_next(&it, &k, &v)) {
+            Conv *c = get_conv(k, FALSE);
+            int n = GPOINTER_TO_INT(v);
+            if (n <= 0)
+                continue;
+            if (c) {
+                if (!is_watching(c))
+                    set_unread(c, c->unread + n);
+            } else
+                buddy_set_unread(k, buddy_get_unread(k) + n);
+        }
+        g_hash_table_remove_all(mam_unread);
+    }
+    if (mam_reload) {
+        /* recargar en orden las pestañas abiertas que recibieron algo */
+        g_hash_table_iter_init(&it, mam_reload);
+        while (g_hash_table_iter_next(&it, &k, &v)) {
+            Conv *c = get_conv(k, FALSE);
+            if (c && !c->room) {
+                msgview_sleep(c->mv);
+                msgview_wake(c->mv);
+                history_load_last(app_account_jid(), c->bare, 50, history_cb, c);
+                msgview_scroll_end(c->mv);
+            }
+        }
+        g_hash_table_remove_all(mam_reload);
+    }
+    buddy_recent_changed();
+}
+
 void chat_incoming(const CoreMsg *m)
 {
     Conv *c;
     gboolean existed;
     const char *acc = app_account_jid();
+
+    if (m->archived && !m->replace_id) {
+        /* del archivo: al historial, sin abrir pestañas ni avisar */
+        if (!history_add_enc(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
+                             m->id, m->encryption))
+            return;
+        mam_note(m->peer, !m->outgoing);
+        if (get_conv(m->peer, FALSE)) {
+            if (!mam_reload)
+                mam_reload = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+            g_hash_table_add(mam_reload, g_strdup(m->peer));
+        }
+        return;
+    }
 
     c = get_conv(m->peer, FALSE);
     /* XEP-0308: corrección de un mensaje anterior del mismo remitente */
@@ -1982,6 +2060,8 @@ void chat_receipt(const char *bare, const char *id, int level,
     int status = level >= 2 ? MSG_READ : MSG_RECEIVED;
     if (outgoing) {
         /* lo leímos en otro dispositivo */
+        if (level >= 2 && mam_unread && g_hash_table_contains(mam_unread, bare))
+            g_hash_table_replace(mam_unread, g_strdup(bare), GINT_TO_POINTER(0));
         if (level >= 2 && c) {
             if (c->unread)
                 set_unread(c, 0);

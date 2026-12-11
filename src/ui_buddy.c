@@ -506,6 +506,11 @@ static void update_tab_labels(void)
     }
 }
 
+int buddy_get_unread(const char *bare)
+{
+    return GPOINTER_TO_INT(g_hash_table_lookup(B.unread, bare));
+}
+
 void buddy_set_unread(const char *bare, int n)
 {
     Contact *c = g_hash_table_lookup(B.contacts, bare);

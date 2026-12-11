@@ -95,6 +95,10 @@ char *history_stanza_id(const char *account, const char *peer, const char *msg_i
 void history_delete(const char *account, const char *peer, const char *sender,
                     gboolean outgoing, const char *msg_id);
 
+/* MAM: último mensaje 1 a 1 guardado, y si un id ya está */
+gint64 history_newest_chat(const char *account);
+gboolean history_seen(const char *account, const char *peer, const char *id);
+
 /* adjuntos: url -> ruta relativa a la carpeta de archivos */
 char *store_file_rel(const char *url);                  /* g_free o NULL */
 gboolean store_file_rel_used(const char *rel);

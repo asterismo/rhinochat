@@ -603,6 +603,37 @@ void history_scan_links(LinkScanFn fn, gpointer ud)
     sqlite3_finalize(st);
 }
 
+gint64 history_newest_chat(const char *account)
+{
+    sqlite3_stmt *st;
+    gint64 r = 0;
+    if (!db || !account)
+        return 0;
+    sqlite3_prepare_v2(db, "SELECT MAX(ts) FROM messages WHERE account=? AND sender IS NULL",
+                       -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW)
+        r = sqlite3_column_int64(st, 0);
+    sqlite3_finalize(st);
+    return r;
+}
+
+gboolean history_seen(const char *account, const char *peer, const char *id)
+{
+    sqlite3_stmt *st;
+    gboolean r;
+    if (!db || !account || !peer || !id)
+        return FALSE;
+    sqlite3_prepare_v2(db, "SELECT 1 FROM messages WHERE account=? AND peer=?"
+                       " AND (stanza_id=?3 OR msg_id=?3) LIMIT 1", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, id, -1, SQLITE_TRANSIENT);
+    r = sqlite3_step(st) == SQLITE_ROW;
+    sqlite3_finalize(st);
+    return r;
+}
+
 void history_recent(const char *account, int n, RecentFn fn, gpointer ud)
 {
     sqlite3_stmt *st;

@@ -66,6 +66,7 @@ typedef struct {
     gboolean markable;       /* pide aviso de leído (XEP-0333) */
     int encryption;          /* CORE_ENC_* */
     gint64 ts;
+    gboolean archived;       /* vino del archivo del servidor (MAM) */
 } CoreMsg;
 
 typedef struct {
@@ -79,6 +80,11 @@ typedef struct {
     /* mensaje entrante o saliente (outgoing=TRUE si lo enviamos nosotros,
        incluyendo copias de carbons enviadas desde otro dispositivo) */
     void (*message)(const CoreMsg *m);
+    /* MAM (XEP-0313): fecha del último mensaje 1 a 1 guardado (0 = nada),
+       si un mensaje ya está en el historial, y fin de la puesta al día */
+    gint64 (*mam_since)(void);
+    gboolean (*seen)(const char *peer, const char *id, gboolean outgoing);
+    void (*mam_done)(gboolean ok, int count);
     /* XEP-0424: el autor borró para todos el mensaje target_id (en 1 a 1
        el id del mensaje; en grupos el stanza-id de la sala). nick: en
        grupos, quién lo pide; own: lo borramos nosotros (otro dispositivo

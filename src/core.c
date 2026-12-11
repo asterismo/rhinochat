@@ -315,6 +315,7 @@ static int roster_result(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
     muc_on_connected();
     upload_on_connected();
     omemo_on_connected();
+    mam_on_connected();   /* traer lo que llegó mientras no estábamos */
     return 0;
 }
 
@@ -617,6 +618,26 @@ static void handle_marks(xmpp_stanza_t *msg, const char *peer,
     }
 }
 
+static gboolean archived_now;   /* deliver() llamado desde el archivo */
+
+static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                    gboolean outgoing);
+
+void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing)
+{
+    archived_now = TRUE;
+    deliver(msg, wrapper, outgoing);
+    archived_now = FALSE;
+}
+
+/* id con que se guardó: el origin-id (XEP-0359) o el id del mensaje */
+static const char *msg_key_id(xmpp_stanza_t *msg)
+{
+    xmpp_stanza_t *o = xmpp_stanza_get_child_by_name_and_ns(msg, "origin-id", NS_SID);
+    const char *id = o ? xmpp_stanza_get_attribute(o, "id") : NULL;
+    return id && *id ? id : xmpp_stanza_get_id(msg);
+}
+
 static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
                     gboolean outgoing)
 {
@@ -630,6 +651,13 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
         return; /* MUC: más adelante */
     peer = peer_full ? bare_of(peer_full)
                      : g_strdup(C.own_bare ? strchr(C.own_bare, '@') + 1 : "");
+    if (archived_now && C.cb.seen &&
+        ((xmpp_stanza_get_id(msg) && C.cb.seen(peer, xmpp_stanza_get_id(msg), outgoing)) ||
+         (msg_key_id(msg) && C.cb.seen(peer, msg_key_id(msg), outgoing)))) {
+        /* ya lo tenemos: no descifrar de nuevo (OMEMO no deja) */
+        g_free(peer);
+        return;
+    }
     handle_marks(msg, peer, outgoing);
     if (retract_id_of(msg)) {
         /* borrado para todos: no mostrar el texto de reemplazo */
@@ -674,7 +702,8 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
     m.peer = peer;
     m.resource = resource_of(peer_full);
     m.body = body;
-    m.id = xmpp_stanza_get_id(msg);
+    m.id = xmpp_stanza_get_id(msg) ? xmpp_stanza_get_id(msg) : msg_key_id(msg);
+    m.archived = archived_now;
     m.replace_id = replace_id_of(msg);
     m.outgoing = outgoing;
     m.markable = xmpp_stanza_get_child_by_name_and_ns(msg, "markable",
@@ -682,7 +711,7 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
     m.ts = stanza_time(msg, wrapper);
 
     /* XEP-0184: confirmar la recepción si lo piden (no a copias nuestras) */
-    if (!outgoing && m.id && *m.id && peer_full && strchr(peer_full, '/') &&
+    if (!archived_now && !outgoing && m.id && *m.id && peer_full && strchr(peer_full, '/') &&
         xmpp_stanza_get_child_by_name_and_ns(msg, "request", NS_RECEIPTS) &&
         may_confirm(peer) && C.state == CORE_CONNECTED)
         send_receipt(peer_full, m.id);
@@ -709,7 +738,7 @@ static int message_handler(xmpp_conn_t *conn, xmpp_stanza_t *st, void *ud)
         return 1;
     }
 
-    if (pep_handle_event(st) || muc_handle_message(st))
+    if (pep_handle_event(st) || mam_handle_message(st) || muc_handle_message(st))
         return 1;
 
     carbon = xmpp_stanza_get_child_by_name_and_ns(st, "received", NS_CARBONS);
@@ -885,22 +914,37 @@ static gboolean tick(gpointer ud)
     return G_SOURCE_CONTINUE;
 }
 
-static void teardown(void)
+/* keep_sm: si la conexión se cortó sola, guardar su estado de Stream
+   Management (XEP-0198) para reanudarla en el próximo intento: el servidor
+   reenvía lo que no llegó y libstrophe reenvía lo que mandamos sin acuse.
+   El estado vive en el contexto, así que el contexto se conserva. */
+static void teardown_ex(gboolean keep_sm)
 {
     if (C.tick_id) {
         g_source_remove(C.tick_id);
         C.tick_id = 0;
     }
     if (C.conn) {
+        if (keep_sm && !C.sm && xmpp_conn_is_disconnected(C.conn))
+            C.sm = xmpp_conn_get_sm_state(C.conn);
         xmpp_conn_release(C.conn);
         C.conn = NULL;
     }
     if (C.pending)
         g_ptr_array_set_size(C.pending, 0);
-    if (C.ctx) {
+    if (!C.sm && C.ctx) {
         xmpp_ctx_free(C.ctx);
         C.ctx = NULL;
     }
+}
+
+static void teardown(void)
+{
+    if (C.sm) {
+        xmpp_free_sm_state(C.sm);
+        C.sm = NULL;
+    }
+    teardown_ex(FALSE);
 }
 
 static void clear_cert(void)
@@ -1020,9 +1064,12 @@ static gboolean after_disconnect(gpointer ud)
     keepalive_stop();
     C.idle_id = 0;
     C.disconnect_reason = NULL;
-    teardown();
+    /* corte no pedido: conservar la sesión para reanudarla */
+    teardown_ex(C.want_online && !C.user_disconnect && !C.auth_failed &&
+                !C.no_reconnect && !C.cert_sha256);
     clear_presences();
     muc_on_disconnected();
+    mam_on_disconnected();
     upload_on_disconnected();
     omemo_on_disconnected();
     g_clear_pointer(&C.own_bare, g_free);
@@ -1165,12 +1212,21 @@ static void account_free_fields(CoreAccount *a)
 static gboolean start_connection(void)
 {
     char *full;
-    teardown();
+    if (C.sm)
+        teardown_ex(FALSE);   /* deja el contexto: el estado SM vive en él */
+    else
+        teardown();
     clear_cert();
-    C.ctx = xmpp_ctx_new(NULL, C.debug
-                         ? xmpp_get_default_logger(XMPP_LEVEL_DEBUG) : NULL);
+    if (!C.ctx)
+        C.ctx = xmpp_ctx_new(NULL, C.debug
+                             ? xmpp_get_default_logger(XMPP_LEVEL_DEBUG) : NULL);
     C.conn = xmpp_conn_new(C.ctx);
     xmpp_conn_set_flags(C.conn, XMPP_CONN_FLAG_MANDATORY_TLS);
+    if (C.sm) {
+        if (xmpp_conn_set_sm_state(C.conn, C.sm) != XMPP_EOK)
+            xmpp_free_sm_state(C.sm);
+        C.sm = NULL;   /* ahora es de la conexión */
+    }
     full = (C.acc.resource && *C.acc.resource)
         ? g_strdup_printf("%s/%s", C.acc.jid, C.acc.resource)
         : g_strdup(C.acc.jid);
@@ -1214,6 +1270,10 @@ gboolean core_connect(const CoreAccount *acc, PresenceShow show,
     if (C.reconnect_id) {
         g_source_remove(C.reconnect_id);
         C.reconnect_id = 0;
+    }
+    if (C.sm && g_strcmp0(C.acc.jid, acc->jid)) {
+        /* otra cuenta: la sesión guardada no sirve */
+        teardown();
     }
     account_free_fields(&C.acc);
     C.acc.jid = g_strdup(acc->jid);

@@ -33,6 +33,8 @@
 #define NS_MUC_OWNER "http://jabber.org/protocol/muc#owner"
 #define NS_BOOKMARKS "urn:xmpp:bookmarks:1"
 #define NS_XDATA    "jabber:x:data"
+#define NS_MAM      "urn:xmpp:mam:2"
+#define NS_RSM      "http://jabber.org/protocol/rsm"
 #define NS_SID      "urn:xmpp:sid:0"
 #define NS_RETRACT  "urn:xmpp:message-retract:1"
 #define NS_FALLBACK "urn:xmpp:fallback:0"
@@ -56,6 +58,7 @@ typedef struct {
     gboolean debug;
 
     xmpp_ctx_t *ctx;
+    xmpp_sm_state_t *sm;      /* XEP-0198: para reanudar tras un corte */
     xmpp_conn_t *conn;
     CoreState state;
     guint tick_id;
@@ -124,6 +127,12 @@ const char *const *pep_features(void);
 gboolean pep_handle_iq(xmpp_stanza_t *st);          /* TRUE si la atendió */
 gboolean pep_handle_event(xmpp_stanza_t *msg);      /* TRUE si era un evento PEP */
 void pep_handle_presence(const char *bare, xmpp_stanza_t *st);
+/* core_mam.c */
+void mam_on_connected(void);
+void mam_on_disconnected(void);
+gboolean mam_handle_message(xmpp_stanza_t *st);
+gboolean mam_active(void);
+void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing);
 void pep_on_connected(void);
 
 /* core_muc.c */

@@ -42,6 +42,7 @@ void buddy_state_changed(CoreState st, const char *error);
 void buddy_clear(void);
 void buddy_avatar_changed(const char *bare);
 void buddy_set_unread(const char *bare, int n);
+int buddy_get_unread(const char *bare);
 /* hubo actividad: reordenar la pestaña Recientes (se agrupa en un idle) */
 void buddy_recent_changed(void);
 const char *buddy_display_name(const char *bare);
@@ -76,6 +77,9 @@ const char *groups_name(const char *room);
 GtkWidget *chat_panel_create(GtkWidget *toplevel);
 void chat_open(const char *bare, gboolean focus);
 const char *chat_current_peer(void);   /* pestaña elegida, o NULL */
+gint64 chat_mam_since(void);
+gboolean chat_seen(const char *peer, const char *id, gboolean outgoing);
+void chat_mam_done(gboolean ok, int count);
 void chat_retracted(const char *peer, const char *nick, const char *target,
                     gboolean own, gboolean groupchat);
 void chat_close(const char *bare);
