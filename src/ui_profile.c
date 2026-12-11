@@ -414,7 +414,7 @@ void profile_show_room(const char *room)
     g_object_set_data_full(G_OBJECT(d), "room", g_strdup(room), g_free);
     top = gtk_hbox_new(FALSE, 12);
     gtk_container_set_border_width(GTK_CONTAINER(top), 12);
-    pb = avatar_get(room, groups_name(room), 96);
+    pb = avatar_get_room(room, groups_name(room), 96);
     img = gtk_image_new_from_pixbuf(pb);
     g_object_unref(pb);
     gtk_box_pack_start(GTK_BOX(top), img, FALSE, FALSE, 0);

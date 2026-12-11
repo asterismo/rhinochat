@@ -219,7 +219,22 @@ static GdkPixbuf *surface_to_pixbuf(cairo_surface_t *s, int size)
     return pb;
 }
 
-static GdkPixbuf *generated(const char *key, const char *label, int size)
+/* radio de las esquinas de los avatares de salas (cuadrados redondeados) */
+#define SQ_RADIUS(size) ((size) * 0.24)
+
+static void rounded_rect(cairo_t *cr, double size)
+{
+    double r = SQ_RADIUS(size);
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, size - r, r, r, -G_PI / 2, 0);
+    cairo_arc(cr, size - r, size - r, r, 0, G_PI / 2);
+    cairo_arc(cr, r, size - r, r, G_PI / 2, G_PI);
+    cairo_arc(cr, r, r, r, G_PI, 3 * G_PI / 2);
+    cairo_close_path(cr);
+}
+
+static GdkPixbuf *generated_shape(const char *key, const char *label, int size,
+                                  gboolean square)
 {
     cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32,
                                                     size, size);
@@ -240,7 +255,10 @@ static GdkPixbuf *generated(const char *key, const char *label, int size)
         initial[g_unichar_to_utf8(c, initial)] = 0;
     }
     hsl_to_rgb(key_hue(key), 0.50, 0.52, &r, &g, &b);
-    cairo_arc(cr, size / 2.0, size / 2.0, size / 2.0, 0, 2 * G_PI);
+    if (square)
+        rounded_rect(cr, size);
+    else
+        cairo_arc(cr, size / 2.0, size / 2.0, size / 2.0, 0, 2 * G_PI);
     cairo_set_source_rgb(cr, r, g, b);
     cairo_fill(cr);
 
@@ -261,8 +279,10 @@ static GdkPixbuf *generated(const char *key, const char *label, int size)
     return pb;
 }
 
-/* recorta al centro, escala y aplica una máscara circular suavizada */
-static GdkPixbuf *round_crop(GdkPixbuf *src, int size)
+
+/* recorta al centro, escala y aplica una máscara suavizada: círculo
+   (personas) o cuadrado con esquinas redondeadas (salas) */
+static GdkPixbuf *crop_shape(GdkPixbuf *src, int size, gboolean square)
 {
     int w = gdk_pixbuf_get_width(src), h = gdk_pixbuf_get_height(src);
     int side = MIN(w, h), x, y;
@@ -275,9 +295,15 @@ static GdkPixbuf *round_crop(GdkPixbuf *src, int size)
     double c = size / 2.0;
     for (y = 0; y < size; y++)
         for (x = 0; x < size; x++) {
-            double d = hypot(x + 0.5 - c, y + 0.5 - c);
-            double a = CLAMP(c - d + 0.5, 0.0, 1.0);
+            double a;
             guchar *p = px + y * rs + x * 4;
+            if (square) {
+                double rr = SQ_RADIUS(size);
+                double dx = MAX(fabs(x + 0.5 - c) - (c - rr), 0.0);
+                double dy = MAX(fabs(y + 0.5 - c) - (c - rr), 0.0);
+                a = CLAMP(rr - hypot(dx, dy) + 0.5, 0.0, 1.0);
+            } else
+                a = CLAMP(c - hypot(x + 0.5 - c, y + 0.5 - c) + 0.5, 0.0, 1.0);
             p[3] = (guchar)(p[3] * a);
         }
     g_object_unref(sq);
@@ -285,14 +311,16 @@ static GdkPixbuf *round_crop(GdkPixbuf *src, int size)
     return out;
 }
 
-GdkPixbuf *avatar_get(const char *key, const char *label, int size)
+
+static GdkPixbuf *avatar_get_shape(const char *key, const char *label, int size,
+                                   gboolean square)
 {
-    char *ck = g_strdup_printf("%s|%d|-", key ? key : "", size);
+    char *ck = g_strdup_printf("%s|%d|%s", key ? key : "", size, square ? "sq" : "-");
     GdkPixbuf *pb = g_hash_table_lookup(A.scaled, ck);
     if (!pb) {
         char *h = key ? hash_for(key) : NULL;
         GdkPixbuf *o = h ? load_at(h, size) : NULL;
-        pb = o ? round_crop(o, size) : generated(key, label, size);
+        pb = o ? crop_shape(o, size, square) : generated_shape(key, label, size, square);
         if (o)
             g_object_unref(o);
         scaled_insert(ck, pb);
@@ -301,6 +329,16 @@ GdkPixbuf *avatar_get(const char *key, const char *label, int size)
         g_free(ck);
     }
     return g_object_ref(pb);
+}
+
+GdkPixbuf *avatar_get(const char *key, const char *label, int size)
+{
+    return avatar_get_shape(key, label, size, FALSE);
+}
+
+GdkPixbuf *avatar_get_room(const char *key, const char *label, int size)
+{
+    return avatar_get_shape(key, label, size, TRUE);
 }
 
 static guint32 status_rgb(PresenceShow s)
@@ -469,4 +507,54 @@ void avatar_maybe_fetch(const char *bare)
         return;
     g_hash_table_add(A.asked, g_strdup(bare));
     core_fetch_avatar_meta(bare);
+}
+
+/* ------------------------------------------------------------------ */
+/* íconos de las pestañas laterales, dibujados (no dependen del tema)  */
+
+static void person(cairo_t *cr, double cx, double top, double s)
+{
+    /* cabeza y hombros */
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, cx, top + s * 0.22, s * 0.20, 0, 2 * G_PI);
+    cairo_fill(cr);
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, cx, top + s * 0.98, s * 0.42, G_PI, 2 * G_PI);
+    cairo_close_path(cr);
+    cairo_fill(cr);
+}
+
+GdkPixbuf *avatar_side_icon(SideIcon kind, int size)
+{
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+    cairo_t *cr = cairo_create(s);
+    GdkPixbuf *pb;
+    double z = size;
+    cairo_set_source_rgb(cr, 0.33, 0.38, 0.47);
+    switch (kind) {
+    case SIDE_PERSON:
+        person(cr, z * 0.5, z * 0.08, z * 0.9);
+        break;
+    case SIDE_PEOPLE:
+        cairo_set_source_rgb(cr, 0.55, 0.60, 0.68);
+        person(cr, z * 0.68, z * 0.04, z * 0.72);
+        cairo_set_source_rgb(cr, 0.33, 0.38, 0.47);
+        person(cr, z * 0.36, z * 0.20, z * 0.78);
+        break;
+    case SIDE_OFFLINE:
+        person(cr, z * 0.42, z * 0.08, z * 0.86);
+        /* punto gris de "desconectado" con borde blanco */
+        cairo_arc(cr, z * 0.76, z * 0.74, z * 0.22, 0, 2 * G_PI);
+        cairo_set_source_rgb(cr, 1, 1, 1);
+        cairo_fill_preserve(cr);
+        cairo_new_path(cr);
+        cairo_arc(cr, z * 0.76, z * 0.74, z * 0.15, 0, 2 * G_PI);
+        cairo_set_source_rgb(cr, 0.62, 0.62, 0.62);
+        cairo_fill(cr);
+        break;
+    }
+    cairo_destroy(cr);
+    pb = surface_to_pixbuf(s, size);
+    cairo_surface_destroy(s);
+    return pb;
 }

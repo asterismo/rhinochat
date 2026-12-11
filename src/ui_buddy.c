@@ -71,8 +71,11 @@ static struct {
     GtkListStore *cstore;
     GHashTable *unread;     /* bare -> no leídos (también desconocidos) */
     guint recent_idle;
-    GtkWidget *status_combo, *status_entry, *state_label;
-    GtkWidget *mi_add, *mi_newmsg, *mi_join;
+    GtkWidget *status_combo, *search_entry, *state_label, *offline_btn;
+    GtkWidget *mi_add, *mi_newmsg, *mi_join, *mi_offline;
+    GtkTreeModel *rfilter;  /* grupos filtrados por la búsqueda */
+    char *search;           /* texto de búsqueda (casefold) o NULL */
+    int combo_last;         /* para volver tras "Mensaje de estado…" */
     gboolean show_offline;
     gboolean updating;
 } B;
@@ -173,6 +176,51 @@ static char *name_markup(const char *name, int unread)
     return r;
 }
 
+/* ¿el nombre o la dirección coinciden con la búsqueda de abajo? */
+static gboolean search_match(const char *name, const char *jid)
+{
+    gboolean ok = FALSE;
+    char *cf;
+    if (!B.search)
+        return TRUE;
+    if (name) {
+        cf = g_utf8_casefold(name, -1);
+        ok = strstr(cf, B.search) != NULL;
+        g_free(cf);
+    }
+    if (!ok && jid) {
+        /* la dirección completa solo si se escribe una "@"; si no, solo la
+           parte del usuario (todas comparten el servidor y "ca" coincidiría
+           con "localhost") */
+        const char *at = strchr(jid, '@');
+        char *part = strchr(B.search, '@') || !at ? g_strdup(jid)
+                                                  : g_strndup(jid, at - jid);
+        cf = g_utf8_casefold(part, -1);
+        ok = strstr(cf, B.search) != NULL;
+        g_free(cf);
+        g_free(part);
+    }
+    return ok;
+}
+
+/* segunda línea de un contacto: estado, autorización pendiente… */
+static char *contact_second(Contact *c, PresenceShow show, const char *status)
+{
+    if (status && *status) {
+        char *one = g_strdup(status), *nl = strchr(one, '\n'), *r;
+        if (nl)
+            *nl = 0;
+        r = g_markup_escape_text(one, -1);
+        g_free(one);
+        return r;
+    }
+    if (c && c->sub && (!strcmp(c->sub, "none") || !strcmp(c->sub, "from")))
+        return g_strdup(_("waiting for authorization"));
+    if (show != SHOW_AVAILABLE)
+        return g_strdup(core_show_label(show));
+    return NULL;
+}
+
 static void update_row(Contact *c)
 {
     const char *status = NULL;
@@ -182,17 +230,7 @@ static void update_row(Contact *c)
     char *second = NULL, *markup, *sortname;
     GdkPixbuf *pb;
 
-    if (status && *status) {
-        char *one = g_strdup(status), *nl = strchr(one, '\n');
-        if (nl)
-            *nl = 0;
-        second = g_markup_escape_text(one, -1);
-        g_free(one);
-    } else if (c->sub && (!strcmp(c->sub, "none") || !strcmp(c->sub, "from"))) {
-        second = g_strdup(_("waiting for authorization"));
-    } else if (show != SHOW_AVAILABLE) {
-        second = g_strdup(core_show_label(show));
-    }
+    second = contact_second(c, show, status);
     markup = second
         ? g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
                           name, second)
@@ -247,10 +285,12 @@ static void refilter(void)
     GHashTableIter hi;
     gpointer k, v;
     gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(B.filter));
+    if (B.rfilter)
+        gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(B.rfilter));
     g_hash_table_iter_init(&hi, B.groups);
     while (g_hash_table_iter_next(&hi, &k, &v)) {
         GtkTreeIter fit;
-        if (g_hash_table_contains(B.collapsed, k))
+        if (g_hash_table_contains(B.collapsed, k) && !B.search)
             continue;
         if (gtk_tree_model_filter_convert_child_iter_to_iter(
                 GTK_TREE_MODEL_FILTER(B.filter), &fit, v)) {
@@ -361,37 +401,49 @@ const char *groups_name(const char *room)
     return room ? room : "";
 }
 
-void groups_update(const char *room)
+/* segunda línea de una sala: tema o cantidad de participantes */
+static char *room_second(const char *room)
 {
-    Room *r = g_hash_table_lookup(B.rooms, room);
-    char *name, *second, *markup, *sortname;
-    const char *subj;
-    GdkPixbuf *pb;
-    if (!r)
-        return;
-    name = name_markup(groups_name(room), r->unread);
-    subj = core_muc_subject(room);
+    const char *subj = core_muc_subject(room);
     if (!core_muc_joined(room))
-        second = g_strdup(_("you are not in"));
-    else if (subj && *subj) {
-        char *one = g_strdup(subj), *nl = strchr(one, '\n');
+        return g_strdup(_("you are not in"));
+    if (subj && *subj) {
+        char *one = g_strdup(subj), *nl = strchr(one, '\n'), *r;
         if (nl)
             *nl = 0;
-        second = g_markup_escape_text(one, -1);
+        r = g_markup_escape_text(one, -1);
         g_free(one);
-    } else
-        second = g_strdup_printf(ngettext("%d participant", "%d participants",
-                                          core_muc_count(room)), core_muc_count(room));
-    markup = g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
-                             name, second);
-    sortname = g_utf8_casefold(groups_name(room), -1);
-    pb = avatar_get(room, groups_name(room), LIST_AVATAR);
+        return r;
+    }
+    return g_strdup_printf(ngettext("%d participant", "%d participants",
+                                    core_muc_count(room)), core_muc_count(room));
+}
+
+static GdkPixbuf *room_icon(const char *room)
+{
+    GdkPixbuf *pb = avatar_get_room(room, groups_name(room), LIST_AVATAR);
     if (!core_muc_joined(room)) {
         GdkPixbuf *dim = gdk_pixbuf_copy(pb);
         gdk_pixbuf_saturate_and_pixelate(pb, dim, 0.2, FALSE);
         g_object_unref(pb);
         pb = dim;
     }
+    return pb;
+}
+
+void groups_update(const char *room)
+{
+    Room *r = g_hash_table_lookup(B.rooms, room);
+    char *name, *second, *markup, *sortname;
+    GdkPixbuf *pb;
+    if (!r)
+        return;
+    name = name_markup(groups_name(room), r->unread);
+    second = room_second(room);
+    markup = g_strdup_printf("%s\n<small><span foreground=\"#808080\">%s</span></small>",
+                             name, second);
+    sortname = g_utf8_casefold(groups_name(room), -1);
+    pb = room_icon(room);
     gtk_list_store_set(B.rstore, &r->iter, G_ICON, pb, G_MARKUP, markup,
                        G_JID, room, G_SORT, sortname, -1);
     buddy_recent_changed();
@@ -491,10 +543,11 @@ static void update_tab_labels(void)
     g_hash_table_iter_init(&it, B.rooms);
     while (g_hash_table_iter_next(&it, &k, &v))
         ng += ((Room *)v)->unread ? 1 : 0;
-    m = nc ? g_strdup_printf(_("<b>Contacts (%d)</b>"), nc) : g_strdup(_("Contacts"));
+    /* Contactos y Grupos son íconos: al lado, solo el número */
+    m = nc ? g_strdup_printf("<b>%d</b>", nc) : g_strdup("");
     gtk_label_set_markup(GTK_LABEL(B.tab_contacts), m);
     g_free(m);
-    m = ng ? g_strdup_printf(_("<b>Groups (%d)</b>"), ng) : g_strdup(_("Groups"));
+    m = ng ? g_strdup_printf("<b>%d</b>", ng) : g_strdup("");
     gtk_label_set_markup(GTK_LABEL(B.tab_groups), m);
     g_free(m);
     {
@@ -563,17 +616,68 @@ static char *recent_time(gint64 ts)
     return r;
 }
 
-static void recent_row(const char *peer, gint64 ts, const char *sender,
-                       gboolean outgoing, const char *body, gpointer ud)
+typedef struct {
+    char *peer, *sender, *body;
+    gint64 ts;
+    gboolean outgoing;
+} RecentItem;
+
+static void recent_item_free(gpointer p)
 {
-    gboolean room = groups_has(peer);
+    RecentItem *r = p;
+    g_free(r->peer); g_free(r->sender); g_free(r->body);
+    g_free(r);
+}
+
+static void recent_collect(const char *peer, gint64 ts, const char *sender,
+                           gboolean outgoing, const char *body, gpointer ud)
+{
+    RecentItem *r = g_new0(RecentItem, 1);
+    r->peer = g_strdup(peer);
+    r->sender = g_strdup(sender);
+    r->body = g_strdup(body);
+    r->ts = ts;
+    r->outgoing = outgoing;
+    g_ptr_array_add(ud, r);
+}
+
+static void recent_header(const char *title)
+{
+    GtkTreeIter it;
+    char *esc = g_markup_escape_text(title, -1);
+    char *m = g_strdup_printf("<small><b><span foreground=\"#6b7a90\">%s</span></b></small>",
+                              esc);
+    gtk_list_store_append(B.cstore, &it);
+    gtk_list_store_set(B.cstore, &it, R_ICON, NULL, R_MARKUP, m, R_JID, NULL,
+                       R_TIME, NULL, -1);
+    g_free(esc);
+    g_free(m);
+}
+
+static void recent_add(const char *peer, GdkPixbuf *pb, const char *name,
+                       const char *second, gboolean strong, const char *tmk)
+{
+    GtkTreeIter it;
+    char *markup = second && *second
+        ? g_strdup_printf("%s\n<small><span foreground=\"%s\">%s</span></small>",
+                          name, strong ? "#404040" : "#808080", second)
+        : g_strdup(name);
+    gtk_list_store_append(B.cstore, &it);
+    gtk_list_store_set(B.cstore, &it, R_ICON, pb, R_MARKUP, markup,
+                       R_JID, peer, R_TIME, tmk, -1);
+    g_free(markup);
+}
+
+/* fila con el último mensaje de una conversación o sala */
+static void recent_row(RecentItem *ri)
+{
+    const char *peer = ri->peer, *sender = ri->sender, *body = ri->body;
+    gboolean outgoing = ri->outgoing, room = groups_has(peer);
     int unread = GPOINTER_TO_INT(g_hash_table_lookup(B.unread, peer));
     const char *dname = buddy_display_name(peer);
-    char *name = name_markup(dname, unread), *one, *nl, *who, *esc, *markup;
-    char *tm = recent_time(ts), *tmk;
-    GtkTreeIter it;
+    char *name = name_markup(dname, unread), *one, *nl, *who, *esc;
+    char *tm = recent_time(ri->ts), *tmk;
     GdkPixbuf *pb;
-    (void)ud;
 
     /* primera línea del último mensaje, con quién lo dijo (los adjuntos
        como "Audio", "Imagen"…) */
@@ -593,69 +697,179 @@ static void recent_row(const char *peer, gint64 ts, const char *sender,
     else
         who = g_strdup(one);
     esc = g_markup_escape_text(who, -1);
-    markup = g_strdup_printf("%s\n<small><span foreground=\"%s\">%s</span></small>",
-                             name, unread ? "#404040" : "#808080", esc);
     tmk = g_strdup_printf("<small><span foreground=\"%s\">%s</span></small>",
                           unread ? "#d9342b" : "#909090", tm);
-
-    if (room) {
-        pb = avatar_get(peer, dname, LIST_AVATAR);
-        if (!core_muc_joined(peer)) {
-            GdkPixbuf *dim = gdk_pixbuf_copy(pb);
-            gdk_pixbuf_saturate_and_pixelate(pb, dim, 0.2, FALSE);
-            g_object_unref(pb);
-            pb = dim;
-        }
-    } else {
-        pb = avatar_get_status(peer, dname, LIST_AVATAR,
-                               core_best_presence(peer, NULL));
-    }
-    gtk_list_store_append(B.cstore, &it);
-    gtk_list_store_set(B.cstore, &it, R_ICON, pb, R_MARKUP, markup,
-                       R_JID, peer, R_TIME, tmk, -1);
+    pb = room ? room_icon(peer)
+              : avatar_get_status(peer, dname, LIST_AVATAR,
+                                  core_best_presence(peer, NULL));
+    recent_add(peer, pb, name, esc, unread > 0, tmk);
     g_object_unref(pb);
-    g_free(name); g_free(one); g_free(who); g_free(esc); g_free(markup);
+    g_free(name); g_free(one); g_free(who); g_free(esc);
     g_free(tm); g_free(tmk);
 }
 
+static int by_name(gconstpointer a, gconstpointer b)
+{
+    const char *x = *(const char * const *)a, *y = *(const char * const *)b;
+    char *fx = g_utf8_collate_key(buddy_display_name(x), -1);
+    char *fy = g_utf8_collate_key(buddy_display_name(y), -1);
+    int r = strcmp(fx, fy);
+    g_free(fx);
+    g_free(fy);
+    return r;
+}
+
+static int contacts_order(gconstpointer a, gconstpointer b)
+{
+    const char *x = *(const char * const *)a, *y = *(const char * const *)b;
+    gboolean ox = core_best_presence(x, NULL) != SHOW_OFFLINE;
+    gboolean oy = core_best_presence(y, NULL) != SHOW_OFFLINE;
+    if (ox != oy)
+        return ox ? -1 : 1;
+    return by_name(a, b);
+}
+
+static void select_jid(GtkWidget *tree, GtkTreeModel *m, int col, const char *jid)
+{
+    GtkTreeIter it;
+    GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
+    if (!jid || !gtk_tree_model_get_iter_first(m, &it)) {
+        gtk_tree_selection_unselect_all(sel);
+        return;
+    }
+    do {
+        char *j;
+        gtk_tree_model_get(m, &it, col, &j, -1);
+        if (!g_strcmp0(j, jid)) {
+            gtk_tree_selection_select_iter(sel, &it);
+            g_free(j);
+            return;
+        }
+        g_free(j);
+    } while (gtk_tree_model_iter_next(m, &it));
+    gtk_tree_selection_unselect_all(sel);
+}
+
+/* "Recientes" es el centro de la barra: primero las salas, después las
+   conversaciones privadas (las dos por actividad) y al final la gente
+   conectada que no apareció antes */
 static gboolean recent_refresh(gpointer ud)
 {
-    GtkTreeSelection *sel;
-    GtkTreeModel *m;
-    GtkTreeIter it;
     GtkAdjustment *va;
     double vpos;
-    char *selected = NULL;
+    GPtrArray *items = g_ptr_array_new_with_free_func(recent_item_free);
+    GPtrArray *more = g_ptr_array_new();
+    GHashTable *seen = g_hash_table_new(g_str_hash, g_str_equal);
+    GHashTableIter hi;
+    gpointer k, v;
+    guint i;
+    gboolean any;
     (void)ud;
     B.recent_idle = 0;
     if (!B.cstore)
-        return FALSE;
-    sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(B.ctree));
-    if (gtk_tree_selection_get_selected(sel, &m, &it))
-        gtk_tree_model_get(m, &it, R_JID, &selected, -1);
+        goto out;
     va = gtk_tree_view_get_vadjustment(GTK_TREE_VIEW(B.ctree));
     vpos = gtk_adjustment_get_value(va);
-
     gtk_list_store_clear(B.cstore);
     if (app_account_jid())
-        history_recent(app_account_jid(), RECENT_MAX, recent_row, NULL);
+        history_recent(app_account_jid(), RECENT_MAX, recent_collect, items);
 
-    /* conservar la selección y la posición */
-    if (selected && gtk_tree_model_get_iter_first(GTK_TREE_MODEL(B.cstore), &it)) {
-        do {
-            char *j;
-            gtk_tree_model_get(GTK_TREE_MODEL(B.cstore), &it, R_JID, &j, -1);
-            if (!g_strcmp0(j, selected)) {
-                gtk_tree_selection_select_iter(sel, &it);
-                g_free(j);
-                break;
-            }
-            g_free(j);
-        } while (gtk_tree_model_iter_next(GTK_TREE_MODEL(B.cstore), &it));
+    /* salas: con actividad, y después las demás guardadas */
+    any = FALSE;
+    for (i = 0; i < items->len; i++) {
+        RecentItem *ri = items->pdata[i];
+        if (!groups_has(ri->peer) ||
+            !search_match(buddy_display_name(ri->peer), ri->peer))
+            continue;
+        if (!any)
+            recent_header(_("Groups"));
+        any = TRUE;
+        recent_row(ri);
+        g_hash_table_add(seen, ri->peer);
     }
+    g_hash_table_iter_init(&hi, B.rooms);
+    while (g_hash_table_iter_next(&hi, &k, &v))
+        if (!g_hash_table_contains(seen, k) && search_match(groups_name(k), k))
+            g_ptr_array_add(more, k);
+    g_ptr_array_sort(more, by_name);
+    for (i = 0; i < more->len; i++) {
+        const char *room = more->pdata[i];
+        Room *r = g_hash_table_lookup(B.rooms, room);
+        char *name = name_markup(groups_name(room), r->unread);
+        char *second = room_second(room);
+        GdkPixbuf *pb = room_icon(room);
+        if (!any)
+            recent_header(_("Groups"));
+        any = TRUE;
+        recent_add(room, pb, name, second, FALSE, NULL);
+        g_object_unref(pb);
+        g_free(name);
+        g_free(second);
+    }
+
+    /* conversaciones privadas */
+    any = FALSE;
+    for (i = 0; i < items->len; i++) {
+        RecentItem *ri = items->pdata[i];
+        if (groups_has(ri->peer) ||
+            !search_match(buddy_display_name(ri->peer), ri->peer))
+            continue;
+        if (!any)
+            recent_header(_("Chats"));
+        any = TRUE;
+        recent_row(ri);
+        g_hash_table_add(seen, ri->peer);
+    }
+
+    /* gente conectada (o todos, si se muestran los desconectados o se
+       está buscando) */
+    g_ptr_array_set_size(more, 0);
+    g_hash_table_iter_init(&hi, B.contacts);
+    while (g_hash_table_iter_next(&hi, &k, &v)) {
+        Contact *c = v;
+        if (g_hash_table_contains(seen, k) ||
+            !search_match(buddy_display_name(k), k))
+            continue;
+        if (!B.show_offline && !B.search &&
+            core_best_presence(c->bare, NULL) == SHOW_OFFLINE)
+            continue;
+        g_ptr_array_add(more, k);
+    }
+    g_ptr_array_sort(more, contacts_order);
+    for (i = 0; i < more->len; i++) {
+        Contact *c = g_hash_table_lookup(B.contacts, more->pdata[i]);
+        const char *status = NULL;
+        PresenceShow show = core_best_presence(c->bare, &status);
+        const char *dname = buddy_display_name(c->bare);
+        char *name = name_markup(dname, c->unread);
+        char *second = contact_second(c, show, status);
+        GdkPixbuf *pb = avatar_get_status(c->bare, dname, LIST_AVATAR, show);
+        if (i == 0)
+            recent_header(B.show_offline || B.search ? _("Contacts") : _("Online"));
+        recent_add(c->bare, pb, name, second, FALSE, NULL);
+        g_object_unref(pb);
+        g_free(name);
+        g_free(second);
+    }
+
+    /* la conversación abierta queda marcada; la posición se conserva */
+    select_jid(B.ctree, GTK_TREE_MODEL(B.cstore), R_JID, chat_current_peer());
     gtk_adjustment_set_value(va, vpos);
-    g_free(selected);
+out:
+    g_hash_table_destroy(seen);
+    g_ptr_array_free(more, TRUE);
+    g_ptr_array_free(items, TRUE);
     return FALSE;
+}
+
+/* la conversación que se está viendo, marcada en la barra lateral */
+void buddy_select(const char *jid)
+{
+    if (!B.ctree)
+        return;
+    select_jid(B.ctree, GTK_TREE_MODEL(B.cstore), R_JID, jid);
+    if (B.rfilter)
+        select_jid(B.rtree, B.rfilter, G_JID, jid);
 }
 
 void buddy_recent_changed(void)
@@ -672,6 +886,15 @@ static gboolean contact_visible(GtkTreeModel *m, GtkTreeIter *it)
     int rank;
     char *jid;
     gboolean unread = FALSE;
+    if (B.search) {
+        char *sn;
+        gboolean ok;
+        gtk_tree_model_get(m, it, COL_SORTNAME, &sn, COL_JID, &jid, -1);
+        ok = search_match(sn, jid);
+        g_free(sn);
+        g_free(jid);
+        return ok;
+    }
     if (B.show_offline)
         return TRUE;
     gtk_tree_model_get(m, it, COL_RANK, &rank, COL_JID, &jid, -1);
@@ -892,7 +1115,7 @@ static gboolean on_button_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
 static gboolean on_room_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
 {
     (void)ud;
-    return popup_for(w, ev, GTK_TREE_MODEL(B.rstore), G_JID, TRUE);
+    return popup_for(w, ev, B.rfilter, G_JID, TRUE);
 }
 
 static void open_room(const char *room)
@@ -937,10 +1160,24 @@ static void single_click(GtkWidget *tree, GtkTreeModel *model, int col)
     g_signal_connect(tree, "button-release-event", G_CALLBACK(on_single_click), NULL);
 }
 
+static gboolean room_visible(GtkTreeModel *m, GtkTreeIter *it, gpointer ud)
+{
+    char *sn, *jid;
+    gboolean ok;
+    (void)ud;
+    if (!B.search)
+        return TRUE;
+    gtk_tree_model_get(m, it, G_SORT, &sn, G_JID, &jid, -1);
+    ok = search_match(sn, jid);
+    g_free(sn);
+    g_free(jid);
+    return ok;
+}
+
 static void on_room_activated(GtkTreeView *tv, GtkTreePath *path,
                               GtkTreeViewColumn *col, gpointer ud)
 {
-    char *room = jid_at_path(GTK_TREE_MODEL(B.rstore), path, G_JID);
+    char *room = jid_at_path(B.rfilter, path, G_JID);
     (void)tv; (void)col; (void)ud;
     if (room)
         open_room(room);
@@ -971,6 +1208,8 @@ static gboolean on_recent_press(GtkWidget *w, GdkEventButton *ev, gpointer ud)
         return FALSE;
     jid = jid_at_path(GTK_TREE_MODEL(B.cstore), path, R_JID);
     gtk_tree_path_free(path);
+    if (!jid)
+        return TRUE;   /* encabezado de sección */
     room = groups_has(jid);
     g_free(jid);
     return popup_for(w, ev, GTK_TREE_MODEL(B.cstore), R_JID, room);
@@ -985,46 +1224,191 @@ static PresenceShow combo_show(void)
     return (i >= 0 && i < (int)N_COMBO) ? combo_shows[i] : SHOW_AVAILABLE;
 }
 
+static void status_tooltip(void)
+{
+    char *msg = store_get_str("status_message");
+    gtk_widget_set_tooltip_text(B.status_combo, msg && *msg ? msg : NULL);
+    g_free(msg);
+}
+
 static void set_combo(PresenceShow s)
 {
     guint i;
     B.updating = TRUE;
     for (i = 0; i < N_COMBO; i++)
-        if (combo_shows[i] == s)
+        if (combo_shows[i] == s) {
             gtk_combo_box_set_active(GTK_COMBO_BOX(B.status_combo), i);
+            B.combo_last = i;
+        }
     B.updating = FALSE;
 }
 
 static void apply_status(void)
 {
     PresenceShow s = combo_show();
-    const char *msg = gtk_entry_get_text(GTK_ENTRY(B.status_entry));
-    store_set_str("status_message", msg);
+    char *msg = store_get_str("status_message");
     store_set_int("show", s);
-    if (s == SHOW_OFFLINE) {
+    status_tooltip();
+    if (s == SHOW_OFFLINE)
         core_disconnect();
-        return;
-    }
-    if (core_get_state() == CORE_DISCONNECTED)
+    else if (core_get_state() == CORE_DISCONNECTED)
         app_connect();
     else
         core_set_presence(s, msg);
+    g_free(msg);
+}
+
+/* el mensaje de estado se edita desde el último ítem del selector */
+static void edit_status_message(void)
+{
+    GtkWidget *d, *e, *box, *lbl;
+    char *msg = store_get_str("status_message");
+    d = gtk_dialog_new_with_buttons(_("Status Message"), GTK_WINDOW(B.win),
+                                    GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT,
+                                    GTK_STOCK_CLEAR, 1,
+                                    GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
+                                    GTK_STOCK_OK, GTK_RESPONSE_OK, NULL);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_OK);
+    box = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(box), 8);
+    lbl = gtk_label_new(_("What your contacts see next to your name:"));
+    gtk_misc_set_alignment(GTK_MISC(lbl), 0.0, 0.5);
+    e = gtk_entry_new();
+    gtk_entry_set_width_chars(GTK_ENTRY(e), 36);
+    gtk_entry_set_activates_default(GTK_ENTRY(e), TRUE);
+    if (msg)
+        gtk_entry_set_text(GTK_ENTRY(e), msg);
+    g_free(msg);
+    gtk_box_pack_start(GTK_BOX(box), lbl, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), e, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), box, TRUE, TRUE, 0);
+    gtk_widget_show_all(d);
+    switch (gtk_dialog_run(GTK_DIALOG(d))) {
+    case 1:
+        gtk_entry_set_text(GTK_ENTRY(e), "");
+        /* fall through */
+    case GTK_RESPONSE_OK:
+        store_set_str("status_message", gtk_entry_get_text(GTK_ENTRY(e)));
+        if (combo_show() != SHOW_OFFLINE && core_get_state() == CORE_CONNECTED)
+            apply_status();
+        status_tooltip();
+        break;
+    default:
+        break;
+    }
+    gtk_widget_destroy(d);
+}
+
+static gboolean edit_status_idle(gpointer ud)
+{
+    (void)ud;
+    edit_status_message();
+    return FALSE;
 }
 
 static void on_combo_changed(GtkComboBox *cb, gpointer ud)
 {
-    (void)cb; (void)ud;
-    if (!B.updating)
-        apply_status();
+    int i = gtk_combo_box_get_active(cb);
+    (void)ud;
+    if (B.updating)
+        return;
+    if (i == (int)N_COMBO) {
+        /* "Mensaje de estado…": volver al estado que estaba y abrir el
+           diálogo cuando el desplegable ya se cerró */
+        B.updating = TRUE;
+        gtk_combo_box_set_active(cb, B.combo_last);
+        B.updating = FALSE;
+        g_idle_add(edit_status_idle, NULL);
+        return;
+    }
+    B.combo_last = i;
+    apply_status();
 }
 
-static void on_status_entry_activate(GtkEntry *e, gpointer ud)
+/* ------------------------------------------------------------------ */
+/* búsqueda de contactos y salas (abajo de la barra lateral)           */
+
+static void apply_search(void)
+{
+    const char *t = gtk_entry_get_text(GTK_ENTRY(B.search_entry));
+    char *st = g_strstrip(g_strdup(t));
+    g_free(B.search);
+    B.search = *st ? g_utf8_casefold(st, -1) : NULL;
+    g_free(st);
+    gtk_entry_set_icon_from_stock(GTK_ENTRY(B.search_entry),
+                                  GTK_ENTRY_ICON_SECONDARY,
+                                  B.search ? GTK_STOCK_CLEAR : NULL);
+    refilter();
+    buddy_recent_changed();
+}
+
+static void on_search_changed(GtkEditable *e, gpointer ud)
 {
     (void)e; (void)ud;
-    if (combo_show() != SHOW_OFFLINE)
-        apply_status();
-    else
-        store_set_str("status_message", gtk_entry_get_text(GTK_ENTRY(B.status_entry)));
+    apply_search();
+}
+
+static void on_search_icon(GtkEntry *e, GtkEntryIconPosition pos,
+                           GdkEvent *ev, gpointer ud)
+{
+    (void)ev; (void)ud;
+    if (pos == GTK_ENTRY_ICON_SECONDARY)
+        gtk_entry_set_text(e, "");
+}
+
+static gboolean on_search_key(GtkWidget *w, GdkEventKey *ev, gpointer ud)
+{
+    (void)ud;
+    if (ev->keyval == GDK_Escape && gtk_entry_get_text(GTK_ENTRY(w))[0]) {
+        gtk_entry_set_text(GTK_ENTRY(w), "");
+        return TRUE;
+    }
+    return FALSE;
+}
+
+/* Enter: abre lo primero que quedó en la pestaña visible */
+static void on_search_activate(GtkEntry *e, gpointer ud)
+{
+    int page = gtk_notebook_get_current_page(GTK_NOTEBOOK(B.side_nb));
+    GtkWidget *tree = page == 0 ? B.ctree : page == 1 ? B.tree : B.rtree;
+    int col = page == 0 ? R_JID : page == 1 ? COL_JID : G_JID;
+    GtkTreeModel *m = gtk_tree_view_get_model(GTK_TREE_VIEW(tree));
+    GtkTreeIter it, child;
+    (void)ud;
+    if (!gtk_tree_model_get_iter_first(m, &it))
+        return;
+    do {
+        char *jid;
+        gtk_tree_model_get(m, &it, col, &jid, -1);
+        if (!jid && gtk_tree_model_iter_children(m, &child, &it))
+            gtk_tree_model_get(m, &child, col, &jid, -1);
+        if (jid) {
+            if (groups_has(jid))
+                open_room(jid);
+            else
+                chat_open(jid, TRUE);
+            g_free(jid);
+            gtk_entry_set_text(e, "");
+            return;
+        }
+    } while (gtk_tree_model_iter_next(m, &it));
+}
+
+/* GTK2 no tiene texto de ayuda en las entradas: se dibuja a mano */
+static gboolean on_search_expose(GtkWidget *w, GdkEventExpose *ev, gpointer ud)
+{
+    PangoLayout *pl;
+    int lh;
+    (void)ud;
+    if (ev->window != gtk_entry_get_text_window(GTK_ENTRY(w)) ||
+        gtk_entry_get_text(GTK_ENTRY(w))[0] || gtk_widget_has_focus(w))
+        return FALSE;
+    pl = gtk_widget_create_pango_layout(w, _("Search contacts and groups"));
+    pango_layout_get_pixel_size(pl, NULL, &lh);
+    gdk_draw_layout(ev->window, w->style->text_gc[GTK_STATE_INSENSITIVE], 2,
+                    (gdk_window_get_height(ev->window) - lh) / 2, pl);
+    g_object_unref(pl);
+    return FALSE;
 }
 
 void buddy_state_changed(CoreState st, const char *error)
@@ -1078,12 +1462,30 @@ static void m_join(GtkMenuItem *mi, gpointer ud)    { (void)mi; (void)ud; dialog
 static void m_about(GtkMenuItem *mi, gpointer ud)   { (void)mi; (void)ud; dialog_about(); }
 static void b_join(GtkButton *b, gpointer ud)       { (void)b; (void)ud; dialog_join_group(NULL); }
 
+static void set_show_offline(gboolean on)
+{
+    if (B.show_offline == on)
+        return;
+    B.show_offline = on;
+    store_set_int("show_offline", on);
+    if (B.mi_offline)
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(B.mi_offline), on);
+    if (B.offline_btn)
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(B.offline_btn), on);
+    refilter();
+    buddy_recent_changed();
+}
+
 static void m_offline(GtkCheckMenuItem *mi, gpointer ud)
 {
     (void)ud;
-    B.show_offline = gtk_check_menu_item_get_active(mi);
-    store_set_int("show_offline", B.show_offline);
-    refilter();
+    set_show_offline(gtk_check_menu_item_get_active(mi));
+}
+
+static void on_offline_toggled(GtkToggleButton *b, gpointer ud)
+{
+    (void)ud;
+    set_show_offline(gtk_toggle_button_get_active(b));
 }
 
 static GtkWidget *add_item(GtkWidget *menu, const char *stock,
@@ -1154,6 +1556,7 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), B.show_offline);
     g_signal_connect(mi, "toggled", G_CALLBACK(m_offline), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
+    B.mi_offline = mi;
 
     menu = submenu(bar, _("_Groups"));
     B.mi_join = add_item(menu, GTK_STOCK_ADD, _("_Join or Create a Group…"),
@@ -1190,7 +1593,7 @@ static GtkTreeViewColumn *avatar_name_column(int icon_col, int markup_col)
 {
     GtkTreeViewColumn *col = gtk_tree_view_column_new();
     GtkCellRenderer *r = gtk_cell_renderer_pixbuf_new();
-    g_object_set(r, "xpad", 4, "ypad", 3, NULL);
+    g_object_set(r, "xpad", 3, "ypad", 1, NULL);
     gtk_tree_view_column_pack_start(col, r, FALSE);
     gtk_tree_view_column_add_attribute(col, r, "pixbuf", icon_col);
     r = gtk_cell_renderer_text_new();
@@ -1238,13 +1641,16 @@ static GtkWidget *build_groups(void)
                                   G_TYPE_STRING, G_TYPE_STRING);
     gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(B.rstore), G_SORT,
                                          GTK_SORT_ASCENDING);
-    B.rtree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(B.rstore));
+    B.rfilter = gtk_tree_model_filter_new(GTK_TREE_MODEL(B.rstore), NULL);
+    gtk_tree_model_filter_set_visible_func(GTK_TREE_MODEL_FILTER(B.rfilter),
+                                           room_visible, NULL, NULL);
+    B.rtree = gtk_tree_view_new_with_model(B.rfilter);
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(B.rtree), FALSE);
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(B.rtree), G_JID);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.rtree),
                                 avatar_name_column(G_ICON, G_MARKUP));
     g_signal_connect(B.rtree, "row-activated", G_CALLBACK(on_room_activated), NULL);
-    single_click(B.rtree, GTK_TREE_MODEL(B.rstore), G_JID);
+    single_click(B.rtree, B.rfilter, G_JID);
     g_signal_connect(B.rtree, "button-press-event", G_CALLBACK(on_room_press), NULL);
     gtk_box_pack_start(GTK_BOX(vb), scrolled(B.rtree), TRUE, TRUE, 0);
     btn = gtk_button_new_with_mnemonic(_("_Join or Create a Group…"));
@@ -1253,6 +1659,16 @@ static GtkWidget *build_groups(void)
     g_signal_connect(btn, "clicked", G_CALLBACK(b_join), NULL);
     gtk_box_pack_start(GTK_BOX(vb), btn, FALSE, FALSE, 0);
     return vb;
+}
+
+static gboolean recent_selectable(GtkTreeSelection *sel, GtkTreeModel *m,
+                                  GtkTreePath *path, gboolean cur, gpointer ud)
+{
+    char *jid = jid_at_path(m, path, R_JID);
+    gboolean ok = jid != NULL;
+    (void)sel; (void)cur; (void)ud;
+    g_free(jid);
+    return ok;
 }
 
 static GtkWidget *build_recent(void)
@@ -1265,6 +1681,9 @@ static GtkWidget *build_recent(void)
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(B.ctree), FALSE);
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(B.ctree), R_JID);
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(B.ctree), FALSE);
+    gtk_tree_selection_set_select_function(
+        gtk_tree_view_get_selection(GTK_TREE_VIEW(B.ctree)),
+        recent_selectable, NULL, NULL);
     col = avatar_name_column(R_ICON, R_MARKUP);
     gtk_tree_view_column_set_expand(col, TRUE);
     /* hora o día del último mensaje, arriba a la derecha */
@@ -1282,7 +1701,7 @@ static GtkWidget *build_recent(void)
 static void on_side_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
 {
     (void)nb; (void)page; (void)ud;
-    store_set_int("side_tab", (int)n);
+    store_set_int("side_tab2", (int)n);
 }
 
 GtkWidget *buddy_window_create(void)
@@ -1292,7 +1711,6 @@ GtkWidget *buddy_window_create(void)
     GtkAccelGroup *ag = gtk_accel_group_new();
     GtkListStore *ls;
     guint i;
-    char *msg;
 
     B.contacts = g_hash_table_new_full(g_str_hash, g_str_equal, NULL,
                                        contact_free);
@@ -1323,34 +1741,56 @@ GtkWidget *buddy_window_create(void)
     gtk_paned_pack2(GTK_PANED(B.paned), chat_panel_create(B.win), TRUE, FALSE);
     gtk_paned_set_position(GTK_PANED(B.paned), store_get_int("pane_pos", 250));
 
-    /* pestañas Contactos / Grupos / Recientes */
+    /* pestañas: Recientes (texto), Contactos y Grupos (íconos, con el
+       número de no leídos al lado) y, a la derecha, el botón para ver
+       también a los desconectados */
     B.side_nb = gtk_notebook_new();
-    B.tab_contacts = gtk_label_new(_("Contacts"));
-    B.tab_groups = gtk_label_new(_("Groups"));
+    B.tab_contacts = gtk_label_new(NULL);
+    B.tab_groups = gtk_label_new(NULL);
     B.tab_recent = gtk_label_new(_("Recent"));
-    gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_contacts(),
-                             B.tab_contacts);
-    gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_groups(),
-                             B.tab_groups);
-    gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_recent(),
-                             B.tab_recent);
-    /* con tres pestañas en un panel angosto: se reparten el ancho y, si no
-       entran, el nombre se acorta por el medio ("Rec…s (2)") para que el
-       número de no leídos siempre se vea */
     {
-        GtkWidget *labels[] = { B.tab_contacts, B.tab_groups, B.tab_recent };
+        GtkWidget *tabs[2];
+        SideIcon icons[2] = { SIDE_PERSON, SIDE_PEOPLE };
+        GtkWidget *labels[2] = { B.tab_contacts, B.tab_groups };
+        const char *tips[2] = { _("Contacts"), _("Groups") };
         int i;
-        for (i = 0; i < 3; i++) {
-            gtk_label_set_ellipsize(GTK_LABEL(labels[i]), PANGO_ELLIPSIZE_MIDDLE);
-            gtk_label_set_width_chars(GTK_LABEL(labels[i]), 4);
-            gtk_container_child_set(GTK_CONTAINER(B.side_nb),
-                gtk_notebook_get_nth_page(GTK_NOTEBOOK(B.side_nb), i),
-                "tab-expand", TRUE, "tab-fill", TRUE, NULL);
+        for (i = 0; i < 2; i++) {
+            GdkPixbuf *pb = avatar_side_icon(icons[i], 16);
+            tabs[i] = gtk_hbox_new(FALSE, 3);
+            gtk_box_pack_start(GTK_BOX(tabs[i]), gtk_image_new_from_pixbuf(pb),
+                               FALSE, FALSE, 0);
+            gtk_box_pack_start(GTK_BOX(tabs[i]), labels[i], FALSE, FALSE, 0);
+            gtk_widget_set_tooltip_text(tabs[i], tips[i]);
+            gtk_widget_show_all(tabs[i]);
+            g_object_unref(pb);
         }
+        gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_recent(),
+                                 B.tab_recent);
+        gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_contacts(), tabs[0]);
+        gtk_notebook_append_page(GTK_NOTEBOOK(B.side_nb), build_groups(), tabs[1]);
+        gtk_label_set_ellipsize(GTK_LABEL(B.tab_recent), PANGO_ELLIPSIZE_END);
+        gtk_label_set_width_chars(GTK_LABEL(B.tab_recent), 4);
+        gtk_container_child_set(GTK_CONTAINER(B.side_nb),
+            gtk_notebook_get_nth_page(GTK_NOTEBOOK(B.side_nb), 0),
+            "tab-expand", TRUE, "tab-fill", TRUE, NULL);
+    }
+    {
+        GdkPixbuf *pb = avatar_side_icon(SIDE_OFFLINE, 16);
+        B.offline_btn = gtk_toggle_button_new();
+        gtk_container_add(GTK_CONTAINER(B.offline_btn), gtk_image_new_from_pixbuf(pb));
+        g_object_unref(pb);
+        gtk_button_set_relief(GTK_BUTTON(B.offline_btn), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(B.offline_btn), FALSE);
+        gtk_widget_set_tooltip_text(B.offline_btn, _("Show offline contacts"));
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(B.offline_btn), B.show_offline);
+        g_signal_connect(B.offline_btn, "toggled", G_CALLBACK(on_offline_toggled), NULL);
+        gtk_widget_show_all(B.offline_btn);
+        gtk_notebook_set_action_widget(GTK_NOTEBOOK(B.side_nb), B.offline_btn,
+                                       GTK_PACK_END);
     }
     gtk_box_pack_start(GTK_BOX(left), B.side_nb, TRUE, TRUE, 0);
 
-    /* estado de conexión, selector y mensaje de estado */
+    /* estado de conexión, selector de estado y búsqueda */
     bottom = gtk_vbox_new(FALSE, 3);
     gtk_container_set_border_width(GTK_CONTAINER(bottom), 3);
     gtk_box_pack_start(GTK_BOX(left), bottom, FALSE, FALSE, 0);
@@ -1368,6 +1808,11 @@ GtkWidget *buddy_window_create(void)
         gtk_list_store_set(ls, &it, 0, status_icon(combo_shows[i]),
                            1, core_show_label(combo_shows[i]), -1);
     }
+    {
+        GtkTreeIter it;
+        gtk_list_store_append(ls, &it);
+        gtk_list_store_set(ls, &it, 0, NULL, 1, _("Status Message…"), -1);
+    }
     B.status_combo = gtk_combo_box_new_with_model(GTK_TREE_MODEL(ls));
     g_object_unref(ls);
     r = gtk_cell_renderer_pixbuf_new();
@@ -1380,22 +1825,26 @@ GtkWidget *buddy_window_create(void)
     set_combo(SHOW_OFFLINE);
     g_signal_connect(B.status_combo, "changed", G_CALLBACK(on_combo_changed), NULL);
 
-    B.status_entry = gtk_entry_new();
-    msg = store_get_str("status_message");
-    if (msg)
-        gtk_entry_set_text(GTK_ENTRY(B.status_entry), msg);
-    g_free(msg);
-    gtk_widget_set_tooltip_text(B.status_entry,
-        _("Status message (Enter to apply)"));
-    g_signal_connect(B.status_entry, "activate",
-                     G_CALLBACK(on_status_entry_activate), NULL);
-    gtk_box_pack_start(GTK_BOX(bottom), B.status_entry, FALSE, FALSE, 0);
+    status_tooltip();
+
+    B.search_entry = gtk_entry_new();
+    gtk_entry_set_icon_from_stock(GTK_ENTRY(B.search_entry),
+                                  GTK_ENTRY_ICON_PRIMARY, GTK_STOCK_FIND);
+    gtk_widget_set_tooltip_text(B.search_entry,
+        _("Search contacts and groups (Enter opens the first one, Esc clears)"));
+    g_signal_connect(B.search_entry, "changed", G_CALLBACK(on_search_changed), NULL);
+    g_signal_connect(B.search_entry, "icon-press", G_CALLBACK(on_search_icon), NULL);
+    g_signal_connect(B.search_entry, "key-press-event", G_CALLBACK(on_search_key), NULL);
+    g_signal_connect(B.search_entry, "activate", G_CALLBACK(on_search_activate), NULL);
+    g_signal_connect_after(B.search_entry, "expose-event",
+                           G_CALLBACK(on_search_expose), NULL);
+    gtk_box_pack_start(GTK_BOX(bottom), B.search_entry, FALSE, FALSE, 0);
 
     gtk_widget_show_all(B.win);
     gtk_widget_hide(B.state_label);
     /* volver a la pestaña que estaba abierta la última vez */
     gtk_notebook_set_current_page(GTK_NOTEBOOK(B.side_nb),
-                                  CLAMP(store_get_int("side_tab", 0), 0, 2));
+                                  CLAMP(store_get_int("side_tab2", 0), 0, 2));
     g_signal_connect(B.side_nb, "switch-page", G_CALLBACK(on_side_page), NULL);
     buddy_state_changed(CORE_DISCONNECTED, NULL);
     buddy_recent_changed();

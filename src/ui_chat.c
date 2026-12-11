@@ -164,8 +164,8 @@ static void update_header(Conv *c)
         else
             st = g_strdup_printf(ngettext("%d participant", "%d participants",
                                           core_muc_count(c->bare)), core_muc_count(c->bare));
-        head = avatar_get(c->bare, conv_name(c), HEAD_AVATAR);
-        tab = avatar_get(c->bare, conv_name(c), 16);
+        head = avatar_get_room(c->bare, conv_name(c), HEAD_AVATAR);
+        tab = avatar_get_room(c->bare, conv_name(c), 16);
     } else {
         const char *status = NULL;
         PresenceShow s = core_best_presence(c->bare, &status);
@@ -1017,6 +1017,7 @@ static void on_switch_page(GtkNotebook *nb, gpointer page, guint n, gpointer ud)
         mark_read(c);
         gtk_widget_grab_focus(c->entry);
     }
+    buddy_select(c ? c->bare : NULL);
     update_title();
 }
 
@@ -1048,6 +1049,9 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel)
     W.box = gtk_vbox_new(FALSE, 0);
     W.nb = gtk_notebook_new();
     gtk_notebook_set_scrollable(GTK_NOTEBOOK(W.nb), TRUE);
+    /* sin pestañas: se cambia de conversación desde la barra lateral */
+    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(W.nb), FALSE);
+    gtk_notebook_set_show_border(GTK_NOTEBOOK(W.nb), FALSE);
     /* "_after": la señal se emite ANTES de cambiar de pestaña; conectada
        así, la pestaña actual ya es la nueva (antes el título mostraba
        la conversación anterior) */
@@ -1065,7 +1069,7 @@ GtkWidget *chat_panel_create(GtkWidget *toplevel)
             char *m = g_strdup_printf("<span size=\"x-large\" weight=\"bold\" "
                                       "foreground=\"#5f6b82\">%s</span>\n"
                                       "<span foreground=\"#808080\">%s</span>", RHINO_NAME,
-                                      _("Double-click a contact or a group to chat"));
+                                      _("Click a contact or a group to chat"));
             gtk_label_set_markup(GTK_LABEL(lbl), m);
             g_free(m);
         }
@@ -1725,6 +1729,17 @@ static Conv *conv_new(const char *bare)
         gtk_widget_set_tooltip_text(ob, _("Group options and administration"));
         g_signal_connect(ob, "button-press-event", G_CALLBACK(on_room_options), c);
         gtk_box_pack_start(GTK_BOX(head), ob, FALSE, FALSE, 0);
+    }
+    {
+        /* cerrar: las pestañas ya no se ven (se cambia desde la barra lateral) */
+        GtkWidget *xb = gtk_button_new();
+        gtk_container_add(GTK_CONTAINER(xb), gtk_image_new_from_stock(
+            GTK_STOCK_CLOSE, GTK_ICON_SIZE_MENU));
+        gtk_button_set_relief(GTK_BUTTON(xb), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(xb), FALSE);
+        gtk_widget_set_tooltip_text(xb, _("Close conversation (Ctrl+W)"));
+        g_signal_connect(xb, "clicked", G_CALLBACK(on_close_clicked), c);
+        gtk_box_pack_start(GTK_BOX(head), xb, FALSE, FALSE, 0);
     }
     gtk_box_pack_start(GTK_BOX(vbox), head, FALSE, FALSE, 0);
 

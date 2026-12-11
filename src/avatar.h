@@ -21,10 +21,16 @@ void avatar_shutdown(void);
 /* nueva referencia (g_object_unref); key = jid (o "sala/apodo"),
    label = texto del que sale la inicial */
 GdkPixbuf *avatar_get(const char *key, const char *label, int size);
+/* salas: cuadrado con esquinas redondeadas, para distinguirlas */
+GdkPixbuf *avatar_get_room(const char *key, const char *label, int size);
 /* con el punto de estado abajo a la derecha (lista de contactos) */
 GdkPixbuf *avatar_get_status(const char *key, const char *label, int size,
                              PresenceShow show);
 gboolean avatar_has_image(const char *key);
+
+/* íconos de las pestañas de la barra lateral */
+typedef enum { SIDE_PERSON, SIDE_PEOPLE, SIDE_OFFLINE } SideIcon;
+GdkPixbuf *avatar_side_icon(SideIcon kind, int size);
 
 /* tono pastel suave y estable para los globos de una persona */
 void avatar_pastel(const char *key, double *r, double *g, double *b);

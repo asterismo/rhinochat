@@ -15,7 +15,7 @@
 #define RHINO_NAME    "RhinoChat"
 #define RHINO_VERSION RHINO_CORE_VERSION
 
-#define LIST_AVATAR 32
+#define LIST_AVATAR 24
 #define HEAD_AVATAR 40
 
 /* ---- main.c ---- */
@@ -45,6 +45,8 @@ void buddy_set_unread(const char *bare, int n);
 int buddy_get_unread(const char *bare);
 /* hubo actividad: reordenar la pestaña Recientes (se agrupa en un idle) */
 void buddy_recent_changed(void);
+/* marca en la barra lateral la conversación que se está viendo */
+void buddy_select(const char *jid);
 const char *buddy_display_name(const char *bare);
 gboolean buddy_is_contact(const char *bare);
 GdkPixbuf *status_icon(PresenceShow s);
