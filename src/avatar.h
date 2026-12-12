@@ -25,6 +25,8 @@ GdkPixbuf *avatar_get(const char *key, const char *label, int size);
 GdkPixbuf *avatar_get_room(const char *key, const char *label, int size);
 /* lo mismo con la insignia de personitas (para las listas) */
 GdkPixbuf *avatar_get_room_badge(const char *key, const char *label, int size);
+/* copia de base con un globito rojo y el número n (ícono de la bandeja) */
+GdkPixbuf *avatar_count_badge(GdkPixbuf *base, int n);
 /* con el punto de estado abajo a la derecha (lista de contactos) */
 GdkPixbuf *avatar_get_status(const char *key, const char *label, int size,
                              PresenceShow show);

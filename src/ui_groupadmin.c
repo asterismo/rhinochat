@@ -385,6 +385,13 @@ static GtkWidget *radd(GtkWidget *menu, const char *stock, const char *label,
     return mi;
 }
 
+static void r_mute(GtkCheckMenuItem *mi, gpointer ud)
+{
+    (void)ud;
+    notify_set_muted(g_object_get_data(G_OBJECT(mi), "room"),
+                     gtk_check_menu_item_get_active(mi));
+}
+
 void groupadmin_room_menu(const char *room, guint button, guint32 time)
 {
     GtkWidget *menu = gtk_menu_new(), *mi;
@@ -402,6 +409,11 @@ void groupadmin_room_menu(const char *room, guint button, guint32 time)
                                    groups_autojoin(room));
     g_object_set_data_full(G_OBJECT(mi), "room", g_strdup(room), g_free);
     g_signal_connect(mi, "toggled", G_CALLBACK(r_autojoin), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
+    mi = gtk_check_menu_item_new_with_mnemonic(_("_Mute Notifications"));
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), notify_muted(room));
+    g_object_set_data_full(G_OBJECT(mi), "room", g_strdup(room), g_free);
+    g_signal_connect(mi, "toggled", G_CALLBACK(r_mute), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
 
     if (in && (mod || mine >= 3)) {

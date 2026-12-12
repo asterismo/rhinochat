@@ -53,7 +53,26 @@ void buddy_state_changed(CoreState st, const char *error);
 void buddy_clear(void);
 void buddy_clear_account(int i);   /* quita los contactos de esa cuenta */
 void buddy_accounts_changed(void);
-void buddy_style_changed(void);   /* preferencias de la barra lateral */ /* se agregó, quitó o cambió una cuenta */
+void buddy_style_changed(void);
+void buddy_open(const char *jid);          /* abre la conversación o el grupo */
+void buddy_set_show(PresenceShow s);       /* cambia el estado (desde la bandeja) */
+PresenceShow buddy_get_show(void);
+
+/* tray.c: ícono en la bandeja */
+void tray_init(void);
+void tray_set_unread(int n);
+gboolean tray_available(void);
+void tray_show_window(void);
+void tray_hide_window(void);
+
+/* notify.c: avisos de escritorio */
+void notify_init(void);
+void notify_message(const char *jid, const char *name, const char *sender,
+                    const char *body, gboolean room);
+void notify_clear(const char *jid);
+gboolean notify_muted(const char *jid);
+void notify_set_muted(const char *jid, gboolean muted);
+gboolean notify_mentions(const char *body, const char *nick);   /* preferencias de la barra lateral */ /* se agregó, quitó o cambió una cuenta */
 /* marca de color de la cuenta de jid (markup, "" con una sola cuenta) */
 char *buddy_account_mark(const char *jid);
 void buddy_avatar_changed(const char *bare);

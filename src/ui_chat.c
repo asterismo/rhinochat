@@ -2253,6 +2253,8 @@ void chat_incoming(const CoreMsg *m)
             if (is_watching(c))
                 send_displayed(c);
         }
+        if (!is_watching(c))
+            notify_message(c->bare, buddy_display_name(c->bare), NULL, m->body, FALSE);
         count_unread(c);
     }
 }
@@ -2437,6 +2439,13 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
                          msg_id, enc))
         return;
     buddy_recent_changed();
+    /* aviso: en los grupos sólo si te nombran (o si se pidió avisar de
+       todo) y no por el historial que la sala reenvía al entrar */
+    if (!own && *nick && !(c && is_watching(c)) &&
+        ts > g_get_real_time() / G_USEC_PER_SEC - 120 &&
+        (priv || store_get_int("notify_groups_all", 0) ||
+         notify_mentions(body, core_muc_nick(room))))
+        notify_message(room, groups_name(room), nick, body, TRUE);
     if (!c) {
         /* sin pestaña abierta: queda en el historial y el grupo se marca
            en negrita en la lista, sin abrir pestañas solas */

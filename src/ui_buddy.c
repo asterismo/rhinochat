@@ -716,6 +716,14 @@ static void update_tab_labels(void)
     gtk_label_set_markup(GTK_LABEL(B.tab_groups), m);
     g_free(m);
     {
+        /* la bandeja muestra el total de mensajes sin leer */
+        int total = 0;
+        g_hash_table_iter_init(&it, B.unread);
+        while (g_hash_table_iter_next(&it, &k, &v))
+            total += GPOINTER_TO_INT(v);
+        tray_set_unread(total);
+    }
+    {
         int nr = g_hash_table_size(B.unread);
         m = nr ? g_strdup_printf(_("<b>Recent (%d)</b>"), nr)
                : g_strdup(_("Recent"));
@@ -735,8 +743,10 @@ void buddy_set_unread(const char *bare, int n)
     Room *r = g_hash_table_lookup(B.rooms, bare);
     if (n > 0)
         g_hash_table_replace(B.unread, g_strdup(bare), GINT_TO_POINTER(n));
-    else
+    else {
         g_hash_table_remove(B.unread, bare);
+        notify_clear(bare);   /* leído: el aviso ya no hace falta */
+    }
     buddy_recent_changed();
     if (c && c->unread != n) {
         c->unread = n;
@@ -1194,6 +1204,12 @@ static void ctx_message(GtkMenuItem *mi, gpointer ud) { (void)ud; chat_open(menu
 static void ctx_info(GtkMenuItem *mi, gpointer ud)    { (void)ud; profile_show(menu_jid(mi), NULL); }
 
 static void ctx_add(GtkMenuItem *mi, gpointer ud)   { (void)ud; dialog_add_contact(menu_jid(mi)); }
+static void ctx_mute(GtkMenuItem *mi, gpointer ud)
+{
+    (void)ud;
+    notify_set_muted(menu_jid(mi), gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(mi)));
+}
+
 static void ctx_block(GtkMenuItem *mi, gpointer ud) { (void)ud; core_block(menu_jid(mi)); }
 static void ctx_unblock(GtkMenuItem *mi, gpointer ud) { (void)ud; core_unblock(menu_jid(mi)); }
 
@@ -1291,6 +1307,12 @@ static gboolean popup_for(GtkWidget *w, GdkEventButton *ev, GtkTreeModel *m,
     {
         menu_item(menu, GTK_STOCK_EDIT, _("_Send Message"), G_CALLBACK(ctx_message), TRUE);
         menu_item(menu, GTK_STOCK_INFO, _("Show _Information"), G_CALLBACK(ctx_info), online);
+        {
+            GtkWidget *mm = gtk_check_menu_item_new_with_mnemonic(_("_Mute Notifications"));
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mm), notify_muted(jid));
+            g_signal_connect(mm, "toggled", G_CALLBACK(ctx_mute), NULL);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), mm);
+        }
         gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
         if (core_is_blocked(jid))
             menu_item(menu, GTK_STOCK_YES, _("_Unblock"), G_CALLBACK(ctx_unblock), online);
@@ -1457,6 +1479,20 @@ static void apply_status(void)
         core_set_presence(s, msg);   /* y las que sí */
     }
     g_free(msg);
+}
+
+/* desde la bandeja */
+void buddy_set_show(PresenceShow s)
+{
+    set_combo(s);
+    apply_status();
+}
+
+PresenceShow buddy_get_show(void)
+{
+    if (core_get_state() == CORE_DISCONNECTED)
+        return SHOW_OFFLINE;
+    return store_get_int("show", SHOW_AVAILABLE);
 }
 
 /* el mensaje de estado se edita desde el último ítem del selector */
@@ -1797,11 +1833,26 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
 
 /* ------------------------------------------------------------------ */
 
+/* cerrar la ventana: a la bandeja (RhinoChat sigue conectado); sólo se
+   sale con Salir. Sin bandeja, cerrar sale, para no quedar inalcanzable. */
 static gboolean on_delete(GtkWidget *w, GdkEvent *ev, gpointer ud)
 {
     (void)w; (void)ev; (void)ud;
-    app_quit();
+    if (tray_available())
+        tray_hide_window();
+    else
+        app_quit();
     return TRUE;
+}
+
+void buddy_open(const char *jid)
+{
+    if (!jid)
+        return;
+    if (groups_has(jid))
+        open_room(jid);
+    else
+        chat_open(jid, TRUE);
 }
 
 GtkWidget *buddy_window(void) { return B.win; }

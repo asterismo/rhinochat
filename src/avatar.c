@@ -595,3 +595,42 @@ GdkPixbuf *avatar_get_room_badge(const char *key, const char *label, int size)
     }
     return g_object_ref(pb);
 }
+
+/* el ícono de la bandeja con un globito rojo y el número de no leídos */
+GdkPixbuf *avatar_count_badge(GdkPixbuf *base, int n)
+{
+    int w = gdk_pixbuf_get_width(base), h = gdk_pixbuf_get_height(base);
+    int size = MAX(w, h);
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+    cairo_t *cr = cairo_create(s);
+    char txt[8];
+    cairo_text_extents_t ext;
+    double r = size * 0.30, cx, cy, fs;
+    GdkPixbuf *pb;
+    gdk_cairo_set_source_pixbuf(cr, base, 0, 0);
+    cairo_paint(cr);
+    g_snprintf(txt, sizeof txt, n > 99 ? "99+" : "%d", n);
+    fs = size * (strlen(txt) > 2 ? 0.30 : 0.40);
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, fs);
+    cairo_text_extents(cr, txt, &ext);
+    r = MAX(r, ext.width / 2 + size * 0.06);
+    cx = size - r;
+    cy = r;
+    /* píldora roja con borde blanco arriba a la derecha */
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, cx, cy, r, 0, 2 * G_PI);
+    cairo_set_source_rgb(cr, 1, 1, 1);
+    cairo_fill_preserve(cr);
+    cairo_new_path(cr);
+    cairo_arc(cr, cx, cy, r - MAX(1.0, size * 0.04), 0, 2 * G_PI);
+    cairo_set_source_rgb(cr, 0.85, 0.20, 0.17);
+    cairo_fill(cr);
+    cairo_set_source_rgb(cr, 1, 1, 1);
+    cairo_move_to(cr, cx - ext.width / 2 - ext.x_bearing, cy - ext.height / 2 - ext.y_bearing);
+    cairo_show_text(cr, txt);
+    cairo_destroy(cr);
+    pb = surface_to_pixbuf(s, size);
+    cairo_surface_destroy(s);
+    return pb;
+}

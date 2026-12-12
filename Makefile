@@ -29,7 +29,7 @@ SRC = src/main.c src/core.c src/core_pep.c src/core_muc.c src/core_upload.c src/
       src/ui_dialogs.c src/ui_profile.c src/ui_groupadmin.c \
       src/http.c src/media.c src/viewer.c src/omemo_store.c src/core_omemo.c src/core_mam.c src/core_block.c src/core_multi.c src/core_api.c src/ui_omemo.c \
       src/emoji.c src/emoji_data.c src/search.c \
-      src/files.c src/gallery.c
+      src/files.c src/gallery.c src/tray.c src/notify.c
 OBJ = $(SRC:.c=.o)
 
 # OMEMO: libomemo-c y protobuf-c vienen en third_party/ (ver su README) y

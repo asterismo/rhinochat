@@ -508,6 +508,8 @@ int main(int argc, char **argv)
     g_unix_signal_add(SIGTERM, on_signal, NULL);
     g_unix_signal_add(SIGINT, on_signal, NULL);
     buddy_window_create();
+    tray_init();
+    notify_init();
     groups_load_local();
     if (app_account_n()) {
         if (store_get_int("show", SHOW_AVAILABLE) != SHOW_OFFLINE)

@@ -437,6 +437,112 @@ static void set_color_button(GtkWidget *cb, const char *key, const char *def)
     g_free(s);
 }
 
+/* avisos: cada casilla guarda su clave (data "key") */
+static void on_pref_check(GtkToggleButton *tb, gpointer ud)
+{
+    store_set_int(g_object_get_data(G_OBJECT(tb), "key"), gtk_toggle_button_get_active(tb));
+    if (ud)   /* lo que depende de esta casilla */
+        gtk_widget_set_sensitive(GTK_WIDGET(ud), gtk_toggle_button_get_active(tb));
+}
+
+static GtkWidget *pref_check(const char *label, const char *key, int def)
+{
+    GtkWidget *c = gtk_check_button_new_with_mnemonic(label);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(c), store_get_int(key, def));
+    g_object_set_data(G_OBJECT(c), "key", (gpointer)key);
+    return c;
+}
+
+static void on_sound_file(GtkFileChooserButton *b, gpointer ud)
+{
+    char *f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(b));
+    (void)ud;
+    store_set_str("notify_sound_file", f ? f : "");
+    g_free(f);
+}
+
+static GtkWidget *notify_page(void)
+{
+    GtkWidget *vb = gtk_vbox_new(FALSE, 10), *fr, *fv, *inner, *on, *c, *h, *snd, *fc, *note;
+    GtkFileFilter *ff;
+    char *sf;
+    gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
+
+    fr = gtk_frame_new(_("Desktop notifications"));
+    fv = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(fv), 8);
+    on = pref_check(_("_Notify when someone writes to me"), "notify_on", 1);
+    inner = gtk_vbox_new(FALSE, 6);
+    gtk_container_set_border_width(GTK_CONTAINER(inner), 0);
+    c = pref_check(_("Show the _text of the message"), "notify_text", 1);
+    gtk_widget_set_tooltip_text(c, _("Otherwise only who wrote"));
+    g_signal_connect(c, "toggled", G_CALLBACK(on_pref_check), NULL);
+    gtk_box_pack_start(GTK_BOX(inner), c, FALSE, FALSE, 0);
+    c = pref_check(_("In groups, notify _every message"), "notify_groups_all", 0);
+    gtk_widget_set_tooltip_text(c, _("Otherwise only when someone mentions your nickname"));
+    g_signal_connect(c, "toggled", G_CALLBACK(on_pref_check), NULL);
+    gtk_box_pack_start(GTK_BOX(inner), c, FALSE, FALSE, 0);
+
+    h = gtk_hbox_new(FALSE, 8);
+    snd = pref_check(_("Play a _sound:"), "notify_sound", 0);
+    fc = gtk_file_chooser_button_new(_("Sound for new messages"),
+                                     GTK_FILE_CHOOSER_ACTION_OPEN);
+    ff = gtk_file_filter_new();
+    gtk_file_filter_set_name(ff, _("Sounds"));
+    gtk_file_filter_add_pattern(ff, "*.oga");
+    gtk_file_filter_add_pattern(ff, "*.ogg");
+    gtk_file_filter_add_pattern(ff, "*.wav");
+    gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), ff);
+    sf = store_get_str("notify_sound_file");
+    if (sf && *sf)
+        gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), sf);
+    else if (g_file_test("/usr/share/sounds/freedesktop/stereo/message-new-instant.oga",
+                         G_FILE_TEST_EXISTS))
+        gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc),
+            "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga");
+    g_free(sf);
+    gtk_widget_set_sensitive(fc, store_get_int("notify_sound", 0));
+    g_signal_connect(snd, "toggled", G_CALLBACK(on_pref_check), fc);
+    g_signal_connect(fc, "file-set", G_CALLBACK(on_sound_file), NULL);
+    gtk_box_pack_start(GTK_BOX(h), snd, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(h), fc, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(inner), h, FALSE, FALSE, 0);
+
+    gtk_widget_set_sensitive(inner, store_get_int("notify_on", 1));
+    g_signal_connect(on, "toggled", G_CALLBACK(on_pref_check), inner);
+    gtk_box_pack_start(GTK_BOX(fv), on, FALSE, FALSE, 0);
+    {
+        GtkWidget *al = gtk_alignment_new(0, 0, 1, 1);
+        gtk_alignment_set_padding(GTK_ALIGNMENT(al), 0, 0, 20, 0);
+        gtk_container_add(GTK_CONTAINER(al), inner);
+        gtk_box_pack_start(GTK_BOX(fv), al, FALSE, FALSE, 0);
+    }
+    note = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(note), _("<small>In groups you are notified only when "
+                                            "someone mentions your nickname, unless you "
+                                            "check the box above. No notice for the "
+                                            "conversation you are looking at. A contact "
+                                            "or a group can be muted with a right click "
+                                            "in the list.</small>"));
+    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(note), 0, 0.5);
+    gtk_box_pack_start(GTK_BOX(fv), note, FALSE, FALSE, 0);
+    gtk_container_add(GTK_CONTAINER(fr), fv);
+    gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
+
+    fr = gtk_frame_new(_("System tray"));
+    note = gtk_label_new(_("Closing the window leaves RhinoChat in the system tray, "
+                           "still connected. To quit, use Quit in the tray menu (right "
+                           "click) or in the RhinoChat menu (Ctrl+Q)."));
+    gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+    gtk_widget_set_size_request(note, 420, -1);
+    gtk_misc_set_alignment(GTK_MISC(note), 0, 0.5);
+    gtk_misc_set_padding(GTK_MISC(note), 8, 8);
+    gtk_container_add(GTK_CONTAINER(fr), note);
+    gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
+    return vb;
+}
+
 /* barra lateral: sombreado de los grupos según su actividad */
 static void on_activity_toggled(GtkToggleButton *tb, gpointer ud)
 {
@@ -589,6 +695,8 @@ void dialog_prefs(void)
     {
         GtkWidget *nb = gtk_notebook_new();
         gtk_notebook_append_page(GTK_NOTEBOOK(nb), vb, gtk_label_new(_("Appearance")));
+        gtk_notebook_append_page(GTK_NOTEBOOK(nb), notify_page(),
+                                 gtk_label_new(_("Notifications")));
         vb = gtk_vbox_new(FALSE, 10);
         gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
         gtk_notebook_append_page(GTK_NOTEBOOK(nb), vb,

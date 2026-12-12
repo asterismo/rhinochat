@@ -167,6 +167,30 @@ igual.
   color se va apagando solo cuando el grupo se calma. Se elige el color,
   o se apaga, en **Preferencias → Apariencia → Barra lateral**.
 
+**Bandeja del sistema y avisos**
+- El rinoceronte queda en la bandeja del sistema (el área de notificación
+  del panel de XFCE), con un globito rojo y la cantidad de mensajes sin
+  leer. Un clic muestra u oculta la ventana; el clic derecho permite
+  cambiar el estado o salir.
+- Cerrar la ventana deja a RhinoChat en la bandeja, todavía conectado.
+  Para salir: **Salir** en el menú de la bandeja o en el menú RhinoChat
+  (Ctrl+Q). Si el panel no tiene área de notificación, cerrar la ventana
+  sale, como antes, para que nunca quede inalcanzable.
+- Cuando alguien te escribe aparece un aviso de escritorio con su avatar,
+  su nombre y el principio del mensaje; el botón **Abrir** trae la
+  ventana con esa conversación. Hay un aviso por conversación, que se
+  actualiza con el último mensaje y se cierra solo al leerla. No se avisa
+  de la conversación que estás mirando.
+- En los grupos se avisa sólo cuando alguien nombra tu apodo (o en los
+  mensajes privados del grupo). Clic derecho en un contacto o grupo:
+  **Silenciar avisos**.
+- En **Preferencias → Avisos**: activarlos o no, ocultar el texto del
+  mensaje (sólo se ve quién escribió), avisar de todos los mensajes de
+  los grupos y tocar un sonido (con paplay o aplay; por defecto el de
+  freedesktop).
+- Los avisos usan el servicio de notificaciones del escritorio
+  (xfce4-notifyd en XFCE) por D-Bus, sin librerías extra.
+
 **Varias cuentas**
 - En **RhinoChat → Cuentas…** se agregan, editan, desactivan y quitan
   cuentas. Todas se conectan a la vez y sus contactos, grupos y
