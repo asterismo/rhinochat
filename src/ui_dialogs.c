@@ -543,10 +543,10 @@ static GtkWidget *notify_page(void)
     return vb;
 }
 
-/* barra lateral: sombreado de los grupos según su actividad */
+/* barra lateral: sombreado según la actividad (la clave va en "key") */
 static void on_activity_toggled(GtkToggleButton *tb, gpointer ud)
 {
-    store_set_int("activity_shade", gtk_toggle_button_get_active(tb));
+    store_set_int(g_object_get_data(G_OBJECT(tb), "key"), gtk_toggle_button_get_active(tb));
     gtk_widget_set_sensitive(GTK_WIDGET(ud), gtk_toggle_button_get_active(tb));
     buddy_style_changed();
 }
@@ -554,8 +554,27 @@ static void on_activity_toggled(GtkToggleButton *tb, gpointer ud)
 static void on_activity_color(GtkColorButton *cb, gpointer ud)
 {
     (void)ud;
-    color_to_store(GTK_WIDGET(cb), "activity_color");
+    color_to_store(GTK_WIDGET(cb), g_object_get_data(G_OBJECT(cb), "key"));
     buddy_style_changed();
+}
+
+/* una fila "casilla + color" en la tabla del sombreado */
+static void activity_row(GtkWidget *t, int row, const char *label, const char *on_key,
+                         const char *color_key, const char *def, const char *tip)
+{
+    GtkWidget *chk = gtk_check_button_new_with_mnemonic(label);
+    GtkWidget *cb = gtk_color_button_new();
+    gboolean on = store_get_int(on_key, 1);
+    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), on);
+    g_object_set_data(G_OBJECT(chk), "key", (gpointer)on_key);
+    set_color_button(cb, color_key, def);
+    g_object_set_data(G_OBJECT(cb), "key", (gpointer)color_key);
+    gtk_widget_set_tooltip_text(cb, tip);
+    gtk_widget_set_sensitive(cb, on);
+    g_signal_connect(chk, "toggled", G_CALLBACK(on_activity_toggled), cb);
+    g_signal_connect(cb, "color-set", G_CALLBACK(on_activity_color), NULL);
+    gtk_table_attach(GTK_TABLE(t), chk, 0, 1, row, row + 1, GTK_FILL, 0, 0, 0);
+    gtk_table_attach(GTK_TABLE(t), cb, 1, 2, row, row + 1, 0, 0, 0, 0);
 }
 
 static void on_rows_changed(GtkSpinButton *sb, gpointer ud)
@@ -666,24 +685,20 @@ void dialog_prefs(void)
         /* barra lateral: los grupos con más mensajes en la última hora
            tienen el fondo más coloreado */
         GtkWidget *fr = gtk_frame_new(_("Sidebar")), *fv = gtk_vbox_new(FALSE, 6);
-        GtkWidget *h = gtk_hbox_new(FALSE, 8), *chk, *cb, *note;
-        gboolean on = store_get_int("activity_shade", 1);
+        GtkWidget *h = gtk_table_new(2, 2, FALSE), *note;
         gtk_container_set_border_width(GTK_CONTAINER(fv), 8);
-        chk = gtk_check_button_new_with_mnemonic(_("Shade _groups by their recent activity"));
-        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), on);
-        cb = gtk_color_button_new();
-        set_color_button(cb, "activity_color", "#8fd18f");
-        gtk_widget_set_tooltip_text(cb, _("Color for the most active groups"));
-        gtk_widget_set_sensitive(cb, on);
-        g_signal_connect(chk, "toggled", G_CALLBACK(on_activity_toggled), cb);
-        g_signal_connect(cb, "color-set", G_CALLBACK(on_activity_color), NULL);
-        gtk_box_pack_start(GTK_BOX(h), chk, FALSE, FALSE, 0);
-        gtk_box_pack_start(GTK_BOX(h), cb, FALSE, FALSE, 0);
+        gtk_table_set_col_spacings(GTK_TABLE(h), 8);
+        gtk_table_set_row_spacings(GTK_TABLE(h), 4);
+        activity_row(h, 0, _("Shade _groups by their recent activity"), "activity_shade",
+                     "activity_color", "#8fd18f", _("Color for the most active groups"));
+        activity_row(h, 1, _("Shade _private conversations by their recent activity"),
+                     "activity_shade_chat", "activity_color_chat", "#8fbfe8",
+                     _("Color for the most active conversations"));
         note = gtk_label_new(NULL);
-        gtk_label_set_markup(GTK_LABEL(note), _("<small>The more messages a group had in "
-                                                "the last hour, the stronger its "
-                                                "background in the list. The color "
-                                                "fades as the group calms down.</small>"));
+        gtk_label_set_markup(GTK_LABEL(note), _("<small>The more messages a group or a "
+                                                "conversation had in the last hour, the "
+                                                "stronger its background in the list. "
+                                                "The color fades as it calms down.</small>"));
         gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
         gtk_misc_set_alignment(GTK_MISC(note), 0, 0.5);
         gtk_box_pack_start(GTK_BOX(fv), h, FALSE, FALSE, 0);

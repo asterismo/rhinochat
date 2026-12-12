@@ -31,16 +31,23 @@ enum {
     COL_RANK,
     COL_SORTNAME,
     COL_ISGROUP,
+    COL_BG,       /* fondo según la actividad reciente (o NULL) */
     N_COLS
 };
 
 enum { G_ICON, G_MARKUP, G_JID, G_SORT, G_BG, G_NCOLS };
 enum { R_ICON, R_MARKUP, R_JID, R_TIME, R_BG, R_NCOLS };
 
-/* sombreado de los grupos según su actividad: mensajes de la última hora */
+/* sombreado según la actividad: mensajes de la última hora. Grupos en
+   verde y conversaciones privadas en celeste (los colores se eligen en
+   Preferencias) */
 #define ACTIVITY_WINDOW 3600
-#define ACTIVITY_FULL   30     /* con esta cantidad, el color al máximo */
+#define ACTIVITY_FULL   30     /* grupos: con esta cantidad, el color al máximo */
+#define ACTIVITY_FULL_CHAT 15  /* privados: se escribe menos que en un grupo */
 #define ACTIVITY_DEFAULT_COLOR "#8fd18f"
+#define ACTIVITY_DEFAULT_CHAT_COLOR "#8fbfe8"
+
+static char *activity_bg(const char *jid);
 
 #define RECENT_MAX 60
 
@@ -255,8 +262,13 @@ static void update_row(Contact *c)
         : g_strdup(name);
     sortname = g_utf8_casefold(dname, -1);
     pb = avatar_get_status(c->bare, dname, LIST_AVATAR, show);
-    gtk_tree_store_set(B.store, &c->iter, COL_ICON, pb, COL_MARKUP, markup,
-                       COL_RANK, (int)show, COL_SORTNAME, sortname, -1);
+    {
+        char *bg = activity_bg(c->bare);
+        gtk_tree_store_set(B.store, &c->iter, COL_ICON, pb, COL_MARKUP, markup,
+                           COL_RANK, (int)show, COL_SORTNAME, sortname,
+                           COL_BG, bg, -1);
+        g_free(bg);
+    }
     g_object_unref(pb);
     g_free(name); g_free(second); g_free(markup); g_free(sortname);
 }
@@ -433,11 +445,15 @@ static gboolean activity_tick(gpointer ud)
     GHashTableIter it;
     gpointer k, v;
     (void)ud;
-    if (!store_get_int("activity_shade", 1))
+    if (!store_get_int("activity_shade", 1) && !store_get_int("activity_shade_chat", 1))
         return TRUE;
     g_hash_table_iter_init(&it, B.rooms);
     while (g_hash_table_iter_next(&it, &k, &v))
         groups_update(k);
+    g_hash_table_iter_init(&it, B.contacts);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        update_row(v);
+    buddy_recent_changed();
     return TRUE;
 }
 
@@ -451,6 +467,9 @@ void buddy_style_changed(void)
     g_hash_table_iter_init(&it, B.rooms);
     while (g_hash_table_iter_next(&it, &k, &v))
         groups_update(k);
+    g_hash_table_iter_init(&it, B.contacts);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        update_row(v);
     buddy_recent_changed();
 }
 
@@ -523,28 +542,30 @@ static char *room_second(const char *room)
 /* fondo de la fila de una sala: el color elegido mezclado con el fondo
    de la lista, más fuerte cuanto más mensajes hubo en la última hora.
    NULL si no hubo actividad o el sombreado está apagado. */
-static char *activity_bg(const char *room)
+static char *activity_bg(const char *jid)
 {
     int n;
     double level, a;
     GdkColor c, base;
     char *s;
     GtkWidget *w = B.ctree ? B.ctree : B.win;
-    if (!store_get_int("activity_shade", 1) || !app_account_for(room))
+    gboolean room = groups_has(jid);
+    if (!store_get_int(room ? "activity_shade" : "activity_shade_chat", 1) ||
+        !app_account_for(jid))
         return NULL;
-    n = history_count_since(app_account_for(room), room,
+    n = history_count_since(app_account_for(jid), jid,
                             g_get_real_time() / G_USEC_PER_SEC - ACTIVITY_WINDOW);
     if (n <= 0)
         return NULL;
-    s = store_get_str("activity_color");
+    s = store_get_str(room ? "activity_color" : "activity_color_chat");
     if (!s || !gdk_color_parse(s, &c))
-        gdk_color_parse(ACTIVITY_DEFAULT_COLOR, &c);
+        gdk_color_parse(room ? ACTIVITY_DEFAULT_COLOR : ACTIVITY_DEFAULT_CHAT_COLOR, &c);
     g_free(s);
     base = w && gtk_widget_get_style(w) ? gtk_widget_get_style(w)->base[GTK_STATE_NORMAL]
                                         : (GdkColor){ 0, 0xffff, 0xffff, 0xffff };
     /* escala logarítmica: 1 mensaje apenas se nota, 5 ya bastante, 30 o
        más al máximo; así se ven las diferencias entre grupos */
-    level = MIN(1.0, log1p(n) / log1p(ACTIVITY_FULL));
+    level = MIN(1.0, log1p(n) / log1p(room ? ACTIVITY_FULL : ACTIVITY_FULL_CHAT));
     a = 0.08 + 0.67 * level;
     return g_strdup_printf("#%02x%02x%02x",
         (int)(((base.red >> 8) * (1 - a)) + (c.red >> 8) * a),
@@ -845,7 +866,7 @@ static void recent_add(const char *peer, GdkPixbuf *pb, const char *name,
         : g_strdup(name);
     gtk_list_store_append(B.cstore, &it);
     {
-        char *bg = peer && groups_has(peer) ? activity_bg(peer) : NULL;
+        char *bg = peer ? activity_bg(peer) : NULL;
         gtk_list_store_set(B.cstore, &it, R_ICON, pb, R_MARKUP, markup,
                            R_JID, peer, R_TIME, tmk, R_BG, bg, -1);
         g_free(bg);
@@ -1886,16 +1907,12 @@ static GtkTreeViewColumn *avatar_name_column_bg(int icon_col, int markup_col, in
     return col;
 }
 
-static GtkTreeViewColumn *avatar_name_column(int icon_col, int markup_col)
-{
-    return avatar_name_column_bg(icon_col, markup_col, -1);
-}
 
 static GtkWidget *build_contacts(void)
 {
     B.store = gtk_tree_store_new(N_COLS, GDK_TYPE_PIXBUF, G_TYPE_STRING,
                                  G_TYPE_STRING, G_TYPE_INT, G_TYPE_STRING,
-                                 G_TYPE_BOOLEAN);
+                                 G_TYPE_BOOLEAN, G_TYPE_STRING);
     gtk_tree_sortable_set_default_sort_func(GTK_TREE_SORTABLE(B.store),
                                             sort_func, NULL, NULL);
     gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(B.store),
@@ -1911,7 +1928,7 @@ static GtkWidget *build_contacts(void)
     gtk_tree_view_set_show_expanders(GTK_TREE_VIEW(B.tree), FALSE);
     gtk_tree_view_set_level_indentation(GTK_TREE_VIEW(B.tree), 0);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.tree),
-                                avatar_name_column(COL_ICON, COL_MARKUP));
+                                avatar_name_column_bg(COL_ICON, COL_MARKUP, COL_BG));
     g_signal_connect(B.tree, "row-activated", G_CALLBACK(on_row_activated), NULL);
     single_click(B.tree, B.filter, COL_JID);
     g_signal_connect(B.tree, "button-press-event", G_CALLBACK(on_button_press), NULL);

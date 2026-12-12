@@ -161,11 +161,12 @@ igual.
   aparecieron antes. Cada fila tiene una vista previa ("Vos: …",
   "carla: …") y la hora o el día; con mensajes sin leer, en negrita con su
   contador.
-- Los grupos con mensajes en la última hora tienen el fondo de la fila
-  sombreado (verde pastel de entrada): cuantos más mensajes, más fuerte,
-  así se distingue de un vistazo un grupo movido de uno tranquilo. El
-  color se va apagando solo cuando el grupo se calma. Se elige el color,
-  o se apaga, en **Preferencias → Apariencia → Barra lateral**.
+- Los grupos y las conversaciones privadas con mensajes en la última hora
+  tienen el fondo de la fila sombreado: verde pastel los grupos y celeste
+  pastel los privados (también en la pestaña Contactos). Cuantos más
+  mensajes, más fuerte, así se distingue de un vistazo lo movido de lo
+  tranquilo, y el color se va apagando solo. Los colores se eligen, o se
+  apagan, en **Preferencias → Apariencia → Barra lateral**.
 
 **Bandeja del sistema y avisos**
 - El rinoceronte queda en la bandeja del sistema (el área de notificación
