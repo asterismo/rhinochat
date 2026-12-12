@@ -23,6 +23,8 @@ void avatar_shutdown(void);
 GdkPixbuf *avatar_get(const char *key, const char *label, int size);
 /* salas: cuadrado con esquinas redondeadas, para distinguirlas */
 GdkPixbuf *avatar_get_room(const char *key, const char *label, int size);
+/* lo mismo con la insignia de personitas (para las listas) */
+GdkPixbuf *avatar_get_room_badge(const char *key, const char *label, int size);
 /* con el punto de estado abajo a la derecha (lista de contactos) */
 GdkPixbuf *avatar_get_status(const char *key, const char *label, int size,
                              PresenceShow show);

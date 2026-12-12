@@ -558,3 +558,40 @@ GdkPixbuf *avatar_side_icon(SideIcon kind, int size)
     cairo_surface_destroy(s);
     return pb;
 }
+
+/* sala en las listas: avatar cuadrado con una insignia de personitas
+   abajo a la derecha, para distinguirla de un contacto de un vistazo */
+GdkPixbuf *avatar_get_room_badge(const char *key, const char *label, int size)
+{
+    char *ck = g_strdup_printf("%s|%d|badge", key ? key : "", size);
+    GdkPixbuf *pb = g_hash_table_lookup(A.scaled, ck);
+    if (!pb) {
+        GdkPixbuf *base = avatar_get_room(key, label, size);
+        cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+        cairo_t *cr = cairo_create(s);
+        double r = size * 0.31, cx = size - r, cy = size - r, z = 2 * r * 0.86;
+        gdk_cairo_set_source_pixbuf(cr, base, 0, 0);
+        cairo_paint(cr);
+        g_object_unref(base);
+        cairo_arc(cr, cx, cy, r, 0, 2 * G_PI);
+        cairo_set_source_rgb(cr, 1, 1, 1);
+        cairo_fill_preserve(cr);
+        cairo_set_line_width(cr, 0.8);
+        cairo_set_source_rgba(cr, 0, 0, 0, 0.25);
+        cairo_stroke(cr);
+        cairo_save(cr);
+        cairo_translate(cr, cx - z / 2, cy - z / 2 + z * 0.04);
+        cairo_set_source_rgb(cr, 0.55, 0.60, 0.68);
+        person(cr, z * 0.68, z * 0.04, z * 0.72);
+        cairo_set_source_rgb(cr, 0.33, 0.38, 0.47);
+        person(cr, z * 0.36, z * 0.20, z * 0.78);
+        cairo_restore(cr);
+        cairo_destroy(cr);
+        pb = surface_to_pixbuf(s, size);
+        cairo_surface_destroy(s);
+        scaled_insert(ck, pb);
+    } else {
+        g_free(ck);
+    }
+    return g_object_ref(pb);
+}

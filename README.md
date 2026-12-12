@@ -48,7 +48,7 @@ igual.
   la barra, donde queda marcada la que está abierta. La ✕ de la cabecera
   (o Ctrl+W) la cierra.
 - Los contactos tienen avatar redondo con un punto de estado y los grupos
-  avatar cuadrado, más chicos que antes para que entren más filas.
+  avatar cuadrado con una insignia de personitas, más chicos que antes para que entren más filas.
 - Si un contacto o un grupo tiene mensajes sin leer, aparece **en negrita**
   con un contador rojo, y la pestaña muestra cuántos hay. Un contacto con
   mensajes sin leer se ve aunque esté desconectado.
@@ -154,10 +154,11 @@ igual.
   la lista y de los marcadores y, si sos dueño, eliminar el grupo.
 
 **Pestaña Recientes**
-- En secciones: primero los **Grupos** (los que tuvieron actividad, del más
-  reciente al más viejo, y después los demás guardados), luego las
-  **Conversaciones** privadas por último mensaje y al final los contactos
-  **Conectados** que no aparecieron antes. Cada fila tiene una vista previa
+- Grupos y conversaciones privadas mezclados por último mensaje, del más
+  reciente al más viejo; los grupos se reconocen por el avatar cuadrado con
+  una insignia de personitas. Debajo, los **Grupos** guardados que todavía
+  no tienen mensajes y al final los contactos **Conectados** que no
+  aparecieron antes. Cada fila tiene una vista previa
   ("Vos: …", "carla: …") y la hora o el día; con mensajes sin leer, en
   negrita con su contador.
 

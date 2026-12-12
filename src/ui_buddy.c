@@ -489,7 +489,7 @@ static char *room_second(const char *room)
 
 static GdkPixbuf *room_icon(const char *room)
 {
-    GdkPixbuf *pb = avatar_get_room(room, groups_name(room), LIST_AVATAR);
+    GdkPixbuf *pb = avatar_get_room_badge(room, groups_name(room), LIST_AVATAR);
     if (!core_muc_joined(room)) {
         GdkPixbuf *dim = gdk_pixbuf_copy(pb);
         gdk_pixbuf_saturate_and_pixelate(pb, dim, 0.2, FALSE);
@@ -852,9 +852,9 @@ static void select_jid(GtkWidget *tree, GtkTreeModel *m, int col, const char *ji
     gtk_tree_selection_unselect_all(sel);
 }
 
-/* "Recientes" es el centro de la barra: primero las salas, después las
-   conversaciones privadas (las dos por actividad) y al final la gente
-   conectada que no apareció antes */
+/* "Recientes" es el centro de la barra: salas y conversaciones privadas
+   mezcladas por actividad, después las salas sin mensajes y al final la
+   gente conectada que no apareció antes */
 static gboolean recent_refresh(gpointer ud)
 {
     GtkAdjustment *va;
@@ -905,19 +905,19 @@ static gboolean recent_refresh(gpointer ud)
         }
     }
 
-    /* salas: con actividad, y después las demás guardadas */
-    any = FALSE;
+    /* todo lo que tuvo actividad, salas y personas mezcladas, del más
+       reciente al más viejo (las salas se distinguen por el avatar
+       cuadrado con la insignia de personitas) */
     for (i = 0; i < items->len; i++) {
         RecentItem *ri = items->pdata[i];
-        if (!groups_has(ri->peer) ||
-            !search_match(buddy_display_name(ri->peer), ri->peer))
+        if (!search_match(buddy_display_name(ri->peer), ri->peer))
             continue;
-        if (!any)
-            recent_header(_("Groups"));
-        any = TRUE;
         recent_row(ri);
         g_hash_table_add(seen, ri->peer);
     }
+
+    /* después, las salas guardadas sin mensajes todavía */
+    any = FALSE;
     g_hash_table_iter_init(&hi, B.rooms);
     while (g_hash_table_iter_next(&hi, &k, &v))
         if (!g_hash_table_contains(seen, k) && search_match(groups_name(k), k))
@@ -936,20 +936,6 @@ static gboolean recent_refresh(gpointer ud)
         g_object_unref(pb);
         g_free(name);
         g_free(second);
-    }
-
-    /* conversaciones privadas */
-    any = FALSE;
-    for (i = 0; i < items->len; i++) {
-        RecentItem *ri = items->pdata[i];
-        if (groups_has(ri->peer) ||
-            !search_match(buddy_display_name(ri->peer), ri->peer))
-            continue;
-        if (!any)
-            recent_header(_("Chats"));
-        any = TRUE;
-        recent_row(ri);
-        g_hash_table_add(seen, ri->peer);
     }
 
     /* gente conectada (o todos, si se muestran los desconectados o se
