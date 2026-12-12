@@ -52,7 +52,8 @@ void buddy_presence_changed(const char *bare);
 void buddy_state_changed(CoreState st, const char *error);
 void buddy_clear(void);
 void buddy_clear_account(int i);   /* quita los contactos de esa cuenta */
-void buddy_accounts_changed(void); /* se agregó, quitó o cambió una cuenta */
+void buddy_accounts_changed(void);
+void buddy_style_changed(void);   /* preferencias de la barra lateral */ /* se agregó, quitó o cambió una cuenta */
 /* marca de color de la cuenta de jid (markup, "" con una sola cuenta) */
 char *buddy_account_mark(const char *jid);
 void buddy_avatar_changed(const char *bare);

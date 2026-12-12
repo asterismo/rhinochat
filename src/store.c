@@ -724,6 +724,25 @@ gint64 history_newest_peer(const char *account, const char *peer)
     return r;
 }
 
+/* cuántos mensajes hay de peer desde el momento since (para el sombreado
+   de actividad de los grupos) */
+int history_count_since(const char *account, const char *peer, gint64 since)
+{
+    sqlite3_stmt *st;
+    int r = 0;
+    if (!db || !account || !peer)
+        return 0;
+    sqlite3_prepare_v2(db, "SELECT COUNT(*) FROM messages WHERE account=? AND peer=?"
+                       " AND ts>? AND retracted<2", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_int64(st, 3, since);
+    if (sqlite3_step(st) == SQLITE_ROW)
+        r = sqlite3_column_int(st, 0);
+    sqlite3_finalize(st);
+    return r;
+}
+
 gboolean history_seen(const char *account, const char *peer, const char *id)
 {
     sqlite3_stmt *st;

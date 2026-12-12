@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-11 19:33-0300\n"
+"POT-Creation-Date: 2026-12-12 00:58-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: Portuguese\n"
@@ -20,7 +20,7 @@ msgstr ""
 msgid "The configured account is not valid."
 msgstr "A conta configurada não é válida."
 
-#: src/main.c:241 src/ui_dialogs.c:948
+#: src/main.c:241 src/ui_dialogs.c:1003
 msgid "Connecting…"
 msgstr "Conectando…"
 
@@ -325,169 +325,165 @@ msgstr "Cifrado com OMEMO, mas não pôde ser lido"
 msgid "Show information"
 msgstr "Ver informações"
 
-#: src/ui_buddy.c:42 src/ui_buddy.c:979 src/ui_buddy.c:1917
+#: src/ui_buddy.c:47 src/ui_buddy.c:1036 src/ui_buddy.c:1986
 msgid "Contacts"
 msgstr "Contatos"
 
-#: src/ui_buddy.c:231
+#: src/ui_buddy.c:236
 msgid "waiting for authorization"
 msgstr "aguardando autorização"
 
-#: src/ui_buddy.c:477
+#: src/ui_buddy.c:510
 msgid "you are not in"
 msgstr "você não está dentro"
 
-#: src/ui_buddy.c:486 src/ui_chat.c:180
+#: src/ui_buddy.c:519 src/ui_chat.c:180
 #, c-format
 msgid "%d participant"
 msgid_plural "%d participants"
 msgstr[0] "%d participante"
 msgstr[1] "%d participantes"
 
-#: src/ui_buddy.c:651
+#: src/ui_buddy.c:718
 #, c-format
 msgid "<b>Recent (%d)</b>"
 msgstr "<b>Recentes (%d)</b>"
 
-#: src/ui_buddy.c:652 src/ui_buddy.c:1912
+#: src/ui_buddy.c:719 src/ui_buddy.c:1981
 msgid "Recent"
 msgstr "Recentes"
 
-#: src/ui_buddy.c:705
+#: src/ui_buddy.c:772
 msgid "yesterday"
 msgstr "ontem"
 
-#: src/ui_buddy.c:796
+#: src/ui_buddy.c:867
 #, c-format
 msgid "You: %s"
 msgstr "Você: %s"
 
-#: src/ui_buddy.c:916 src/ui_buddy.c:933 src/ui_buddy.c:1917
+#: src/ui_buddy.c:1004 src/ui_buddy.c:1986
 msgid "Groups"
 msgstr "Grupos"
 
-#: src/ui_buddy.c:949
-msgid "Chats"
-msgstr "Conversas"
-
-#: src/ui_buddy.c:979
+#: src/ui_buddy.c:1036
 msgid "Online"
 msgstr "Online"
 
-#: src/ui_buddy.c:1148
+#: src/ui_buddy.c:1205
 #, c-format
 msgid "Remove %s from the contact list?"
 msgstr "Remover %s da lista de contatos?"
 
-#: src/ui_buddy.c:1150
+#: src/ui_buddy.c:1207
 msgid "The presence subscription will also be cancelled both ways."
 msgstr "A assinatura de presença também será cancelada nos dois sentidos."
 
-#: src/ui_buddy.c:1233 src/ui_profile.c:263
+#: src/ui_buddy.c:1290 src/ui_profile.c:263
 msgid "_Send Message"
 msgstr "_Enviar mensagem"
 
-#: src/ui_buddy.c:1234 src/ui_groupadmin.c:227
+#: src/ui_buddy.c:1291 src/ui_groupadmin.c:227
 msgid "Show _Information"
 msgstr "Ver _informações"
 
-#: src/ui_buddy.c:1237 src/ui_chat.c:2057 src/ui_dialogs.c:831
+#: src/ui_buddy.c:1294 src/ui_chat.c:2057 src/ui_dialogs.c:886
 msgid "_Unblock"
 msgstr "_Desbloquear"
 
-#: src/ui_buddy.c:1239 src/ui_chat.c:2055 src/ui_dialogs.c:865
+#: src/ui_buddy.c:1296 src/ui_chat.c:2055 src/ui_dialogs.c:920
 msgid "_Block"
 msgstr "_Bloquear"
 
-#: src/ui_buddy.c:1241
+#: src/ui_buddy.c:1298
 msgid "_Remove Contact"
 msgstr "_Remover contato"
 
-#: src/ui_buddy.c:1243 src/ui_chat.c:2054 src/ui_profile.c:269
+#: src/ui_buddy.c:1300 src/ui_chat.c:2054 src/ui_profile.c:269
 msgid "_Add to Contacts"
 msgstr "_Adicionar aos contatos"
 
-#: src/ui_buddy.c:1408
+#: src/ui_buddy.c:1465
 msgid "Status Message"
 msgstr "Mensagem de status"
 
-#: src/ui_buddy.c:1416
+#: src/ui_buddy.c:1473
 msgid "What your contacts see next to your name:"
 msgstr "O que seus contatos veem ao lado do seu nome:"
 
-#: src/ui_buddy.c:1558
+#: src/ui_buddy.c:1615
 msgid "Search contacts and groups"
 msgstr "Buscar contatos e grupos"
 
-#: src/ui_buddy.c:1579
+#: src/ui_buddy.c:1636
 msgid "<i>Connecting…</i>"
 msgstr "<i>Conectando…</i>"
 
-#: src/ui_buddy.c:1702
+#: src/ui_buddy.c:1759
 msgid "_Accounts…"
 msgstr "_Contas…"
 
-#: src/ui_buddy.c:1704
+#: src/ui_buddy.c:1761
 msgid "_Search in This Chat…"
 msgstr "_Pesquisar nesta conversa…"
 
-#: src/ui_buddy.c:1706
+#: src/ui_buddy.c:1763
 msgid "Search in _All Chats…"
 msgstr "Pesquisar em _todas as conversas…"
 
-#: src/ui_buddy.c:1709
+#: src/ui_buddy.c:1766
 msgid "_Preferences…"
 msgstr "_Preferências…"
 
-#: src/ui_buddy.c:1712
+#: src/ui_buddy.c:1769
 msgid "_Quit"
 msgstr "_Sair"
 
-#: src/ui_buddy.c:1715
+#: src/ui_buddy.c:1772
 msgid "C_ontacts"
 msgstr "C_ontatos"
 
-#: src/ui_buddy.c:1716
+#: src/ui_buddy.c:1773
 msgid "_New Message…"
 msgstr "_Nova mensagem…"
 
-#: src/ui_buddy.c:1718
+#: src/ui_buddy.c:1775
 msgid "_Add Contact…"
 msgstr "_Adicionar contato…"
 
-#: src/ui_buddy.c:1721
+#: src/ui_buddy.c:1778
 msgid "Show _Offline Contacts"
 msgstr "Mostrar contatos _desconectados"
 
-#: src/ui_buddy.c:1726
+#: src/ui_buddy.c:1783
 msgid "_Blocked Addresses…"
 msgstr "Endereços _bloqueados…"
 
-#: src/ui_buddy.c:1729
+#: src/ui_buddy.c:1786
 msgid "_Groups"
 msgstr "_Grupos"
 
-#: src/ui_buddy.c:1730 src/ui_buddy.c:1824
+#: src/ui_buddy.c:1787 src/ui_buddy.c:1891
 msgid "_Join or Create a Group…"
 msgstr "_Entrar ou criar um grupo…"
 
-#: src/ui_buddy.c:1733
+#: src/ui_buddy.c:1790
 msgid "_Help"
 msgstr "Aj_uda"
 
-#: src/ui_buddy.c:1734
+#: src/ui_buddy.c:1791
 msgid "_About"
 msgstr "_Sobre"
 
-#: src/ui_buddy.c:1946
+#: src/ui_buddy.c:2015
 msgid "Show offline contacts"
 msgstr "Mostrar contatos offline"
 
-#: src/ui_buddy.c:1976
+#: src/ui_buddy.c:2045
 msgid "Status Message…"
 msgstr "Mensagem de status…"
 
-#: src/ui_buddy.c:1996
+#: src/ui_buddy.c:2065
 msgid "Search contacts and groups (Enter opens the first one, Esc clears)"
 msgstr "Buscar contatos e grupos (Enter abre o primeiro, Esc limpa)"
 
@@ -715,7 +711,7 @@ msgstr "Anexar arquivos"
 msgid "All files"
 msgstr "Todos os arquivos"
 
-#: src/ui_chat.c:1552 src/ui_dialogs.c:498 src/gallery.c:549
+#: src/ui_chat.c:1552 src/ui_dialogs.c:513 src/gallery.c:549
 msgid "Images"
 msgstr "Imagens"
 
@@ -797,7 +793,7 @@ msgstr "Ocultar esta barra e continuar conversando sem adicionar"
 msgid "Error: %s"
 msgstr "Erro: %s"
 
-#: src/ui_chat.c:2346 src/ui_dialogs.c:947
+#: src/ui_chat.c:2346 src/ui_dialogs.c:1002
 msgid "Connected"
 msgstr "Conectado"
 
@@ -968,51 +964,51 @@ msgid ""
 msgstr ""
 "<small>Se o grupo não existir, ele é criado e você fica como dono.</small>"
 
-#: src/ui_dialogs.c:477
+#: src/ui_dialogs.c:492
 msgid "Preferences"
 msgstr "Preferências"
 
-#: src/ui_dialogs.c:483
+#: src/ui_dialogs.c:498
 msgid "Conversation background"
 msgstr "Fundo das conversas"
 
-#: src/ui_dialogs.c:488
+#: src/ui_dialogs.c:503
 msgid "_Default (the theme's gray)"
 msgstr "_Padrão (o cinza do tema)"
 
-#: src/ui_dialogs.c:490
+#: src/ui_dialogs.c:505
 msgid "_Color:"
 msgstr "_Cor:"
 
-#: src/ui_dialogs.c:492
+#: src/ui_dialogs.c:507
 msgid "_Image:"
 msgstr "_Imagem:"
 
-#: src/ui_dialogs.c:495
+#: src/ui_dialogs.c:510
 msgid "Choose a background image"
 msgstr "Escolher imagem de fundo"
 
-#: src/ui_dialogs.c:505
+#: src/ui_dialogs.c:520
 msgid "_Tile it (instead of scaling)"
 msgstr "Repetir em _mosaico (em vez de ajustar)"
 
-#: src/ui_dialogs.c:516
+#: src/ui_dialogs.c:531
 msgid "Bubbles"
 msgstr "Balões"
 
-#: src/ui_dialogs.c:520
+#: src/ui_dialogs.c:535
 msgid "Color of your messages:"
 msgstr "Cor das suas mensagens:"
 
-#: src/ui_dialogs.c:527
+#: src/ui_dialogs.c:542
 msgid "Other people's bubbles in _pastel colors (one per person)"
 msgstr "Balões dos outros em cores _pastel (uma por pessoa)"
 
-#: src/ui_dialogs.c:531
+#: src/ui_dialogs.c:546
 msgid "Show _avatars next to the messages"
 msgstr "Mostrar _avatares junto às mensagens"
 
-#: src/ui_dialogs.c:538
+#: src/ui_dialogs.c:553
 msgid ""
 "<small>Changes show right away. Showing or hiding avatars applies to new "
 "messages.</small>"
@@ -1020,11 +1016,37 @@ msgstr ""
 "<small>As alterações aparecem na hora. Mostrar ou ocultar avatares vale para "
 "as mensagens novas.</small>"
 
-#: src/ui_dialogs.c:546
+#: src/ui_dialogs.c:562
+msgid "Sidebar"
+msgstr "Barra lateral"
+
+#: src/ui_dialogs.c:566
+msgid "Shade _groups by their recent activity"
+msgstr "Sombrear os _grupos pela atividade recente"
+
+#: src/ui_dialogs.c:570
+msgid "Color for the most active groups"
+msgstr "Cor para os grupos mais ativos"
+
+#: src/ui_dialogs.c:577
+msgid ""
+"<small>The more messages a group had in the last hour, the stronger its "
+"background in the list. The color fades as the group calms down.</small>"
+msgstr "<small>Quanto mais mensagens um grupo teve na última hora, mais forte é o seu fundo na lista. A cor vai sumindo quando o grupo se acalma.</small>"
+
+#: src/ui_dialogs.c:591
+msgid "Appearance"
+msgstr "Aparência"
+
+#: src/ui_dialogs.c:595
+msgid "Files and Memory"
+msgstr "Arquivos e memória"
+
+#: src/ui_dialogs.c:600
 msgid "Downloaded files"
 msgstr "Arquivos baixados"
 
-#: src/ui_dialogs.c:550
+#: src/ui_dialogs.c:604
 msgid ""
 "<small>Images, audios and files are saved here, in one folder per chat or "
 "group.</small>"
@@ -1032,27 +1054,27 @@ msgstr ""
 "<small>Imagens, áudios e arquivos são salvos aqui, em uma pasta por conversa "
 "ou grupo.</small>"
 
-#: src/ui_dialogs.c:556
+#: src/ui_dialogs.c:610
 msgid "Folder for downloaded files"
 msgstr "Pasta para os arquivos baixados"
 
-#: src/ui_dialogs.c:568
+#: src/ui_dialogs.c:622
 msgid "Memory"
 msgstr "Memória"
 
-#: src/ui_dialogs.c:573
+#: src/ui_dialogs.c:627
 msgid "Messages kept on screen in each conversation:"
 msgstr "Mensagens mantidas na tela em cada conversa:"
 
-#: src/ui_dialogs.c:580
+#: src/ui_dialogs.c:634
 msgid "_Free conversations you are not looking at after"
 msgstr "_Liberar as conversas que você não está vendo depois de"
 
-#: src/ui_dialogs.c:591
+#: src/ui_dialogs.c:645
 msgid "minutes"
 msgstr "minutos"
 
-#: src/ui_dialogs.c:593
+#: src/ui_dialogs.c:647
 msgid ""
 "<small>Fewer messages on screen and freed conversations use less memory. "
 "Older messages stay in the history and in the search; a freed conversation "
@@ -1062,12 +1084,12 @@ msgstr ""
 "mensagens antigas continuam no histórico e na pesquisa; uma conversa "
 "liberada é recarregada quando você volta a ela.</small>"
 
-#: src/ui_dialogs.c:655
+#: src/ui_dialogs.c:710
 #, c-format
 msgid "%s wants to add you to their contact list"
 msgstr "%s quer adicionar você à lista de contatos"
 
-#: src/ui_dialogs.c:658
+#: src/ui_dialogs.c:713
 msgid ""
 "If you authorize it, they will see when you are online. You will also ask "
 "for authorization to see their status."
@@ -1075,28 +1097,28 @@ msgstr ""
 "Se você autorizar, poderá ver quando você está conectado. Também será pedida "
 "autorização para ver o status dele(a)."
 
-#: src/ui_dialogs.c:660
+#: src/ui_dialogs.c:715
 msgid "_Deny"
 msgstr "_Negar"
 
-#: src/ui_dialogs.c:661
+#: src/ui_dialogs.c:716
 msgid "_Authorize"
 msgstr "_Autorizar"
 
-#: src/ui_dialogs.c:662
+#: src/ui_dialogs.c:717
 msgid "Authorization Request"
 msgstr "Pedido de autorização"
 
-#: src/ui_dialogs.c:703
+#: src/ui_dialogs.c:758
 msgid "The server certificate could not be verified"
 msgstr "Não foi possível verificar o certificado do servidor"
 
-#: src/ui_dialogs.c:706
+#: src/ui_dialogs.c:761
 #, c-format
 msgid "<b>The server certificate of %s could not be verified</b>"
 msgstr "<b>Não foi possível verificar o certificado do servidor de %s</b>"
 
-#: src/ui_dialogs.c:712
+#: src/ui_dialogs.c:767
 #, c-format
 msgid ""
 "Reason: %s\n"
@@ -1123,86 +1145,94 @@ msgstr ""
 "impressão digital com a do servidor antes de aceitá-la. Se a impressão "
 "digital mudar no futuro, o RhinoChat perguntará de novo."
 
-#: src/ui_dialogs.c:717
+#: src/ui_dialogs.c:772
 msgid "unknown"
 msgstr "desconhecido"
 
-#: src/ui_dialogs.c:720
+#: src/ui_dialogs.c:775
 msgid "_Trust this certificate"
 msgstr "_Confiar neste certificado"
 
-#: src/ui_dialogs.c:722
+#: src/ui_dialogs.c:777
 msgid "Untrusted Certificate"
 msgstr "Certificado não confiável"
 
-#: src/ui_dialogs.c:737
+#: src/ui_dialogs.c:792
 msgid "License: GNU GPL version 3 or later"
 msgstr "Licença: GNU GPL versão 3 ou posterior"
 
-#: src/ui_dialogs.c:743
+#: src/ui_dialogs.c:798
 msgid "Lightweight GTK2 XMPP client"
 msgstr "Cliente XMPP leve em GTK2"
 
-#: src/ui_dialogs.c:827
+#: src/ui_dialogs.c:882
 msgid "Blocked Addresses"
 msgstr "Endereços bloqueados"
 
-#: src/ui_dialogs.c:836
+#: src/ui_dialogs.c:891
 msgid ""
 "Blocked addresses can't write to you or see when you are online. The list is "
 "kept on the server, so it applies to all your devices. With several "
 "accounts, addresses are blocked in all of them."
-msgstr "Endereços bloqueados não podem escrever para você nem ver quando você está online. A lista fica no servidor e vale para todos os seus dispositivos. Com várias contas, são bloqueados em todas."
+msgstr ""
+"Endereços bloqueados não podem escrever para você nem ver quando você está "
+"online. A lista fica no servidor e vale para todos os seus dispositivos. Com "
+"várias contas, são bloqueados em todas."
 
-#: src/ui_dialogs.c:862
+#: src/ui_dialogs.c:917
 msgid "Address to block (user@server or a whole server)"
 msgstr "Endereço a bloquear (usuário@servidor ou um servidor inteiro)"
 
-#: src/ui_dialogs.c:876
+#: src/ui_dialogs.c:931
 msgid "<i>Connect to change the list.</i>"
 msgstr "<i>Conecte-se para alterar a lista.</i>"
 
-#: src/ui_dialogs.c:945
+#: src/ui_dialogs.c:1000
 msgid "Disabled"
 msgstr "Desativada"
 
-#: src/ui_dialogs.c:949
+#: src/ui_dialogs.c:1004
 msgid "Disconnected"
 msgstr "Desconectada"
 
-#: src/ui_dialogs.c:1023
+#: src/ui_dialogs.c:1078
 #, c-format
 msgid "Remove the account %s from RhinoChat?"
 msgstr "Remover a conta %s do RhinoChat?"
 
-#: src/ui_dialogs.c:1025
+#: src/ui_dialogs.c:1080
 msgid ""
 "It is only removed from this computer: the account, its contacts and its "
 "history stay on the server. The local history and the OMEMO keys are kept, "
 "so adding it again brings everything back."
-msgstr "Ela só é removida deste computador: a conta, os contatos e o histórico continuam no servidor. O histórico local e as chaves OMEMO são mantidos, então ao adicioná-la de novo tudo volta."
+msgstr ""
+"Ela só é removida deste computador: a conta, os contatos e o histórico "
+"continuam no servidor. O histórico local e as chaves OMEMO são mantidos, "
+"então ao adicioná-la de novo tudo volta."
 
-#: src/ui_dialogs.c:1061
+#: src/ui_dialogs.c:1116
 msgid "Accounts"
 msgstr "Contas"
 
-#: src/ui_dialogs.c:1078
+#: src/ui_dialogs.c:1133
 msgid "On"
 msgstr "Ativa"
 
-#: src/ui_dialogs.c:1085
+#: src/ui_dialogs.c:1140
 msgid "Account"
 msgstr "Conta"
 
-#: src/ui_dialogs.c:1089
+#: src/ui_dialogs.c:1144
 msgid "Status"
 msgstr "Status"
 
-#: src/ui_dialogs.c:1102
+#: src/ui_dialogs.c:1157
 msgid ""
 "All accounts are connected at the same time and their contacts and groups "
 "are shown together; the colored dot tells which account each one belongs to."
-msgstr "Todas as contas ficam conectadas ao mesmo tempo e seus contatos e grupos aparecem juntos; o ponto colorido indica a qual conta cada um pertence."
+msgstr ""
+"Todas as contas ficam conectadas ao mesmo tempo e seus contatos e grupos "
+"aparecem juntos; o ponto colorido indica a qual conta cada um pertence."
 
 #: src/ui_profile.c:56
 msgid "The group does not show their real address"
@@ -2053,6 +2083,9 @@ msgstr "Arquivos de %s"
 #: src/gallery.c:724
 msgid "Open _Folder"
 msgstr "Abrir _pasta"
+
+#~ msgid "Chats"
+#~ msgstr "Conversas"
 
 #, c-format
 #~ msgid "<b>Contacts (%d)</b>"

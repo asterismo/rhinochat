@@ -34,8 +34,13 @@ enum {
     N_COLS
 };
 
-enum { G_ICON, G_MARKUP, G_JID, G_SORT, G_NCOLS };
-enum { R_ICON, R_MARKUP, R_JID, R_TIME, R_NCOLS };
+enum { G_ICON, G_MARKUP, G_JID, G_SORT, G_BG, G_NCOLS };
+enum { R_ICON, R_MARKUP, R_JID, R_TIME, R_BG, R_NCOLS };
+
+/* sombreado de los grupos según su actividad: mensajes de la última hora */
+#define ACTIVITY_WINDOW 3600
+#define ACTIVITY_FULL   30     /* con esta cantidad, el color al máximo */
+#define ACTIVITY_DEFAULT_COLOR "#8fd18f"
 
 #define RECENT_MAX 60
 
@@ -421,6 +426,34 @@ void buddy_clear_account(int i)
         buddy_recent_changed();
 }
 
+/* el sombreado de actividad se apaga solo con el tiempo: repintar cada
+   tanto aunque no lleguen mensajes */
+static gboolean activity_tick(gpointer ud)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    (void)ud;
+    if (!store_get_int("activity_shade", 1))
+        return TRUE;
+    g_hash_table_iter_init(&it, B.rooms);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        groups_update(k);
+    return TRUE;
+}
+
+/* cambiaron las preferencias de la barra lateral */
+void buddy_style_changed(void)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    if (!B.rooms)
+        return;
+    g_hash_table_iter_init(&it, B.rooms);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        groups_update(k);
+    buddy_recent_changed();
+}
+
 /* se agregó, quitó o cambió una cuenta: las marcas de color cambian */
 void buddy_accounts_changed(void)
 {
@@ -487,6 +520,38 @@ static char *room_second(const char *room)
                                     core_muc_count(room)), core_muc_count(room));
 }
 
+/* fondo de la fila de una sala: el color elegido mezclado con el fondo
+   de la lista, más fuerte cuanto más mensajes hubo en la última hora.
+   NULL si no hubo actividad o el sombreado está apagado. */
+static char *activity_bg(const char *room)
+{
+    int n;
+    double level, a;
+    GdkColor c, base;
+    char *s;
+    GtkWidget *w = B.ctree ? B.ctree : B.win;
+    if (!store_get_int("activity_shade", 1) || !app_account_for(room))
+        return NULL;
+    n = history_count_since(app_account_for(room), room,
+                            g_get_real_time() / G_USEC_PER_SEC - ACTIVITY_WINDOW);
+    if (n <= 0)
+        return NULL;
+    s = store_get_str("activity_color");
+    if (!s || !gdk_color_parse(s, &c))
+        gdk_color_parse(ACTIVITY_DEFAULT_COLOR, &c);
+    g_free(s);
+    base = w && gtk_widget_get_style(w) ? gtk_widget_get_style(w)->base[GTK_STATE_NORMAL]
+                                        : (GdkColor){ 0, 0xffff, 0xffff, 0xffff };
+    /* escala logarítmica: 1 mensaje apenas se nota, 5 ya bastante, 30 o
+       más al máximo; así se ven las diferencias entre grupos */
+    level = MIN(1.0, log1p(n) / log1p(ACTIVITY_FULL));
+    a = 0.08 + 0.67 * level;
+    return g_strdup_printf("#%02x%02x%02x",
+        (int)(((base.red >> 8) * (1 - a)) + (c.red >> 8) * a),
+        (int)(((base.green >> 8) * (1 - a)) + (c.green >> 8) * a),
+        (int)(((base.blue >> 8) * (1 - a)) + (c.blue >> 8) * a));
+}
+
 static GdkPixbuf *room_icon(const char *room)
 {
     GdkPixbuf *pb = avatar_get_room_badge(room, groups_name(room), LIST_AVATAR);
@@ -512,8 +577,12 @@ void groups_update(const char *room)
                              name, second);
     sortname = g_utf8_casefold(groups_name(room), -1);
     pb = room_icon(room);
-    gtk_list_store_set(B.rstore, &r->iter, G_ICON, pb, G_MARKUP, markup,
-                       G_JID, room, G_SORT, sortname, -1);
+    {
+        char *bg = activity_bg(room);
+        gtk_list_store_set(B.rstore, &r->iter, G_ICON, pb, G_MARKUP, markup,
+                           G_JID, room, G_SORT, sortname, G_BG, bg, -1);
+        g_free(bg);
+    }
     buddy_recent_changed();
     g_object_unref(pb);
     g_free(name); g_free(second); g_free(markup); g_free(sortname);
@@ -765,8 +834,12 @@ static void recent_add(const char *peer, GdkPixbuf *pb, const char *name,
                           name, strong ? "#404040" : "#808080", second)
         : g_strdup(name);
     gtk_list_store_append(B.cstore, &it);
-    gtk_list_store_set(B.cstore, &it, R_ICON, pb, R_MARKUP, markup,
-                       R_JID, peer, R_TIME, tmk, -1);
+    {
+        char *bg = peer && groups_has(peer) ? activity_bg(peer) : NULL;
+        gtk_list_store_set(B.cstore, &it, R_ICON, pb, R_MARKUP, markup,
+                           R_JID, peer, R_TIME, tmk, R_BG, bg, -1);
+        g_free(bg);
+    }
     g_free(markup);
 }
 
@@ -1743,18 +1816,28 @@ static GtkWidget *scrolled(GtkWidget *child)
     return sw;
 }
 
-static GtkTreeViewColumn *avatar_name_column(int icon_col, int markup_col)
+/* bg_col: columna con el color de fondo de la fila, o -1 */
+static GtkTreeViewColumn *avatar_name_column_bg(int icon_col, int markup_col, int bg_col)
 {
     GtkTreeViewColumn *col = gtk_tree_view_column_new();
     GtkCellRenderer *r = gtk_cell_renderer_pixbuf_new();
     g_object_set(r, "xpad", 3, "ypad", 1, NULL);
     gtk_tree_view_column_pack_start(col, r, FALSE);
     gtk_tree_view_column_add_attribute(col, r, "pixbuf", icon_col);
+    if (bg_col >= 0)
+        gtk_tree_view_column_add_attribute(col, r, "cell-background", bg_col);
     r = gtk_cell_renderer_text_new();
     g_object_set(r, "ellipsize", PANGO_ELLIPSIZE_END, NULL);
     gtk_tree_view_column_pack_start(col, r, TRUE);
     gtk_tree_view_column_add_attribute(col, r, "markup", markup_col);
+    if (bg_col >= 0)
+        gtk_tree_view_column_add_attribute(col, r, "cell-background", bg_col);
     return col;
+}
+
+static GtkTreeViewColumn *avatar_name_column(int icon_col, int markup_col)
+{
+    return avatar_name_column_bg(icon_col, markup_col, -1);
 }
 
 static GtkWidget *build_contacts(void)
@@ -1792,7 +1875,7 @@ static GtkWidget *build_groups(void)
 {
     GtkWidget *vb = gtk_vbox_new(FALSE, 3), *btn;
     B.rstore = gtk_list_store_new(G_NCOLS, GDK_TYPE_PIXBUF, G_TYPE_STRING,
-                                  G_TYPE_STRING, G_TYPE_STRING);
+                                  G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(B.rstore), G_SORT,
                                          GTK_SORT_ASCENDING);
     B.rfilter = gtk_tree_model_filter_new(GTK_TREE_MODEL(B.rstore), NULL);
@@ -1802,7 +1885,7 @@ static GtkWidget *build_groups(void)
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(B.rtree), FALSE);
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(B.rtree), G_JID);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.rtree),
-                                avatar_name_column(G_ICON, G_MARKUP));
+                                avatar_name_column_bg(G_ICON, G_MARKUP, G_BG));
     g_signal_connect(B.rtree, "row-activated", G_CALLBACK(on_room_activated), NULL);
     single_click(B.rtree, B.rfilter, G_JID);
     g_signal_connect(B.rtree, "button-press-event", G_CALLBACK(on_room_press), NULL);
@@ -1830,7 +1913,7 @@ static GtkWidget *build_recent(void)
     GtkTreeViewColumn *col;
     GtkCellRenderer *r;
     B.cstore = gtk_list_store_new(R_NCOLS, GDK_TYPE_PIXBUF, G_TYPE_STRING,
-                                  G_TYPE_STRING, G_TYPE_STRING);
+                                  G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
     B.ctree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(B.cstore));
     gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(B.ctree), FALSE);
     gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(B.ctree), R_JID);
@@ -1838,13 +1921,14 @@ static GtkWidget *build_recent(void)
     gtk_tree_selection_set_select_function(
         gtk_tree_view_get_selection(GTK_TREE_VIEW(B.ctree)),
         recent_selectable, NULL, NULL);
-    col = avatar_name_column(R_ICON, R_MARKUP);
+    col = avatar_name_column_bg(R_ICON, R_MARKUP, R_BG);
     gtk_tree_view_column_set_expand(col, TRUE);
     /* hora o día del último mensaje, arriba a la derecha */
     r = gtk_cell_renderer_text_new();
     g_object_set(r, "xalign", 1.0, "yalign", 0.2, "xpad", 4, NULL);
     gtk_tree_view_column_pack_end(col, r, FALSE);
     gtk_tree_view_column_add_attribute(col, r, "markup", R_TIME);
+    gtk_tree_view_column_add_attribute(col, r, "cell-background", R_BG);
     gtk_tree_view_append_column(GTK_TREE_VIEW(B.ctree), col);
     g_signal_connect(B.ctree, "row-activated", G_CALLBACK(on_recent_activated), NULL);
     single_click(B.ctree, GTK_TREE_MODEL(B.cstore), R_JID);
@@ -1867,6 +1951,7 @@ GtkWidget *buddy_window_create(void)
     B.rooms = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, room_free);
     B.unread = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     B.show_offline = store_get_int("show_offline", 0);
+    g_timeout_add_seconds(300, activity_tick, NULL);
 
     B.win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_title(GTK_WINDOW(B.win), RHINO_NAME);

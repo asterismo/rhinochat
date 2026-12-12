@@ -158,9 +158,14 @@ igual.
   reciente al más viejo; los grupos se reconocen por el avatar cuadrado con
   una insignia de personitas. Debajo, los **Grupos** guardados que todavía
   no tienen mensajes y al final los contactos **Conectados** que no
-  aparecieron antes. Cada fila tiene una vista previa
-  ("Vos: …", "carla: …") y la hora o el día; con mensajes sin leer, en
-  negrita con su contador.
+  aparecieron antes. Cada fila tiene una vista previa ("Vos: …",
+  "carla: …") y la hora o el día; con mensajes sin leer, en negrita con su
+  contador.
+- Los grupos con mensajes en la última hora tienen el fondo de la fila
+  sombreado (verde pastel de entrada): cuantos más mensajes, más fuerte,
+  así se distingue de un vistazo un grupo movido de uno tranquilo. El
+  color se va apagando solo cuando el grupo se calma. Se elige el color,
+  o se apaga, en **Preferencias → Apariencia → Barra lateral**.
 
 **Varias cuentas**
 - En **RhinoChat → Cuentas…** se agregan, editan, desactivan y quitan

@@ -437,6 +437,21 @@ static void set_color_button(GtkWidget *cb, const char *key, const char *def)
     g_free(s);
 }
 
+/* barra lateral: sombreado de los grupos según su actividad */
+static void on_activity_toggled(GtkToggleButton *tb, gpointer ud)
+{
+    store_set_int("activity_shade", gtk_toggle_button_get_active(tb));
+    gtk_widget_set_sensitive(GTK_WIDGET(ud), gtk_toggle_button_get_active(tb));
+    buddy_style_changed();
+}
+
+static void on_activity_color(GtkColorButton *cb, gpointer ud)
+{
+    (void)ud;
+    color_to_store(GTK_WIDGET(cb), "activity_color");
+    buddy_style_changed();
+}
+
 static void on_rows_changed(GtkSpinButton *sb, gpointer ud)
 {
     (void)ud;
@@ -542,6 +557,45 @@ void dialog_prefs(void)
     gtk_box_pack_start(GTK_BOX(vb), l, FALSE, FALSE, 0);
 
     {
+        /* barra lateral: los grupos con más mensajes en la última hora
+           tienen el fondo más coloreado */
+        GtkWidget *fr = gtk_frame_new(_("Sidebar")), *fv = gtk_vbox_new(FALSE, 6);
+        GtkWidget *h = gtk_hbox_new(FALSE, 8), *chk, *cb, *note;
+        gboolean on = store_get_int("activity_shade", 1);
+        gtk_container_set_border_width(GTK_CONTAINER(fv), 8);
+        chk = gtk_check_button_new_with_mnemonic(_("Shade _groups by their recent activity"));
+        gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(chk), on);
+        cb = gtk_color_button_new();
+        set_color_button(cb, "activity_color", "#8fd18f");
+        gtk_widget_set_tooltip_text(cb, _("Color for the most active groups"));
+        gtk_widget_set_sensitive(cb, on);
+        g_signal_connect(chk, "toggled", G_CALLBACK(on_activity_toggled), cb);
+        g_signal_connect(cb, "color-set", G_CALLBACK(on_activity_color), NULL);
+        gtk_box_pack_start(GTK_BOX(h), chk, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(h), cb, FALSE, FALSE, 0);
+        note = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(note), _("<small>The more messages a group had in "
+                                                "the last hour, the stronger its "
+                                                "background in the list. The color "
+                                                "fades as the group calms down.</small>"));
+        gtk_label_set_line_wrap(GTK_LABEL(note), TRUE);
+        gtk_misc_set_alignment(GTK_MISC(note), 0, 0.5);
+        gtk_box_pack_start(GTK_BOX(fv), h, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(fv), note, FALSE, FALSE, 0);
+        gtk_container_add(GTK_CONTAINER(fr), fv);
+        gtk_box_pack_start(GTK_BOX(vb), fr, FALSE, FALSE, 0);
+    }
+    /* dos pestañas, para que la ventana entre en pantallas chicas */
+    {
+        GtkWidget *nb = gtk_notebook_new();
+        gtk_notebook_append_page(GTK_NOTEBOOK(nb), vb, gtk_label_new(_("Appearance")));
+        vb = gtk_vbox_new(FALSE, 10);
+        gtk_container_set_border_width(GTK_CONTAINER(vb), 10);
+        gtk_notebook_append_page(GTK_NOTEBOOK(nb), vb,
+                                 gtk_label_new(_("Files and Memory")));
+        g_object_set_data(G_OBJECT(d), "nb", nb);
+    }
+    {
         /* carpeta de los adjuntos (una subcarpeta por chat) */
         GtkWidget *fr = gtk_frame_new(_("Downloaded files")), *fv = gtk_vbox_new(FALSE, 6);
         GtkWidget *fl = gtk_label_new(NULL), *fc;
@@ -615,7 +669,8 @@ void dialog_prefs(void)
     g_signal_connect(p.tile, "toggled", G_CALLBACK(prefs_apply), &p);
     g_signal_connect(p.avatars, "toggled", G_CALLBACK(prefs_apply), &p);
     g_signal_connect(p.pastel, "toggled", G_CALLBACK(prefs_apply), &p);
-    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), vb, TRUE, TRUE, 0);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox),
+                       g_object_get_data(G_OBJECT(d), "nb"), TRUE, TRUE, 0);
     gtk_widget_show_all(d);
     gtk_widget_set_sensitive(p.color, mode == 1);
     gtk_widget_set_sensitive(p.file, mode == 2);
