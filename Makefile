@@ -121,6 +121,8 @@ install: all
 	install -Dm644 data/fonts/NotoColorEmoji.ttf \
 		$(DESTDIR)$(DATADIR)/$(APP)/fonts/NotoColorEmoji.ttf
 	install -Dm644 data/fonts/OFL.txt $(DESTDIR)$(DATADIR)/$(APP)/fonts/OFL.txt
+	install -Dm644 data/sounds/rhinochat-message.wav \
+		$(DESTDIR)$(DATADIR)/$(APP)/sounds/rhinochat-message.wav
 	for s in $(LOGO_SIZES); do \
 		install -Dm644 data/icons/$(APP)-logo-$$s.png \
 			$(DESTDIR)$(DATADIR)/icons/hicolor/$${s}x$${s}/apps/$(APP)-logo.png; \

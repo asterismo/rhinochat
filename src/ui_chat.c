@@ -33,7 +33,7 @@ typedef struct {
     gboolean room;
     GtkWidget *page, *entry;
     GtkWidget *tab_icon, *tab_label;
-    GtkWidget *head_img, *head_name, *head_status;
+    GtkWidget *head_img, *head_name, *head_status, *head_more;
     GtkListStore *occ;
     GtkWidget *occ_view;
     MsgView *mv;
@@ -147,6 +147,66 @@ static void update_tab_label(Conv *c)
     g_free(m);
 }
 
+/* primera línea con texto del tema de una sala; *more = hay más */
+static char *subject_first_line(const char *subj, gboolean *more)
+{
+    const char *p = subj, *nl;
+    char *r;
+    while (*p == '\n' || *p == '\r' || *p == ' ')
+        p++;
+    nl = strpbrk(p, "\r\n");
+    r = nl ? g_strndup(p, nl - p) : g_strdup(p);
+    *more = nl != NULL || g_utf8_strlen(r, -1) > 80;
+    return r;
+}
+
+/* el tema completo de la sala, con los enlaces que se pueden abrir */
+static void show_subject(Conv *c)
+{
+    const char *subj = core_muc_subject(c->bare);
+    GtkWidget *d, *sw, *l, *vp;
+    char *title, *m;
+    if (!subj || !*subj)
+        return;
+    title = g_strdup_printf(_("Topic of %s"), conv_name(c));
+    d = gtk_dialog_new_with_buttons(title, GTK_WINDOW(W.win),
+                                    GTK_DIALOG_DESTROY_WITH_PARENT,
+                                    GTK_STOCK_CLOSE, GTK_RESPONSE_CLOSE, NULL);
+    g_free(title);
+    gtk_window_set_default_size(GTK_WINDOW(d), 560, 420);
+    m = msgview_linkify(subj);
+    l = gtk_label_new(NULL);
+    gtk_label_set_markup(GTK_LABEL(l), m);
+    g_free(m);
+    gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
+    gtk_label_set_line_wrap_mode(GTK_LABEL(l), PANGO_WRAP_WORD_CHAR);
+    gtk_label_set_selectable(GTK_LABEL(l), TRUE);
+    gtk_misc_set_alignment(GTK_MISC(l), 0.0, 0.0);
+    gtk_misc_set_padding(GTK_MISC(l), 10, 10);
+    gtk_widget_set_size_request(l, 500, -1);
+    g_signal_connect(l, "activate-link", G_CALLBACK(msgview_on_link), NULL);
+    sw = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw), GTK_POLICY_NEVER,
+                                   GTK_POLICY_AUTOMATIC);
+    gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw), GTK_SHADOW_IN);
+    vp = gtk_viewport_new(NULL, NULL);
+    gtk_viewport_set_shadow_type(GTK_VIEWPORT(vp), GTK_SHADOW_NONE);
+    gtk_container_add(GTK_CONTAINER(vp), l);
+    gtk_container_add(GTK_CONTAINER(sw), vp);
+    gtk_container_set_border_width(GTK_CONTAINER(sw), 6);
+    gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox), sw, TRUE, TRUE, 0);
+    g_signal_connect(d, "response", G_CALLBACK(gtk_widget_destroy), NULL);
+    gtk_widget_show_all(d);
+    /* que no arranque con todo el texto seleccionado */
+    gtk_label_select_region(GTK_LABEL(l), 0, 0);
+}
+
+static void on_more_clicked(GtkButton *b, gpointer ud)
+{
+    (void)b;
+    show_subject(ud);
+}
+
 static void update_header(Conv *c)
 {
     char *esc = g_markup_escape_text(conv_name(c), -1);
@@ -170,13 +230,18 @@ static void update_header(Conv *c)
 
     if (c->room) {
         const char *subj = core_muc_subject(c->bare);
+        gboolean more = FALSE;
         if (!core_muc_joined(c->bare))
             st = g_strdup(_("You are not in the group"));
-        else if (subj && *subj)
+        else if (subj && *subj) {
+            /* sólo la primera línea con texto: un tema largo (reglas,
+               enlaces…) se ve entero con "más…" */
+            char *first = subject_first_line(subj, &more);
             st = g_strdup_printf(ngettext("%s  ·  %d participant", "%s  ·  %d participants",
                                           core_muc_count(c->bare)),
-                                 subj, core_muc_count(c->bare));
-        else
+                                 first, core_muc_count(c->bare));
+            g_free(first);
+        } else
             st = g_strdup_printf(ngettext("%d participant", "%d participants",
                                           core_muc_count(c->bare)), core_muc_count(c->bare));
         head = avatar_get_room(c->bare, conv_name(c), HEAD_AVATAR);
@@ -191,6 +256,11 @@ static void update_header(Conv *c)
         tab = avatar_get_status(c->bare, conv_name(c), 16, s);
     }
     gtk_label_set_text(GTK_LABEL(c->head_status), st);
+    if (c->head_more) {
+        const char *subj = c->room && core_muc_joined(c->bare)
+                           ? core_muc_subject(c->bare) : NULL;
+        gtk_widget_set_visible(c->head_more, subj && *subj);
+    }
     gtk_image_set_from_pixbuf(GTK_IMAGE(c->head_img), head);
     gtk_image_set_from_pixbuf(GTK_IMAGE(c->tab_icon), tab);
     g_object_unref(head);
@@ -1733,7 +1803,37 @@ static Conv *conv_new(const char *bare)
     gtk_misc_set_alignment(GTK_MISC(c->head_status), 0.0, 0.5);
     gtk_label_set_ellipsize(GTK_LABEL(c->head_status), PANGO_ELLIPSIZE_END);
     gtk_box_pack_start(GTK_BOX(htext), c->head_name, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
+    if (c->room) {
+        /* tema de una línea + "más…" que lo muestra entero */
+        GtkWidget *row = gtk_hbox_new(FALSE, 4), *lbl;
+        static gboolean rc_done;
+        if (!rc_done) {
+            /* botón-enlace sin bordes, para que la cabecera no crezca */
+            gtk_rc_parse_string("style \"rhino-link\" { xthickness = 0 ythickness = 0\n"
+                                "  GtkButton::inner-border = { 0, 0, 0, 0 }\n"
+                                "  GtkButton::default-border = { 0, 0, 0, 0 }\n"
+                                "  GtkWidget::focus-line-width = 0\n"
+                                "  GtkWidget::focus-padding = 0 }\n"
+                                "widget \"*.rhino-more\" style \"rhino-link\"\n");
+            rc_done = TRUE;
+        }
+        c->head_more = gtk_button_new();
+        gtk_widget_set_name(c->head_more, "rhino-more");
+        lbl = gtk_label_new(NULL);
+        gtk_label_set_markup(GTK_LABEL(lbl), _("<span foreground=\"#2a6fb8\" "
+                                               "underline=\"single\">more…</span>"));
+        gtk_container_add(GTK_CONTAINER(c->head_more), lbl);
+        gtk_widget_show(lbl);   /* no_show_all del botón no lo muestra solo */
+        gtk_button_set_relief(GTK_BUTTON(c->head_more), GTK_RELIEF_NONE);
+        gtk_button_set_focus_on_click(GTK_BUTTON(c->head_more), FALSE);
+        gtk_widget_set_tooltip_text(c->head_more, _("Show the whole topic"));
+        g_signal_connect(c->head_more, "clicked", G_CALLBACK(on_more_clicked), c);
+        gtk_box_pack_start(GTK_BOX(row), c->head_status, TRUE, TRUE, 0);
+        gtk_box_pack_start(GTK_BOX(row), c->head_more, FALSE, FALSE, 0);
+        gtk_box_pack_start(GTK_BOX(htext), row, TRUE, TRUE, 0);
+        gtk_widget_set_no_show_all(c->head_more, TRUE);
+    } else
+        gtk_box_pack_start(GTK_BOX(htext), c->head_status, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(head), htext, TRUE, TRUE, 0);
     {
         /* buscar en este chat y galería de adjuntos */

@@ -24,7 +24,7 @@
 #define NOTIFY_NAME  "org.freedesktop.Notifications"
 #define NOTIFY_PATH  "/org/freedesktop/Notifications"
 #define NOTIFY_IFACE "org.freedesktop.Notifications"
-#define DEFAULT_SOUND "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga"
+#define SOUND_FILE "rhinochat-message.wav"
 
 typedef struct {
     char *jid;
@@ -155,12 +155,37 @@ static char *avatar_file(const char *jid, const char *name, gboolean room)
     return path;
 }
 
+/* el sonido que viene con RhinoChat (instalado o al lado del ejecutable,
+   para cuando se corre desde el código) */
+char *notify_default_sound(void)
+{
+    char *self = g_file_read_link("/proc/self/exe", NULL);
+    char *dir = self ? g_path_get_dirname(self) : NULL;
+    char *cand[3], *r = NULL;
+    int i;
+    cand[0] = g_build_filename(RHINO_DATADIR, "rhinochat", "sounds", SOUND_FILE, NULL);
+    cand[1] = dir ? g_build_filename(dir, "data", "sounds", SOUND_FILE, NULL) : NULL;
+    cand[2] = g_strdup("data/sounds/" SOUND_FILE);
+    for (i = 0; i < 3; i++) {
+        if (!r && cand[i] && g_file_test(cand[i], G_FILE_TEST_IS_REGULAR))
+            r = g_strdup(cand[i]);
+        g_free(cand[i]);
+    }
+    g_free(dir);
+    g_free(self);
+    return r;
+}
+
 static void play_sound(void)
 {
     char *f = store_get_str("notify_sound_file");
-    const char *file = f && *f && g_file_test(f, G_FILE_TEST_EXISTS) ? f : DEFAULT_SOUND;
+    char *def = NULL;
+    const char *file;
+    if (!(f && *f && g_file_test(f, G_FILE_TEST_EXISTS)))
+        def = notify_default_sound();
+    file = def ? def : f;
     char *prog = NULL;
-    if (g_file_test(file, G_FILE_TEST_EXISTS)) {
+    if (file && g_file_test(file, G_FILE_TEST_EXISTS)) {
         if ((prog = g_find_program_in_path("paplay")) ||
             (prog = g_find_program_in_path("aplay"))) {
             char *argv[] = { prog, (char *)file, NULL };
@@ -172,6 +197,7 @@ static void play_sound(void)
     if (!prog)
         gdk_beep();
     g_free(prog);
+    g_free(def);
     g_free(f);
 }
 
@@ -203,7 +229,7 @@ void notify_message(const char *jid, const char *name, const char *sender,
     GVariantBuilder actions, hints;
     if (!jid || !store_get_int("notify_on", 1) || notify_muted(jid))
         return;
-    if (store_get_int("notify_sound", 0))
+    if (store_get_int("notify_sound", 1))
         play_sound();
     if (!N.bus || N.failed)
         return;

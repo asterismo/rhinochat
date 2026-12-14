@@ -484,7 +484,7 @@ static GtkWidget *notify_page(void)
     gtk_box_pack_start(GTK_BOX(inner), c, FALSE, FALSE, 0);
 
     h = gtk_hbox_new(FALSE, 8);
-    snd = pref_check(_("Play a _sound:"), "notify_sound", 0);
+    snd = pref_check(_("Play a _sound:"), "notify_sound", 1);
     fc = gtk_file_chooser_button_new(_("Sound for new messages"),
                                      GTK_FILE_CHOOSER_ACTION_OPEN);
     ff = gtk_file_filter_new();
@@ -494,14 +494,14 @@ static GtkWidget *notify_page(void)
     gtk_file_filter_add_pattern(ff, "*.wav");
     gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(fc), ff);
     sf = store_get_str("notify_sound_file");
+    if (!sf || !*sf) {
+        g_free(sf);
+        sf = notify_default_sound();   /* el que viene con RhinoChat */
+    }
     if (sf && *sf)
         gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc), sf);
-    else if (g_file_test("/usr/share/sounds/freedesktop/stereo/message-new-instant.oga",
-                         G_FILE_TEST_EXISTS))
-        gtk_file_chooser_set_filename(GTK_FILE_CHOOSER(fc),
-            "/usr/share/sounds/freedesktop/stereo/message-new-instant.oga");
     g_free(sf);
-    gtk_widget_set_sensitive(fc, store_get_int("notify_sound", 0));
+    gtk_widget_set_sensitive(fc, store_get_int("notify_sound", 1));
     g_signal_connect(snd, "toggled", G_CALLBACK(on_pref_check), fc);
     g_signal_connect(fc, "file-set", G_CALLBACK(on_sound_file), NULL);
     gtk_box_pack_start(GTK_BOX(h), snd, FALSE, FALSE, 0);

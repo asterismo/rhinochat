@@ -81,4 +81,9 @@ void msgview_load_media(MsgView *mv);
 #define MSGVIEW_DEFAULT_BG  "#e2e2e2"   /* sólo para el selector de color */
 #define MSGVIEW_DEFAULT_OUT "#d6e8f7"   /* celeste pastel */
 
+/* texto con los enlaces http(s) marcados para un GtkLabel, y el
+   manejador de "activate-link" que los abre en el navegador */
+char *msgview_linkify(const char *text);
+gboolean msgview_on_link(GtkLabel *l, const char *uri, gpointer ud);
+
 #endif

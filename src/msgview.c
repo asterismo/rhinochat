@@ -339,7 +339,7 @@ void msgview_scroll_end(MsgView *mv)
 /* ------------------------------------------------------------------ */
 /* enlaces                                                             */
 
-static gboolean on_link(GtkLabel *l, const char *uri, gpointer ud)
+gboolean msgview_on_link(GtkLabel *l, const char *uri, gpointer ud)
 {
     const char *browser = g_getenv("BROWSER");
     char *argv[] = { (char *)(browser && *browser ? browser : "xdg-open"),
@@ -350,7 +350,7 @@ static gboolean on_link(GtkLabel *l, const char *uri, gpointer ud)
     return TRUE;
 }
 
-static char *linkify(const char *text)
+char *msgview_linkify(const char *text)
 {
     GString *s = g_string_new(NULL);
     const char *p = text;
@@ -515,7 +515,7 @@ static void set_body(MsgView *mv, GtkWidget *body, const char *text,
         g_free(nesc);
     } else {
         /* en la búsqueda: palabras resaltadas (y enlaces sin clic) */
-        markup = mv->hl ? search_highlight(text, mv->hl) : linkify(text);
+        markup = mv->hl ? search_highlight(text, mv->hl) : msgview_linkify(text);
         vis = g_strdup(text);
     }
     full = dress(markup, big);
@@ -856,7 +856,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
         gtk_label_set_selectable(GTK_LABEL(body), TRUE);
         gtk_widget_set_can_focus(body, FALSE);
         gtk_misc_set_alignment(GTK_MISC(body), 0, 0);
-        g_signal_connect(body, "activate-link", G_CALLBACK(on_link), NULL);
+        g_signal_connect(body, "activate-link", G_CALLBACK(msgview_on_link), NULL);
         set_body(mv, body, m->body, m->name);
         g_signal_connect(body, "populate-popup", G_CALLBACK(on_body_popup), mv);
         gtk_box_pack_start(GTK_BOX(vb), body, FALSE, FALSE, 0);

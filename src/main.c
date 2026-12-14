@@ -10,6 +10,9 @@
  * versión posterior. Se distribuye SIN NINGUNA GARANTÍA. Ver COPYING.
  */
 #include <string.h>
+#include <fcntl.h>
+#include <sys/file.h>
+#include <gio/gio.h>
 #ifdef __GLIBC__
 #include <malloc.h>   /* malloc_trim, mallopt */
 #endif
@@ -408,6 +411,47 @@ static gboolean trim_periodic(gpointer ud)
     return TRUE;
 }
 
+/* ------------------------------------------------------------------ */
+/* una sola instancia                                                  */
+/*                                                                     */
+/* RhinoChat se registra en el bus de sesión con GApplication (viene en */
+/* GLib, sin dependencias nuevas). Si ya hay uno corriendo, el nuevo le */
+/* pide que muestre su ventana y termina. Sin bus de sesión, un archivo */
+/* bloqueado con flock evita al menos la segunda conexión.             */
+
+static GApplication *gapp;
+
+static void on_app_activate(GApplication *a, gpointer ud)
+{
+    (void)a; (void)ud;
+    tray_show_window();   /* otro "rhinochat": traer la ventana al frente */
+}
+
+static gboolean another_instance(void)
+{
+    GError *e = NULL;
+    char *path;
+    int fd;
+    gapp = g_application_new("io.github.asterismo.RhinoChat", G_APPLICATION_FLAGS_NONE);
+    g_signal_connect(gapp, "activate", G_CALLBACK(on_app_activate), NULL);
+    if (g_application_register(gapp, NULL, &e)) {
+        if (!g_application_get_is_remote(gapp))
+            return FALSE;
+        g_application_activate(gapp);
+        /* que el pedido salga antes de terminar */
+        g_dbus_connection_flush_sync(g_application_get_dbus_connection(gapp), NULL, NULL);
+        return TRUE;
+    }
+    g_message("sin bus de sesión (%s): uso un archivo de bloqueo", e ? e->message : "?");
+    g_clear_error(&e);
+    g_clear_object(&gapp);
+    path = g_build_filename(g_get_user_runtime_dir(), "rhinochat.lock", NULL);
+    fd = open(path, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
+    g_free(path);
+    /* el descriptor queda abierto (y bloqueado) hasta que el programa termine */
+    return fd >= 0 && flock(fd, LOCK_EX | LOCK_NB) != 0;
+}
+
 int main(int argc, char **argv)
 {
     static gboolean debug, version;
@@ -452,6 +496,10 @@ int main(int argc, char **argv)
     }
     if (version) {
         g_print("%s %s\n", RHINO_NAME, RHINO_VERSION);
+        return 0;
+    }
+    if (another_instance()) {
+        g_print("%s\n", _("RhinoChat is already running."));
         return 0;
     }
     g_set_application_name(RHINO_NAME);

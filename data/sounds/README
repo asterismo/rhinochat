@@ -1,0 +1,4 @@
+rhinochat-message.wav: sonido de mensaje nuevo de RhinoChat.
+
+Sintetizado con tools/gen-sound.py (dos notas tipo marimba, sin
+grabaciones de terceros). Licencia: CC BY-SA 4.0, igual que el logo.

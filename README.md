@@ -168,6 +168,12 @@ igual.
   tranquilo, y el color se va apagando solo. Los colores se eligen, o se
   apagan, en **Preferencias → Apariencia → Barra lateral**.
 
+**Una sola ventana**
+- Si RhinoChat ya está abierto (aunque esté escondido en la bandeja),
+  volver a ejecutarlo no abre otro: trae al frente la ventana del que
+  está corriendo. Usa el bus de sesión (GApplication, de GLib); sin bus,
+  un archivo de bloqueo evita al menos la segunda conexión.
+
 **Bandeja del sistema y avisos**
 - El rinoceronte queda en la bandeja del sistema (el área de notificación
   del panel de XFCE), con un globito rojo y la cantidad de mensajes sin
@@ -187,8 +193,12 @@ igual.
   **Silenciar avisos**.
 - En **Preferencias → Avisos**: activarlos o no, ocultar el texto del
   mensaje (sólo se ve quién escribió), avisar de todos los mensajes de
-  los grupos y tocar un sonido (con paplay o aplay; por defecto el de
-  freedesktop).
+  los grupos y el sonido.
+- Cada aviso suena con un sonido corto propio de RhinoChat (dos notas tipo
+  marimba, `data/sounds/rhinochat-message.wav`, sintetizado con
+  `tools/gen-sound.py`, CC BY-SA 4.0 como el logo). Se toca con paplay o
+  aplay, sin cargar GStreamer; en Preferencias se puede apagar o elegir
+  otro archivo.
 - Los avisos usan el servicio de notificaciones del escritorio
   (xfce4-notifyd en XFCE) por D-Bus, sin librerías extra.
 
@@ -260,7 +270,9 @@ igual.
 **Grupos (MUC)**
 - Unirse o crear grupos (Ctrl+G). Si escribís solo el nombre, se usa
   `conference.<tu servidor>`.
-- Participantes con su rol, tema del grupo y reconexión automática.
+- Participantes con su rol, tema del grupo y reconexión automática. En la
+  cabecera se ve sólo la primera línea del tema; **más…** lo muestra
+  entero, con los enlaces que se pueden abrir.
 - La lista de grupos se guarda en el servidor (marcadores XEP-0402), así
   que se sincroniza con tus otros dispositivos.
 - Un grupo con mensajes nuevos no abre pestañas solo: se marca en negrita.
