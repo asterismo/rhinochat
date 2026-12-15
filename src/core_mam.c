@@ -166,6 +166,6 @@ gboolean mam_handle_message(xmpp_stanza_t *st)
     outgoing = !g_strcmp0(ib, C.own_bare);
     g_free(ib);
     M.count++;
-    deliver_archived(inner, fwd, outgoing);
+    deliver_archived(inner, fwd, outgoing, xmpp_stanza_get_id(res));
     return TRUE;
 }

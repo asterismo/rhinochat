@@ -622,23 +622,51 @@ static void handle_marks(xmpp_stanza_t *msg, const char *peer,
 }
 
 static gboolean archived_now;   /* deliver() llamado desde el archivo */
+static const char *archived_sid; /* id en el archivo del servidor (MAM) */
 
 static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
                     gboolean outgoing);
 
-void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing)
+void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing,
+                      const char *archive_id)
 {
     archived_now = TRUE;
+    archived_sid = archive_id;
     deliver(msg, wrapper, outgoing);
     archived_now = FALSE;
+    archived_sid = NULL;
 }
 
-/* id con que se guardó: el origin-id (XEP-0359) o el id del mensaje */
+/* el id que le puso nuestro servidor al guardarlo (XEP-0359): es el mismo
+   que devuelve el archivo (MAM), así un mensaje sin id propio (p.ej. los
+   avisos del servidor) no se duplica al traerlo de nuevo */
+static const char *server_sid(xmpp_stanza_t *msg)
+{
+    xmpp_stanza_t *c;
+    if (archived_now)
+        return archived_sid;
+    for (c = xmpp_stanza_get_children(msg); c; c = xmpp_stanza_get_next(c)) {
+        const char *by;
+        if (g_strcmp0(xmpp_stanza_get_name(c), "stanza-id") ||
+            g_strcmp0(xmpp_stanza_get_ns(c), NS_SID))
+            continue;
+        by = xmpp_stanza_get_attribute(c, "by");
+        if (by && C.own_bare && !g_ascii_strcasecmp(by, C.own_bare))
+            return xmpp_stanza_get_attribute(c, "id");
+    }
+    return NULL;
+}
+
+/* id con que se guardó: el origin-id (XEP-0359), el id del mensaje o, si
+   no tiene ninguno, el que le dio nuestro servidor */
 static const char *msg_key_id(xmpp_stanza_t *msg)
 {
     xmpp_stanza_t *o = xmpp_stanza_get_child_by_name_and_ns(msg, "origin-id", NS_SID);
     const char *id = o ? xmpp_stanza_get_attribute(o, "id") : NULL;
-    return id && *id ? id : xmpp_stanza_get_id(msg);
+    if (id && *id)
+        return id;
+    id = xmpp_stanza_get_id(msg);
+    return id && *id ? id : server_sid(msg);
 }
 
 static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
@@ -705,7 +733,8 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
     m.peer = peer;
     m.resource = resource_of(peer_full);
     m.body = body;
-    m.id = xmpp_stanza_get_id(msg) ? xmpp_stanza_get_id(msg) : msg_key_id(msg);
+    m.id = xmpp_stanza_get_id(msg) && *xmpp_stanza_get_id(msg)
+           ? xmpp_stanza_get_id(msg) : msg_key_id(msg);
     m.archived = archived_now;
     m.replace_id = replace_id_of(msg);
     m.outgoing = outgoing;

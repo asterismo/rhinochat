@@ -471,6 +471,32 @@ static gboolean on_avatar_click(GtkWidget *w, GdkEventButton *ev, MsgView *mv)
     return TRUE;
 }
 
+/* lugar del avatar al lado del globo (vacío si es un mensaje seguido del
+   mismo remitente) */
+static GtkWidget *avatar_slot(MsgView *mv, const MsgItem *m, gboolean grouped,
+                              GtkWidget *row)
+{
+    GtkWidget *slot = gtk_vbox_new(FALSE, 0);
+    gtk_widget_set_size_request(slot, AVATAR_SIZE, -1);
+    if (!grouped) {
+        GtkWidget *eb = gtk_event_box_new();
+        GdkPixbuf *pb = avatar_get(m->key, m->name, AVATAR_SIZE);
+        GtkWidget *img = gtk_image_new_from_pixbuf(pb);
+        g_object_unref(pb);
+        gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), FALSE);
+        gtk_container_add(GTK_CONTAINER(eb), img);
+        g_object_set_data_full(G_OBJECT(eb), "akey", g_strdup(m->key), g_free);
+        g_object_set_data_full(G_OBJECT(img), "akey", g_strdup(m->key), g_free);
+        g_object_set_data_full(G_OBJECT(img), "aname", g_strdup(m->name), g_free);
+        gtk_widget_set_tooltip_text(eb, _("Show information"));
+        g_signal_connect(eb, "button-press-event", G_CALLBACK(on_avatar_click), mv);
+        gtk_box_pack_start(GTK_BOX(slot), eb, FALSE, FALSE, 0);
+        g_object_set_data(G_OBJECT(row), "aimg", img);
+    }
+    return slot;
+}
+
+
 /* tamaño para mensajes que son sólo emojis (pocos): grandes, como en
    Conversations; 0 = normal */
 static int big_emoji_size(GtkWidget *body, const char *text)
@@ -888,33 +914,16 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     }
 
     if (m->outgoing) {
+        /* los propios a la derecha, con nuestro avatar del lado de afuera */
         gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
         gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
+        if (mv->show_avatars)
+            gtk_box_pack_start(GTK_BOX(row), avatar_slot(mv, m, grouped, row),
+                               FALSE, FALSE, 0);
     } else {
-        if (mv->show_avatars) {
-            GtkWidget *slot = gtk_vbox_new(FALSE, 0);
-            gtk_widget_set_size_request(slot, AVATAR_SIZE, -1);
-            if (!grouped) {
-                GtkWidget *eb = gtk_event_box_new();
-                GdkPixbuf *pb = avatar_get(m->key, m->name, AVATAR_SIZE);
-                GtkWidget *img = gtk_image_new_from_pixbuf(pb);
-                g_object_unref(pb);
-                gtk_event_box_set_visible_window(GTK_EVENT_BOX(eb), FALSE);
-                gtk_container_add(GTK_CONTAINER(eb), img);
-                g_object_set_data_full(G_OBJECT(eb), "akey", g_strdup(m->key),
-                                       g_free);
-                g_object_set_data_full(G_OBJECT(img), "akey", g_strdup(m->key),
-                                       g_free);
-                g_object_set_data_full(G_OBJECT(img), "aname",
-                                       g_strdup(m->name), g_free);
-                gtk_widget_set_tooltip_text(eb, _("Show information"));
-                g_signal_connect(eb, "button-press-event",
-                                 G_CALLBACK(on_avatar_click), mv);
-                gtk_box_pack_start(GTK_BOX(slot), eb, FALSE, FALSE, 0);
-                g_object_set_data(G_OBJECT(row), "aimg", img);
-            }
-            gtk_box_pack_start(GTK_BOX(row), slot, FALSE, FALSE, 0);
-        }
+        if (mv->show_avatars)
+            gtk_box_pack_start(GTK_BOX(row), avatar_slot(mv, m, grouped, row),
+                               FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(row), b, FALSE, FALSE, 0);
         gtk_box_pack_start(GTK_BOX(row), gtk_label_new(NULL), TRUE, TRUE, 0);
     }

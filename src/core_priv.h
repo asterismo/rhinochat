@@ -157,7 +157,8 @@ void mam_on_connected(void);
 void mam_on_disconnected(void);
 gboolean mam_handle_message(xmpp_stanza_t *st);
 gboolean mam_active(void);
-void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing);
+void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing,
+                      const char *archive_id);
 void pep_on_connected(void);
 /* core_block.c */
 void block_on_connected(void);

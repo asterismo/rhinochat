@@ -340,15 +340,20 @@ static void show_msg_full(Conv *c, gboolean outgoing, gint64 ts, const char *nic
     m.body = body;
     m.history = history;
     m.priv = priv;
-    if (c->room) {
+    if (outgoing) {
+        /* los propios llevan nuestro avatar (el de la cuenta con que se habla) */
+        key = g_strdup(app_account_for(c->bare));
+        m.name = c->room && nick && *nick ? nick : (key ? key : "");
+        m.show_name = c->room;
+    } else if (c->room) {
         const char *real = nick ? core_muc_real_jid(c->bare, nick) : NULL;
         key = real ? g_strdup(real) : g_strdup_printf("%s/%s", c->bare,
                                                       nick ? nick : "");
         m.name = nick;
         m.show_name = TRUE;
     } else {
-        key = g_strdup(outgoing ? app_account_for(c->bare) : c->bare);
-        m.name = outgoing ? "" : buddy_display_name(c->bare);
+        key = g_strdup(c->bare);
+        m.name = buddy_display_name(c->bare);
     }
     /* adjuntos: se bajan solos en grupos y de contactos; de desconocidos
        se pide un clic (bajarlos les revelaría nuestra dirección IP) */
@@ -2066,7 +2071,10 @@ static void update_who_bar(Conv *c)
     blocked = core_is_blocked(c->bare);
     if (!blocked) {
         char *k = ignore_key(c->bare);
-        unknown = !buddy_is_contact(c->bare) && !store_get_int(k, 0);
+        /* un servidor o servicio (sin "@", p.ej. los avisos de registro del
+           propio servidor) no es una persona desconocida: sin barra */
+        unknown = strchr(c->bare, '@') && !buddy_is_contact(c->bare) &&
+                  !store_get_int(k, 0);
         g_free(k);
     } else
         unknown = FALSE;

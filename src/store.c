@@ -203,6 +203,18 @@ gboolean store_init(char **error)
                          " NOT NULL DEFAULT 0", NULL, NULL, NULL);
             sqlite3_exec(db, "PRAGMA user_version=4", NULL, NULL, NULL);
         }
+        if (ver < 5) {
+            /* los mensajes sin id (p.ej. los avisos de registro del servidor)
+               se duplicaban cada vez que el archivo (MAM) los traía de
+               nuevo: quedarse con el primero de cada copia igual */
+            sqlite3_exec(db, "DELETE FROM messages WHERE stanza_id IS NULL"
+                         " AND msg_id IS NULL AND sender IS NULL AND id NOT IN"
+                         " (SELECT MIN(id) FROM messages WHERE stanza_id IS NULL"
+                         "  AND msg_id IS NULL AND sender IS NULL"
+                         "  GROUP BY account, peer, outgoing, ts, body)",
+                         NULL, NULL, NULL);
+            sqlite3_exec(db, "PRAGMA user_version=5", NULL, NULL, NULL);
+        }
         sqlite3_exec(db, "CREATE INDEX IF NOT EXISTS idx_msg_mid"
                      " ON messages(account, peer, msg_id)", NULL, NULL, NULL);
     }
@@ -466,6 +478,34 @@ gboolean history_add_enc(const char *account, const char *peer,
         sqlite3_reset(st_exists);
         if (found)
             return FALSE;
+        {
+            /* el mismo mensaje guardado antes sin id (versiones viejas, o
+               un aviso del servidor recibido en vivo): se le pone el id y
+               no se agrega otra vez */
+            sqlite3_stmt *up;
+            int changed;
+            sqlite3_prepare_v2(db, "UPDATE messages SET stanza_id=?1,"
+                               " msg_id=COALESCE(msg_id, ?7) WHERE id=(SELECT id"
+                               " FROM messages WHERE account=?2 AND peer=?3"
+                               " AND outgoing=?4 AND body=?5 AND ABS(ts-?6)<=2"
+                               " AND stanza_id IS NULL AND msg_id IS NULL LIMIT 1)",
+                               -1, &up, NULL);
+            sqlite3_bind_text(up, 1, stanza_id, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(up, 2, account, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_text(up, 3, peer, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int(up, 4, outgoing ? 1 : 0);
+            sqlite3_bind_text(up, 5, body, -1, SQLITE_TRANSIENT);
+            sqlite3_bind_int64(up, 6, ts);
+            if (msg_id)
+                sqlite3_bind_text(up, 7, msg_id, -1, SQLITE_TRANSIENT);
+            else
+                sqlite3_bind_null(up, 7);
+            sqlite3_step(up);
+            changed = sqlite3_changes(db);
+            sqlite3_finalize(up);
+            if (changed > 0)
+                return FALSE;
+        }
     }
     sqlite3_reset(st_insert);
     sqlite3_bind_text(st_insert, 1, account, -1, SQLITE_TRANSIENT);

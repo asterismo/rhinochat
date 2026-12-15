@@ -65,7 +65,12 @@ static GtkWidget *activating_entry(void)
 static gboolean valid_jid(const char *j)
 {
     const char *at = strchr(j, '@');
-    return at && at != j && at[1] && !strchr(j, ' ') && !strchr(at + 1, '@');
+    if (!at)
+        /* sólo un servidor o servicio (p.ej. "undernet.uy", que manda los
+           avisos de registro): también es una dirección válida */
+        return *j && strchr(j, '.') && !strchr(j, ' ') && !strchr(j, '/') &&
+               j[0] != '.' && j[strlen(j) - 1] != '.';
+    return at != j && at[1] && !strchr(j, ' ') && !strchr(at + 1, '@');
 }
 
 void dialog_error(GtkWidget *parent, const char *fmt, ...)
