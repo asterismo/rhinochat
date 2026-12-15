@@ -36,6 +36,8 @@ static struct {
     GHashTable *fetched;      /* jid -> 1: lista pedida en esta conexión */
     GHashTable *sent_plain;   /* id -> texto de lo que mandamos a grupos */
     guint republish;
+    guint check;              /* revisión periódica de la lista propia */
+    gint64 last_check;        /* última revisión pedida (monotónico, µs) */
     gboolean published;
 } OM;
 
@@ -287,16 +289,71 @@ static void devices_changed(const char *jid)
         C.cb.omemo_devices(jid);
 }
 
+static void check_own_list(void);
+
+static gboolean own_retry(gpointer ud)
+{
+    (void)ud;
+    if (C.state == CORE_CONNECTED && omemo_store_ready())
+        check_own_list();
+    return FALSE;
+}
+
 static int own_list_result(xmpp_stanza_t *st, gpointer data)
 {
     GArray *ids;
     (void)data;
+    if (!g_strcmp0(xmpp_stanza_get_type(st), "error")) {
+        char *e = stanza_error_text(st);
+        gboolean missing = e && strstr(e, "item-not-found");
+        if (!missing) {
+            /* un error pasajero no es "lista vacía": publicar sólo nuestro
+               dispositivo borraría los demás (el celular, otra PC) */
+            if (C.debug)
+                g_message("omemo: no se pudo leer la lista propia (%s)", e ? e : "?");
+            g_free(e);
+            g_timeout_add_seconds(60, own_retry, NULL);
+            return 0;
+        }
+        g_free(e);
+    }
     /* sin nodo todavía (item-not-found): lista vacía */
     ids = parse_devices(first_item(st, "list", NS_OMEMO));
     own_devices(ids);
     g_array_free(ids, TRUE);
     devices_changed(C.own_bare);
     return 0;
+}
+
+/* pide la lista propia al servidor: si otro cliente la republicó sin
+   nosotros, own_devices() nos vuelve a agregar */
+static void check_own_list(void)
+{
+    OM.last_check = g_get_monotonic_time();
+    send_iq(pubsub_get(NULL, NODE_DEVICES), own_list_result, NULL, NULL);
+}
+
+static gboolean own_periodic(gpointer ud)
+{
+    (void)ud;
+    if (C.state == CORE_CONNECTED && omemo_store_ready())
+        check_own_list();
+    return TRUE;
+}
+
+/* llegó algo que no se cifró para este dispositivo: lo más probable es
+   que los demás no nos vean en la lista. Revisamos y republicamos la
+   lista y el bundle (como mucho una vez cada 5 minutos, porque al
+   sincronizar el archivo pueden llegar muchos juntos) */
+static void not_for_us(void)
+{
+    if (C.state != CORE_CONNECTED || !omemo_store_ready())
+        return;
+    if (OM.last_check &&
+        g_get_monotonic_time() - OM.last_check < 5 * 60 * G_USEC_PER_SEC)
+        return;
+    check_own_list();
+    publish_bundle();
 }
 
 void omemo_on_connected(void)
@@ -310,8 +367,10 @@ void omemo_on_connected(void)
         return;
     omemo_refill_prekeys();
     publish_bundle();
-    send_iq(pubsub_get(NULL, NODE_DEVICES), own_list_result, NULL, NULL);
+    check_own_list();
     g_hash_table_add(OM.fetched, g_strdup(C.own_bare));
+    if (!OM.check)
+        OM.check = g_timeout_add_seconds(30 * 60, own_periodic, NULL);
 }
 
 void omemo_on_disconnected(void)
@@ -319,6 +378,10 @@ void omemo_on_disconnected(void)
     if (OM.republish)
         g_source_remove(OM.republish);
     OM.republish = 0;
+    if (OM.check)
+        g_source_remove(OM.check);
+    OM.check = 0;
+    OM.last_check = 0;
     if (OM.fetched)
         g_hash_table_remove_all(OM.fetched);
 }
@@ -823,6 +886,7 @@ char *omemo_decrypt(xmpp_stanza_t *encx, const char *sender, int *enc, char **er
             mine = c;
     }
     if (!mine) {
+        not_for_us();
         *err = g_strdup(_("it was not encrypted for this device"));
         return NULL;
     }
