@@ -240,6 +240,10 @@ igual.
   conversaciones se ven mezclados en la barra lateral; con más de una
   cuenta, un puntito de color al lado del nombre dice de cuál es (y la
   cabecera de la conversación, desde cuál se escribe).
+- En el mismo panel, con una cuenta elegida: **Desconectar** / **Conectar**
+  (a mano, sin desactivarla) y **Reconectar**, que corta la conexión
+  aunque haya quedado trabada en "Conectando…" o esperando el próximo
+  reintento, y vuelve a entrar en el momento.
 - Se contesta siempre con la cuenta por la que llegó el mensaje. Al
   escribir un mensaje nuevo, agregar un contacto o entrar a un grupo se
   elige la cuenta.

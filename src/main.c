@@ -206,6 +206,33 @@ void app_account_set_enabled(int i, gboolean on)
         core_account_disconnect(i);
 }
 
+/* botones del panel de cuentas: desconectar a mano (sin desactivarla) y
+   reconectar (corta lo que haya, aunque esté trabada en "Conectando…", y
+   vuelve a entrar con los datos guardados) */
+void app_account_disconnect(int i)
+{
+    AppAcct *a = app_acct(i);
+    if (!a)
+        return;
+    a->reconnect_pending = FALSE;
+    core_account_disconnect(i);
+}
+
+void app_account_reconnect(int i)
+{
+    AppAcct *a = app_acct(i);
+    if (!a || a->slot < 0 || !app_account_enabled(i))
+        return;
+    g_clear_pointer(&a->error, g_free);
+    if (core_account_state(i) == CORE_DISCONNECTED) {
+        core_account_disconnect(i);   /* cancela un reintento pendiente */
+        app_connect_account(i);
+    } else {
+        a->reconnect_pending = TRUE;  /* se reconecta al terminar de cortar */
+        core_account_disconnect(i);
+    }
+}
+
 gboolean app_account_enabled(int i)
 {
     AppAcct *a = app_acct(i);

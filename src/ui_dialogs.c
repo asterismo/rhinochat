@@ -1148,7 +1148,7 @@ int account_combo_get(GtkWidget *combo)
 enum { AC_ON, AC_MARK, AC_JID, AC_STATE, AC_IDX, AC_N };
 
 static struct {
-    GtkWidget *dlg, *view, *edit, *remove;
+    GtkWidget *dlg, *view, *edit, *remove, *conn, *reconn;
     GtkListStore *store;
 } AC;
 
@@ -1163,11 +1163,15 @@ static const char *acct_state_text(int i)
     }
 }
 
+static int ac_selected(void);
+static void ac_buttons(void);
+
 void dialog_accounts_refresh(void)
 {
-    int i;
+    int i, sel;
     if (!AC.store)
         return;
+    sel = ac_selected();
     gtk_list_store_clear(AC.store);
     for (i = 0; i < core_account_count(); i++) {
         GtkTreeIter it;
@@ -1181,7 +1185,27 @@ void dialog_accounts_refresh(void)
                            AC_MARK, mark, AC_JID, core_account_jid(i),
                            AC_STATE, acct_state_text(i), AC_IDX, i, -1);
         g_free(mark);
+        if (i == sel)
+            gtk_tree_selection_select_iter(
+                gtk_tree_view_get_selection(GTK_TREE_VIEW(AC.view)), &it);
     }
+    ac_buttons();
+}
+
+/* Conectar/Desconectar y Reconectar según el estado de la elegida */
+static void ac_buttons(void)
+{
+    int i = AC.view ? ac_selected() : -1;
+    gboolean on = i >= 0 && app_account_enabled(i);
+    gboolean down = i < 0 || core_account_state(i) == CORE_DISCONNECTED;
+    if (!AC.conn)
+        return;
+    gtk_button_set_label(GTK_BUTTON(AC.conn), down ? _("C_onnect") : _("_Disconnect"));
+    gtk_button_set_image(GTK_BUTTON(AC.conn),
+        gtk_image_new_from_stock(down ? GTK_STOCK_CONNECT : GTK_STOCK_DISCONNECT,
+                                 GTK_ICON_SIZE_BUTTON));
+    gtk_widget_set_sensitive(AC.conn, on);
+    gtk_widget_set_sensitive(AC.reconn, on);
 }
 
 static int ac_selected(void)
@@ -1201,6 +1225,7 @@ static void ac_sel_changed(GtkTreeSelection *sel, gpointer ud)
     (void)ud;
     gtk_widget_set_sensitive(AC.edit, any);
     gtk_widget_set_sensitive(AC.remove, any);
+    ac_buttons();
 }
 
 static void ac_toggled(GtkCellRendererToggle *r, char *path, gpointer ud)
@@ -1229,6 +1254,18 @@ static void ac_response(GtkDialog *d, int resp, gpointer ud)
         if (i >= 0)
             dialog_account(i, FALSE);
         break;
+    case 4:   /* conectar o desconectar */
+        if (i >= 0) {
+            if (core_account_state(i) == CORE_DISCONNECTED)
+                app_account_reconnect(i);
+            else
+                app_account_disconnect(i);
+        }
+        break;
+    case 5:
+        if (i >= 0)
+            app_account_reconnect(i);
+        break;
     case 3:
         if (i >= 0) {
             GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(d), GTK_DIALOG_MODAL,
@@ -1250,6 +1287,7 @@ static void ac_response(GtkDialog *d, int resp, gpointer ud)
         gtk_widget_destroy(GTK_WIDGET(d));
         AC.dlg = NULL;
         AC.store = NULL;
+        AC.view = AC.conn = AC.reconn = NULL;
         return;
     }
     dialog_accounts_refresh();
@@ -1280,7 +1318,15 @@ void dialog_accounts(void)
     gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), add, 0);
     gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.edit, 1);
     gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.remove, 2);
-    gtk_window_set_default_size(GTK_WINDOW(AC.dlg), 460, 260);
+    AC.conn = gtk_dialog_add_button(GTK_DIALOG(AC.dlg), _("_Disconnect"), 4);
+    AC.reconn = gtk_dialog_add_button(GTK_DIALOG(AC.dlg), _("_Reconnect"), 5);
+    gtk_button_set_image(GTK_BUTTON(AC.reconn),
+        gtk_image_new_from_stock(GTK_STOCK_REFRESH, GTK_ICON_SIZE_BUTTON));
+    gtk_widget_set_tooltip_text(AC.reconn,
+        _("Drop the connection, even if it is stuck connecting, and connect again"));
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.conn, 3);
+    gtk_box_reorder_child(GTK_BOX(GTK_DIALOG(AC.dlg)->action_area), AC.reconn, 4);
+    gtk_window_set_default_size(GTK_WINDOW(AC.dlg), 620, 260);
 
     AC.store = gtk_list_store_new(AC_N, G_TYPE_BOOLEAN, G_TYPE_STRING, G_TYPE_STRING,
                                   G_TYPE_STRING, G_TYPE_INT);
@@ -1326,4 +1372,5 @@ void dialog_accounts(void)
     gtk_widget_set_sensitive(AC.edit, FALSE);
     gtk_widget_set_sensitive(AC.remove, FALSE);
     gtk_widget_show_all(AC.dlg);
+    ac_buttons();
 }

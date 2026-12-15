@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-15 13:21-0300\n"
+"POT-Creation-Date: 2026-12-15 14:27-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: Spanish\n"
@@ -20,27 +20,27 @@ msgstr ""
 msgid "The configured account is not valid."
 msgstr "La cuenta configurada no es válida."
 
-#: src/main.c:244 src/ui_dialogs.c:1161
+#: src/main.c:271 src/ui_dialogs.c:1161
 msgid "Connecting…"
 msgstr "Conectando…"
 
-#: src/main.c:460
+#: src/main.c:487
 msgid "Show the XMPP traffic in the terminal"
 msgstr "Mostrar el tráfico XMPP en la terminal"
 
-#: src/main.c:462
+#: src/main.c:489
 msgid "Show the version"
 msgstr "Mostrar la versión"
 
-#: src/main.c:493
+#: src/main.c:520
 msgid "- XMPP client"
 msgstr "- cliente XMPP"
 
-#: src/main.c:494
+#: src/main.c:521
 msgid "could not start GTK"
 msgstr "no se pudo iniciar GTK"
 
-#: src/main.c:502
+#: src/main.c:529
 msgid "RhinoChat is already running."
 msgstr "RhinoChat ya está abierto."
 
@@ -1325,12 +1325,20 @@ msgstr "Desactivada"
 msgid "Disconnected"
 msgstr "Desconectada"
 
-#: src/ui_dialogs.c:1236
+#: src/ui_dialogs.c:1203
+msgid "C_onnect"
+msgstr "C_onectar"
+
+#: src/ui_dialogs.c:1203 src/ui_dialogs.c:1321
+msgid "_Disconnect"
+msgstr "_Desconectar"
+
+#: src/ui_dialogs.c:1273
 #, c-format
 msgid "Remove the account %s from RhinoChat?"
 msgstr "¿Quitar la cuenta %s de RhinoChat?"
 
-#: src/ui_dialogs.c:1238
+#: src/ui_dialogs.c:1275
 msgid ""
 "It is only removed from this computer: the account, its contacts and its "
 "history stay on the server. The local history and the OMEMO keys are kept, "
@@ -1340,23 +1348,31 @@ msgstr ""
 "siguen en el servidor. El historial local y las claves OMEMO se conservan, "
 "así que si la volvés a agregar vuelve todo."
 
-#: src/ui_dialogs.c:1274
+#: src/ui_dialogs.c:1312
 msgid "Accounts"
 msgstr "Cuentas"
 
-#: src/ui_dialogs.c:1291
+#: src/ui_dialogs.c:1322
+msgid "_Reconnect"
+msgstr "_Reconectar"
+
+#: src/ui_dialogs.c:1326
+msgid "Drop the connection, even if it is stuck connecting, and connect again"
+msgstr "Corta la conexión, aunque esté trabada en «Conectando…», y vuelve a conectar"
+
+#: src/ui_dialogs.c:1337
 msgid "On"
 msgstr "Activa"
 
-#: src/ui_dialogs.c:1298
+#: src/ui_dialogs.c:1344
 msgid "Account"
 msgstr "Cuenta"
 
-#: src/ui_dialogs.c:1302
+#: src/ui_dialogs.c:1348
 msgid "Status"
 msgstr "Estado"
 
-#: src/ui_dialogs.c:1315
+#: src/ui_dialogs.c:1361
 msgid ""
 "All accounts are connected at the same time and their contacts and groups "
 "are shown together; the colored dot tells which account each one belongs to."

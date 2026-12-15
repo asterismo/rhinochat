@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat 0.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-15 13:21-0300\n"
+"POT-Creation-Date: 2026-12-15 14:27-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -22,27 +22,27 @@ msgstr ""
 msgid "The configured account is not valid."
 msgstr ""
 
-#: src/main.c:244 src/ui_dialogs.c:1161
+#: src/main.c:271 src/ui_dialogs.c:1161
 msgid "Connecting…"
 msgstr ""
 
-#: src/main.c:460
+#: src/main.c:487
 msgid "Show the XMPP traffic in the terminal"
 msgstr ""
 
-#: src/main.c:462
+#: src/main.c:489
 msgid "Show the version"
 msgstr ""
 
-#: src/main.c:493
+#: src/main.c:520
 msgid "- XMPP client"
 msgstr ""
 
-#: src/main.c:494
+#: src/main.c:521
 msgid "could not start GTK"
 msgstr ""
 
-#: src/main.c:502
+#: src/main.c:529
 msgid "RhinoChat is already running."
 msgstr ""
 
@@ -1277,35 +1277,51 @@ msgstr ""
 msgid "Disconnected"
 msgstr ""
 
-#: src/ui_dialogs.c:1236
+#: src/ui_dialogs.c:1203
+msgid "C_onnect"
+msgstr ""
+
+#: src/ui_dialogs.c:1203 src/ui_dialogs.c:1321
+msgid "_Disconnect"
+msgstr ""
+
+#: src/ui_dialogs.c:1273
 #, c-format
 msgid "Remove the account %s from RhinoChat?"
 msgstr ""
 
-#: src/ui_dialogs.c:1238
+#: src/ui_dialogs.c:1275
 msgid ""
 "It is only removed from this computer: the account, its contacts and its "
 "history stay on the server. The local history and the OMEMO keys are kept, "
 "so adding it again brings everything back."
 msgstr ""
 
-#: src/ui_dialogs.c:1274
+#: src/ui_dialogs.c:1312
 msgid "Accounts"
 msgstr ""
 
-#: src/ui_dialogs.c:1291
+#: src/ui_dialogs.c:1322
+msgid "_Reconnect"
+msgstr ""
+
+#: src/ui_dialogs.c:1326
+msgid "Drop the connection, even if it is stuck connecting, and connect again"
+msgstr ""
+
+#: src/ui_dialogs.c:1337
 msgid "On"
 msgstr ""
 
-#: src/ui_dialogs.c:1298
+#: src/ui_dialogs.c:1344
 msgid "Account"
 msgstr ""
 
-#: src/ui_dialogs.c:1302
+#: src/ui_dialogs.c:1348
 msgid "Status"
 msgstr ""
 
-#: src/ui_dialogs.c:1315
+#: src/ui_dialogs.c:1361
 msgid ""
 "All accounts are connected at the same time and their contacts and groups "
 "are shown together; the colored dot tells which account each one belongs to."

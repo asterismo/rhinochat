@@ -33,6 +33,8 @@ int app_account_slot(int i);
 const char *app_account_color(int i);
 void app_set_session_password_for(int i, const char *pw);
 void app_connect_account(int i);
+void app_account_disconnect(int i);
+void app_account_reconnect(int i);
 int app_account_new(void);
 void app_account_saved(int i, const char *old_jid);
 void app_account_remove(int i);
