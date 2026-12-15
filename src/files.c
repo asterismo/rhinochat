@@ -18,10 +18,39 @@
 
 static GHashTable *known;   /* url -> ruta relativa */
 
+/* por defecto los adjuntos van a una carpeta oculta, ~/.rhinochat, para
+   que no se borre por error (antes era ~/RhinoChat, que a la vista
+   parecía una copia del código) */
+static char *default_root(void)
+{
+    return g_build_filename(g_get_home_dir(), ".rhinochat", NULL);
+}
+
+/* quien nunca eligió carpeta y tiene la vieja ~/RhinoChat: se mueve a
+   ~/.rhinochat (las rutas en la base son relativas, no hay que tocarlas) */
+static void migrate_legacy(void)
+{
+    char *d = store_get_str("files_dir");
+    char *old = g_build_filename(g_get_home_dir(), "RhinoChat", NULL);
+    char *neu = default_root();
+    if (!(d && *d) && g_file_test(old, G_FILE_TEST_IS_DIR) &&
+        !g_file_test(neu, G_FILE_TEST_EXISTS)) {
+        if (g_rename(old, neu) == 0)
+            g_message("RhinoChat: adjuntos movidos de %s a %s", old, neu);
+        else    /* no se pudo (otro disco…): se sigue usando la vieja */
+            store_set_str("files_dir", old);
+    }
+    g_free(d);
+    g_free(old);
+    g_free(neu);
+}
+
 void files_init(void)
 {
-    if (!known)
+    if (!known) {
         known = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+        migrate_legacy();
+    }
 }
 
 char *files_root(void)
@@ -30,7 +59,7 @@ char *files_root(void)
     if (d && *d)
         return d;
     g_free(d);
-    return g_build_filename(g_get_home_dir(), "RhinoChat", NULL);
+    return default_root();
 }
 
 gboolean files_set_root(const char *dir, char **error)

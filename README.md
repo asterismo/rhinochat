@@ -134,11 +134,13 @@ igual.
 - Los adjuntos se bajan solos en grupos y de tus contactos. Los de
   desconocidos esperan un clic, porque bajarlos les revela tu dirección IP.
 - **Una carpeta por chat**: los adjuntos (los que llegan y los que mandás)
-  se guardan en `~/RhinoChat/<dirección del contacto o del grupo>/`, con
+  se guardan en la carpeta oculta `~/.rhinochat/<dirección del contacto o
+  del grupo>/` (oculta para que no se borre por error), con
   la fecha adelante y el nombre original: `2026-10-03_foto-luna.jpg`. Así
   se encuentran fácil también desde CrowFiler. La carpeta se cambia en
   Preferencias. Al actualizar, los adjuntos bajados antes se ordenan solos
-  en sus carpetas.
+  en sus carpetas, y si tenías la carpeta vieja `~/RhinoChat` (y no la
+  cambiaste en Preferencias) se mueve sola a `~/.rhinochat`.
 - **Confirmación antes de mandar**: al adjuntar con el botón o al
   arrastrar archivos (desde CrowFiler, PCManFM, etc.) se muestra cada uno
   con su miniatura, a quién va y si va cifrado; se puede destildar alguno
