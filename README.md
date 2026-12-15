@@ -139,8 +139,11 @@ igual.
   la fecha adelante y el nombre original: `2026-10-03_foto-luna.jpg`. Así
   se encuentran fácil también desde CrowFiler. La carpeta se cambia en
   Preferencias. Al actualizar, los adjuntos bajados antes se ordenan solos
-  en sus carpetas, y si tenías la carpeta vieja `~/RhinoChat` (y no la
-  cambiaste en Preferencias) se mueve sola a `~/.rhinochat`.
+  en sus carpetas. Si ya tenías adjuntos en la carpeta vieja
+  `~/RhinoChat`, RhinoChat la sigue usando y no mueve nada por su cuenta
+  (puede ser, por ejemplo, el clon del repositorio, que se llama igual):
+  para pasarlos a `~/.rhinochat`, elegí esa carpeta en Preferencias →
+  Archivos y memoria y se mueven ahí.
 - **Confirmación antes de mandar**: al adjuntar con el botón o al
   arrastrar archivos (desde CrowFiler, PCManFM, etc.) se muestra cada uno
   con su miniatura, a quién va y si va cifrado; se puede destildar alguno

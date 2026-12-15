@@ -26,23 +26,39 @@ static char *default_root(void)
     return g_build_filename(g_get_home_dir(), ".rhinochat", NULL);
 }
 
-/* quien nunca eligió carpeta y tiene la vieja ~/RhinoChat: se mueve a
-   ~/.rhinochat (las rutas en la base son relativas, no hay que tocarlas) */
+/* ¿la vieja ~/RhinoChat es de verdad la carpeta de adjuntos? Puede ser
+   otra cosa con el mismo nombre (p.ej. un clon del repositorio): sólo
+   cuenta si no tiene .git, no tiene archivos sueltos y todas sus
+   subcarpetas tienen nombre de dirección (con "@" o un punto) */
+static gboolean looks_like_attachments(const char *dir)
+{
+    GDir *d = g_dir_open(dir, 0, NULL);
+    const char *n;
+    gboolean ok = d != NULL;
+    while (ok && (n = g_dir_read_name(d))) {
+        char *full = g_build_filename(dir, n, NULL);
+        if (n[0] == '.' || !g_file_test(full, G_FILE_TEST_IS_DIR) ||
+            (!strchr(n, '@') && !strchr(n, '.')))
+            ok = FALSE;
+        g_free(full);
+    }
+    if (d)
+        g_dir_close(d);
+    return ok;
+}
+
+/* quien nunca eligió carpeta y ya tenía adjuntos en la vieja ~/RhinoChat
+   la sigue usando: no se mueve nada sola (se puede mover desde
+   Preferencias). Las instalaciones nuevas usan ~/.rhinochat */
 static void migrate_legacy(void)
 {
     char *d = store_get_str("files_dir");
     char *old = g_build_filename(g_get_home_dir(), "RhinoChat", NULL);
-    char *neu = default_root();
     if (!(d && *d) && g_file_test(old, G_FILE_TEST_IS_DIR) &&
-        !g_file_test(neu, G_FILE_TEST_EXISTS)) {
-        if (g_rename(old, neu) == 0)
-            g_message("RhinoChat: adjuntos movidos de %s a %s", old, neu);
-        else    /* no se pudo (otro disco…): se sigue usando la vieja */
-            store_set_str("files_dir", old);
-    }
+        looks_like_attachments(old))
+        store_set_str("files_dir", old);
     g_free(d);
     g_free(old);
-    g_free(neu);
 }
 
 void files_init(void)
