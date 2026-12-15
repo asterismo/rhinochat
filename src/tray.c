@@ -99,6 +99,49 @@ static void m_show(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; tray_show
 static void m_quit(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; app_quit(); }
 static void m_clear(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; buddy_clear_alerts(); }
 
+static void m_volume(GtkMenuItem *mi, gpointer ud)
+{
+    (void)ud;
+    if (gtk_check_menu_item_get_active(GTK_CHECK_MENU_ITEM(mi)))
+        notify_set_volume(GPOINTER_TO_INT(g_object_get_data(G_OBJECT(mi), "vol")), TRUE);
+}
+
+/* Volumen de los avisos ▸ Silencio / 25 / 50 / 75 / 100 % */
+static GtkWidget *volume_menu(void)
+{
+    static const int levels[] = { 0, 25, 50, 75, 100 };
+    GtkWidget *item, *sub = gtk_menu_new(), *mi;
+    GSList *group = NULL;
+    int cur = notify_volume(), best = 0;
+    guint i;
+    const char *icon = cur == 0 ? "audio-volume-muted" : cur < 40 ? "audio-volume-low"
+                     : cur < 75 ? "audio-volume-medium" : "audio-volume-high";
+    for (i = 1; i < G_N_ELEMENTS(levels); i++)   /* el nivel más cercano */
+        if (ABS(levels[i] - cur) < ABS(levels[best] - cur))
+            best = i;
+    for (i = 0; i < G_N_ELEMENTS(levels); i++) {
+        char *t = levels[i] ? g_strdup_printf("%d%%", levels[i]) : g_strdup(_("Muted"));
+        mi = gtk_radio_menu_item_new_with_label(group, t);
+        g_free(t);
+        group = gtk_radio_menu_item_get_group(GTK_RADIO_MENU_ITEM(mi));
+        g_object_set_data(G_OBJECT(mi), "vol", GINT_TO_POINTER(levels[i]));
+        if ((int)i == best)
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), TRUE);
+        g_signal_connect(mi, "toggled", G_CALLBACK(m_volume), NULL);
+        gtk_menu_shell_append(GTK_MENU_SHELL(sub), mi);
+    }
+    {
+        char *t = cur ? g_strdup_printf(_("Notification _Volume (%d%%)"), cur)
+                      : g_strdup(_("Notification _Volume (muted)"));
+        item = gtk_image_menu_item_new_with_mnemonic(t);
+        g_free(t);
+    }
+    gtk_image_menu_item_set_image(GTK_IMAGE_MENU_ITEM(item),
+        gtk_image_new_from_icon_name(icon, GTK_ICON_SIZE_MENU));
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), sub);
+    return item;
+}
+
 static void m_status(GtkMenuItem *mi, gpointer ud)
 {
     (void)ud;
@@ -146,6 +189,7 @@ static void on_popup(GtkStatusIcon *si, guint button, guint time, gpointer ud)
     gtk_widget_set_sensitive(mi, buddy_alert_count() > 0);
     g_signal_connect(mi, "activate", G_CALLBACK(m_clear), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), volume_menu());
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     for (i = 0; i < G_N_ELEMENTS(shows); i++) {
         mi = gtk_radio_menu_item_new_with_label(group, core_show_label(shows[i]));

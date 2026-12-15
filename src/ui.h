@@ -73,6 +73,9 @@ void notify_clear(const char *jid);
 gboolean notify_muted(const char *jid);
 void notify_set_muted(const char *jid, gboolean muted);
 void notify_clear_all(void);
+int notify_volume(void);                          /* 0–100 % del sistema */
+void notify_set_volume(int vol, gboolean preview);
+void buddy_volume_changed(void);
 gboolean notify_mentions(const char *body, const char *nick);
 char *notify_default_sound(void);   /* el sonido que viene con RhinoChat */   /* preferencias de la barra lateral */ /* se agregó, quitó o cambió una cuenta */
 /* marca de color de la cuenta de jid (markup, "" con una sola cuenta) */

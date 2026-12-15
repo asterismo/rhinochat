@@ -93,6 +93,8 @@ static struct {
     gboolean undo_was_open;
     guint undo_timer;
     GtkWidget *status_combo, *search_entry, *state_label, *offline_btn;
+    GtkWidget *volume_btn;
+    gboolean volume_sync;
     GtkWidget *mi_add, *mi_newmsg, *mi_join, *mi_offline;
     GtkTreeModel *rfilter;  /* grupos filtrados por la búsqueda */
     char *search;           /* texto de búsqueda (casefold) o NULL */
@@ -800,6 +802,35 @@ void buddy_clear_alerts(void)
         g_hash_table_replace(B.acked, g_strdup(k), v);
     notify_clear_all();
     update_tab_labels();
+}
+
+static void volume_tooltip(void)
+{
+    int v = notify_volume();
+    char *t = v ? g_strdup_printf(_("Notification sound volume: %d%%"), v)
+                : g_strdup(_("Notification sound muted"));
+    gtk_widget_set_tooltip_text(B.volume_btn, t);
+    g_free(t);
+}
+
+static void on_volume(GtkScaleButton *b, gdouble v, gpointer ud)
+{
+    (void)b; (void)ud;
+    if (B.volume_sync)
+        return;
+    notify_set_volume((int)(v * 100 + 0.5), TRUE);
+    volume_tooltip();
+}
+
+/* el volumen cambió desde otro lado (bandeja, preferencias) */
+void buddy_volume_changed(void)
+{
+    if (!B.volume_btn)
+        return;
+    B.volume_sync = TRUE;
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(B.volume_btn), notify_volume() / 100.0);
+    B.volume_sync = FALSE;
+    volume_tooltip();
 }
 
 int buddy_get_unread(const char *bare)
@@ -2346,6 +2377,12 @@ GtkWidget *buddy_window_create(void)
     gtk_cell_layout_pack_start(GTK_CELL_LAYOUT(B.status_combo), r, TRUE);
     gtk_cell_layout_add_attribute(GTK_CELL_LAYOUT(B.status_combo), r, "text", 1);
     gtk_box_pack_start(GTK_BOX(hbox), B.status_combo, TRUE, TRUE, 0);
+    /* parlante: volumen del sonido de los avisos (relativo al sistema) */
+    B.volume_btn = gtk_volume_button_new();
+    gtk_button_set_relief(GTK_BUTTON(B.volume_btn), GTK_RELIEF_NONE);
+    gtk_scale_button_set_value(GTK_SCALE_BUTTON(B.volume_btn), notify_volume() / 100.0);
+    g_signal_connect(B.volume_btn, "value-changed", G_CALLBACK(on_volume), NULL);
+    gtk_box_pack_start(GTK_BOX(hbox), B.volume_btn, FALSE, FALSE, 0);
     set_combo(SHOW_OFFLINE);
     g_signal_connect(B.status_combo, "changed", G_CALLBACK(on_combo_changed), NULL);
 

@@ -15,6 +15,7 @@
  */
 #include <string.h>
 #include <gio/gio.h>
+#include <glib/gstdio.h>
 #include "i18n.h"
 #include "ui.h"
 #include "avatar.h"
@@ -176,19 +177,112 @@ char *notify_default_sound(void)
     return r;
 }
 
+/* ---- volumen del sonido, relativo al del sistema (0–100 %) ---- */
+
+int notify_volume(void)
+{
+    return CLAMP(store_get_int("notify_volume", 100), 0, 100);
+}
+
+static guint16 rd16(const guchar *p) { return p[0] | p[1] << 8; }
+static guint32 rd32(const guchar *p) { return p[0] | p[1] << 8 | p[2] << 16 | (guint32)p[3] << 24; }
+
+/* un WAV PCM de 16 bits con las muestras escaladas, en la caché; así el
+   volumen anda igual con paplay que con aplay (que no tiene --volume).
+   NULL si el archivo no es de ese tipo */
+static char *scaled_wav(const char *file, int vol)
+{
+    static char *last_src;
+    static int last_vol = -1;
+    static gint64 last_mtime;
+    char *path = g_build_filename(g_get_user_cache_dir(), "rhinochat",
+                                  "notify-sound.wav", NULL);
+    GStatBuf st;
+    gchar *buf = NULL;
+    gsize len = 0, off = 12;
+    gboolean pcm16 = FALSE;
+    if (g_stat(file, &st) != 0) {
+        g_free(path);
+        return NULL;
+    }
+    if (last_src && !strcmp(last_src, file) && last_vol == vol &&
+        last_mtime == (gint64)st.st_mtime && g_file_test(path, G_FILE_TEST_EXISTS))
+        return path;
+    if (!g_file_get_contents(file, &buf, &len, NULL) || len < 44 ||
+        memcmp(buf, "RIFF", 4) || memcmp(buf + 8, "WAVE", 4)) {
+        g_free(buf);
+        g_free(path);
+        return NULL;
+    }
+    while (off + 8 <= len) {
+        const guchar *c = (const guchar *)buf + off;
+        guint32 sz = rd32(c + 4);
+        if (!memcmp(c, "fmt ", 4) && sz >= 16 && off + 8 + 16 <= len)
+            pcm16 = rd16(c + 8) == 1 && rd16(c + 22) == 16;
+        else if (!memcmp(c, "data", 4) && pcm16) {
+            guchar *s = (guchar *)buf + off + 8;
+            gsize n = MIN((gsize)sz, len - off - 8) / 2, i;
+            for (i = 0; i < n; i++) {
+                gint16 v = (gint16)rd16(s + 2 * i);
+                int w = v * vol / 100;
+                s[2 * i] = w & 0xff;
+                s[2 * i + 1] = (w >> 8) & 0xff;
+            }
+            break;
+        }
+        off += 8 + sz + (sz & 1);
+    }
+    if (!pcm16) {
+        g_free(buf);
+        g_free(path);
+        return NULL;
+    }
+    {
+        char *dir = g_path_get_dirname(path);
+        g_mkdir_with_parents(dir, 0700);
+        g_free(dir);
+    }
+    if (!g_file_set_contents(path, buf, len, NULL)) {
+        g_free(buf);
+        g_free(path);
+        return NULL;
+    }
+    g_free(buf);
+    g_free(last_src);
+    last_src = g_strdup(file);
+    last_vol = vol;
+    last_mtime = st.st_mtime;
+    return path;
+}
+
 static void play_sound(void)
 {
     char *f = store_get_str("notify_sound_file");
-    char *def = NULL;
+    char *def = NULL, *scaled = NULL, *prog = NULL, *volarg = NULL;
     const char *file;
+    int vol = notify_volume();
+    if (vol <= 0) {          /* volumen en cero: en silencio, sin beep */
+        g_free(f);
+        return;
+    }
     if (!(f && *f && g_file_test(f, G_FILE_TEST_EXISTS)))
         def = notify_default_sound();
     file = def ? def : f;
-    char *prog = NULL;
     if (file && g_file_test(file, G_FILE_TEST_EXISTS)) {
-        if ((prog = g_find_program_in_path("paplay")) ||
-            (prog = g_find_program_in_path("aplay"))) {
-            char *argv[] = { prog, (char *)file, NULL };
+        if (vol < 100 && (scaled = scaled_wav(file, vol)))
+            file = scaled;
+        if ((prog = g_find_program_in_path("paplay"))) {
+            /* .ogg/.oga no se escalan a mano: que lo haga PulseAudio */
+            char *argv[4] = { prog, NULL, NULL, NULL };
+            int i = 1;
+            if (vol < 100 && !scaled)
+                argv[i++] = volarg = g_strdup_printf("--volume=%d", vol * 65536 / 100);
+            argv[i] = (char *)file;
+            g_spawn_async(NULL, argv, NULL,
+                          G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
+                          NULL, NULL, NULL, NULL);
+        } else if ((prog = g_find_program_in_path("aplay"))) {
+            char *argv[] = { prog, "-q", (char *)file, NULL };
             g_spawn_async(NULL, argv, NULL,
                           G_SPAWN_STDOUT_TO_DEV_NULL | G_SPAWN_STDERR_TO_DEV_NULL,
                           NULL, NULL, NULL, NULL);
@@ -196,9 +290,37 @@ static void play_sound(void)
     }
     if (!prog)
         gdk_beep();
+    g_free(volarg);
     g_free(prog);
+    g_free(scaled);
     g_free(def);
     g_free(f);
+}
+
+static guint preview_id;
+
+static gboolean preview_cb(gpointer ud)
+{
+    (void)ud;
+    preview_id = 0;
+    play_sound();
+    return FALSE;
+}
+
+/* cambia el volumen; con preview, toca el sonido (un poco después, para
+   no tocarlo veinte veces mientras se arrastra la barra) */
+void notify_set_volume(int vol, gboolean preview)
+{
+    vol = CLAMP(vol, 0, 100);
+    if (vol != notify_volume()) {
+        store_set_int("notify_volume", vol);
+        buddy_volume_changed();
+    }
+    if (preview) {
+        if (preview_id)
+            g_source_remove(preview_id);
+        preview_id = g_timeout_add(350, preview_cb, NULL);
+    }
 }
 
 static void on_notify_reply(GObject *src, GAsyncResult *res, gpointer ud)

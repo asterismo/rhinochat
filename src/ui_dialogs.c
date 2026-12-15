@@ -458,6 +458,18 @@ static GtkWidget *pref_check(const char *label, const char *key, int def)
     return c;
 }
 
+static void on_volume_scale(GtkRange *r, gpointer ud)
+{
+    (void)ud;
+    notify_set_volume((int)(gtk_range_get_value(r) + 0.5), TRUE);
+}
+
+static gchar *on_volume_format(GtkScale *sc, gdouble v, gpointer ud)
+{
+    (void)sc; (void)ud;
+    return g_strdup_printf("%d%%", (int)(v + 0.5));
+}
+
 static void on_sound_file(GtkFileChooserButton *b, gpointer ud)
 {
     char *f = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(b));
@@ -512,6 +524,24 @@ static GtkWidget *notify_page(void)
     gtk_box_pack_start(GTK_BOX(h), snd, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(h), fc, TRUE, TRUE, 0);
     gtk_box_pack_start(GTK_BOX(inner), h, FALSE, FALSE, 0);
+    {
+        /* volumen, relativo al del sistema */
+        GtkWidget *vh = gtk_hbox_new(FALSE, 8), *vl, *sc;
+        vl = gtk_label_new_with_mnemonic(_("_Volume:"));
+        sc = gtk_hscale_new_with_range(0, 100, 5);
+        gtk_scale_set_value_pos(GTK_SCALE(sc), GTK_POS_RIGHT);
+        gtk_scale_set_digits(GTK_SCALE(sc), 0);
+        gtk_range_set_value(GTK_RANGE(sc), notify_volume());
+        gtk_widget_set_tooltip_text(sc, _("Relative to the system volume; 0 is silent"));
+        gtk_label_set_mnemonic_widget(GTK_LABEL(vl), sc);
+        g_signal_connect(sc, "value-changed", G_CALLBACK(on_volume_scale), NULL);
+        g_signal_connect(sc, "format-value", G_CALLBACK(on_volume_format), NULL);
+        gtk_box_pack_start(GTK_BOX(vh), vl, FALSE, FALSE, 24);
+        gtk_box_pack_start(GTK_BOX(vh), sc, TRUE, TRUE, 0);
+        gtk_widget_set_sensitive(vh, store_get_int("notify_sound", 1));
+        g_signal_connect(snd, "toggled", G_CALLBACK(on_pref_check), vh);
+        gtk_box_pack_start(GTK_BOX(inner), vh, FALSE, FALSE, 0);
+    }
 
     gtk_widget_set_sensitive(inner, store_get_int("notify_on", 1));
     g_signal_connect(on, "toggled", G_CALLBACK(on_pref_check), inner);

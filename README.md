@@ -205,6 +205,12 @@ igual.
   cero y cierra los avisos de escritorio, pero no marca nada como leído:
   no se le manda a nadie el "visto" y las conversaciones siguen en
   negrita con sus no leídos. Lo que llegue después vuelve a contar.
+- **Volumen del sonido**, relativo al volumen del sistema: con el parlante
+  al lado del selector de estado (abajo a la izquierda), desde la bandeja
+  (Volumen de los avisos ▸ Silencio, 25, 50, 75 o 100 %) o en
+  Preferencias → Avisos. Al cambiarlo suena una vez para probar; en 0 no
+  suena nada. Con WAV escala el sonido él mismo (anda con `paplay` y con
+  `aplay`); con OGG le pasa el volumen a `paplay`.
 - Cerrar la ventana deja a RhinoChat en la bandeja, todavía conectado.
   Para salir: **Salir** en el menú de la bandeja o en el menú RhinoChat
   (Ctrl+Q). Si el panel no tiene área de notificación, cerrar la ventana
