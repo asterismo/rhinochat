@@ -213,6 +213,7 @@ void core_omemo_send(const char *to, const char **jids, const char *body,
 gboolean core_omemo_ready(void);
 gboolean core_omemo_supported(const char *jid);   /* pide la lista si hace falta */
 void core_omemo_refresh(const char *jid);
+void core_omemo_flush(const char *jid);    /* al cerrar la conversación */
 void core_omemo_build_sessions(const char *jid);
 /* JIDs reales de los participantes (grupos no anónimos); NULL si alguno
    no se conoce. Terminado en NULL, g_strfreev. */

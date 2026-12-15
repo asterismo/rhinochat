@@ -1008,6 +1008,19 @@ void ci_omemo_refresh(const char *jid)
     }
 }
 
+/* se cerró la conversación: olvidamos que ya teníamos su lista y
+   volvemos a pedir la suya y la nuestra, para que el próximo mensaje se
+   cifre para los dispositivos que haya ahora (y armamos sesiones con los
+   nuevos). Las sesiones y la confianza no se tocan: borrarlas obligaría a
+   renegociar todo y no arregla nada */
+void ci_omemo_flush(const char *jid)
+{
+    if (!jid || !OM.fetched)
+        return;
+    g_hash_table_remove(OM.fetched, jid);
+    ci_omemo_refresh(jid);
+}
+
 /* arma sesiones con los dispositivos que falten (para ver sus huellas
    antes de escribirles) */
 void ci_omemo_build_sessions(const char *jid)

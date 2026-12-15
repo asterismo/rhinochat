@@ -81,6 +81,7 @@ void buddy_set_unread(const char *bare, int n);
 int buddy_get_unread(const char *bare);
 /* hubo actividad: reordenar la pestaña Recientes (se agrupa en un idle) */
 void buddy_recent_changed(void);
+void buddy_unclose(const char *jid);   /* vuelve a mostrarla en Recientes */
 /* marca en la barra lateral la conversación que se está viendo */
 void buddy_select(const char *jid);
 void chat_close_account(int i);
@@ -130,6 +131,7 @@ void chat_mam_done(gboolean ok, int count);
 void chat_retracted(const char *peer, const char *nick, const char *target,
                     gboolean own, gboolean groupchat);
 void chat_close(const char *bare);
+gboolean chat_uses_omemo(const char *bare);
 void chat_incoming(const CoreMsg *m);
 void chat_receipt(const char *bare, const char *id, int level,
                   gboolean outgoing);

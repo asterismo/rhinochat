@@ -559,6 +559,27 @@ GdkPixbuf *avatar_side_icon(SideIcon kind, int size)
     return pb;
 }
 
+/* cruz fina y gris para cerrar filas de las listas */
+GdkPixbuf *avatar_close_icon(int size)
+{
+    cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, size, size);
+    cairo_t *cr = cairo_create(s);
+    GdkPixbuf *pb;
+    double a = size * 0.28, b = size * 0.72;
+    cairo_set_line_width(cr, size / 7.0);
+    cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_set_source_rgb(cr, 0.55, 0.57, 0.62);
+    cairo_move_to(cr, a, a);
+    cairo_line_to(cr, b, b);
+    cairo_move_to(cr, b, a);
+    cairo_line_to(cr, a, b);
+    cairo_stroke(cr);
+    cairo_destroy(cr);
+    pb = surface_to_pixbuf(s, size);
+    cairo_surface_destroy(s);
+    return pb;
+}
+
 /* sala en las listas: avatar cuadrado con una insignia de personitas
    abajo a la derecha, para distinguirla de un contacto de un vistazo */
 GdkPixbuf *avatar_get_room_badge(const char *key, const char *label, int size)

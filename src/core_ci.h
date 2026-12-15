@@ -24,6 +24,7 @@ void ci_omemo_send(const char *to, const char **jids, const char *body, gboolean
 gboolean ci_omemo_ready(void);
 gboolean ci_omemo_supported(const char *jid);
 void ci_omemo_refresh(const char *jid);
+void ci_omemo_flush(const char *jid);
 void ci_omemo_build_sessions(const char *jid);
 char **ci_muc_real_jids(const char *room);
 gint64 ci_upload_max(void);

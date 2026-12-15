@@ -894,6 +894,22 @@ void chat_close_account(int i)
     g_ptr_array_free(gone, TRUE);
 }
 
+/* ¿la conversación se cifra con OMEMO? (abierta o no) */
+gboolean chat_uses_omemo(const char *bare)
+{
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, bare) : NULL;
+    char *k, *v;
+    gboolean on;
+    if (c)
+        return c->omemo;
+    k = g_strdup_printf("omemo:%s", bare);
+    v = store_get_str(k);
+    on = v && *v ? !strcmp(v, "on") : core_omemo_supported(bare);
+    g_free(v);
+    g_free(k);
+    return on;
+}
+
 void chat_close(const char *bare)
 {
     Conv *c = W.convs ? g_hash_table_lookup(W.convs, bare) : NULL;
@@ -2196,6 +2212,8 @@ static Conv *get_conv(const char *bare, gboolean create)
 void chat_open(const char *bare, gboolean focus)
 {
     Conv *c = get_conv(bare, TRUE);
+    if (focus)
+        buddy_unclose(bare);
     int n = gtk_notebook_page_num(GTK_NOTEBOOK(W.nb), c->page);
     if (focus || gtk_notebook_get_n_pages(GTK_NOTEBOOK(W.nb)) == 1)
         gtk_notebook_set_current_page(GTK_NOTEBOOK(W.nb), n);

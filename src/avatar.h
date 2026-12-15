@@ -34,6 +34,7 @@ gboolean avatar_has_image(const char *key);
 
 /* íconos de las pestañas de la barra lateral */
 typedef enum { SIDE_PERSON, SIDE_PEOPLE, SIDE_OFFLINE } SideIcon;
+GdkPixbuf *avatar_close_icon(int size);
 GdkPixbuf *avatar_side_icon(SideIcon kind, int size);
 
 /* tono pastel suave y estable para los globos de una persona */

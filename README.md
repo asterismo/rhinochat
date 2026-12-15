@@ -106,6 +106,12 @@ igual.
   nuevo queda sin decidir hasta que lo revises.
 - Los mensajes cifrados llevan un candadito al lado de la hora (rojo si
   vienen de un dispositivo sin confianza o no se pudieron leer).
+- RhinoChat se mantiene en tu propia lista de dispositivos: la revisa al
+  conectarse, cada 30 minutos y cada vez que llega un mensaje "no cifrado
+  para este dispositivo" (en ese caso republica también su bundle). Si
+  otro cliente la pisó sin incluirlo, se vuelve a agregar. Un error
+  pasajero del servidor al leerla ya no se toma como "lista vacía" (antes
+  podía dejar afuera a tus otros dispositivos).
 - **Archivos cifrados**: en una conversación cifrada, las imágenes, audios
   y archivos se cifran antes de subirlos (AES-256-GCM) y la clave va dentro
   del mensaje OMEMO (enlaces `aesgcm://`, compatibles con Conversations).
@@ -167,6 +173,15 @@ igual.
   mensajes, más fuerte, así se distingue de un vistazo lo movido de lo
   tranquilo, y el color se va apagando solo. Los colores se eligen, o se
   apagan, en **Preferencias → Apariencia → Barra lateral**.
+- Cada conversación tiene una **cruz** a la derecha para sacarla de
+  Recientes (no borra el historial). Abajo aparece "Se cerró … ·
+  Deshacer" durante unos segundos, por si fue sin querer. Una conversación
+  privada vuelve sola con el próximo mensaje; un grupo, que puede tener
+  mucho movimiento, recién cuando lo abrís de nuevo (desde Grupos o la
+  búsqueda). Si la conversación iba cifrada, al cerrarla se vuelven a
+  pedir las listas de dispositivos OMEMO (la del contacto y la tuya) y los
+  bundles nuevos, así lo próximo que mandes se cifra para los
+  dispositivos que haya en ese momento.
 
 **Una sola ventana**
 - Si RhinoChat ya está abierto (aunque esté escondido en la bandeja),

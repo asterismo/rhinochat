@@ -113,6 +113,13 @@ void core_omemo_refresh(const char *jid)
     core_account_leave(prev);
 }
 
+void core_omemo_flush(const char *jid)
+{
+    int a = core_account_for(jid), prev = core_account_enter(a);
+    ci_omemo_flush(jid);
+    core_account_leave(prev);
+}
+
 void core_omemo_build_sessions(const char *jid)
 {
     int a = core_account_for(jid), prev = core_account_enter(a);
