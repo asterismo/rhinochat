@@ -301,6 +301,20 @@ void notify_clear(const char *jid)
     g_hash_table_remove(N.notes, jid);
 }
 
+void notify_clear_all(void)
+{
+    GList *keys, *l;
+    if (!N.notes)
+        return;
+    keys = g_hash_table_get_keys(N.notes);
+    for (l = keys; l; l = l->next) {
+        char *j = g_strdup(l->data);
+        notify_clear(j);
+        g_free(j);
+    }
+    g_list_free(keys);
+}
+
 /* ¿el texto nombra a nick? (para avisar en los grupos sólo si te nombran) */
 gboolean notify_mentions(const char *body, const char *nick)
 {

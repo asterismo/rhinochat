@@ -83,6 +83,8 @@ static struct {
     GtkWidget *ctree;
     GtkListStore *cstore;
     GHashTable *unread;     /* bare -> no leídos (también desconocidos) */
+    GHashTable *mentions;   /* sala -> veces que te nombraron sin leer */
+    GHashTable *acked;      /* bare -> no leídos ya "vistos" en la bandeja */
     guint recent_idle;
     GtkTreeViewColumn *close_col;
     GtkWidget *undo_bar, *undo_label;
@@ -742,14 +744,7 @@ static void update_tab_labels(void)
     m = ng ? g_strdup_printf("<b>%d</b>", ng) : g_strdup("");
     gtk_label_set_markup(GTK_LABEL(B.tab_groups), m);
     g_free(m);
-    {
-        /* la bandeja muestra el total de mensajes sin leer */
-        int total = 0;
-        g_hash_table_iter_init(&it, B.unread);
-        while (g_hash_table_iter_next(&it, &k, &v))
-            total += GPOINTER_TO_INT(v);
-        tray_set_unread(total);
-    }
+    tray_set_unread(buddy_alert_count());
     {
         int nr = g_hash_table_size(B.unread);
         m = nr ? g_strdup_printf(_("<b>Recent (%d)</b>"), nr)
@@ -757,6 +752,54 @@ static void update_tab_labels(void)
         gtk_label_set_markup(GTK_LABEL(B.tab_recent), m);
         g_free(m);
     }
+}
+
+/* el globito de la bandeja: los mensajes privados sin leer y, en los
+   grupos, sólo las veces que te nombraron (o todo, si se pidió avisar de
+   todo en los grupos). No cuenta lo silenciado ni lo ya despejado con
+   "Limpiar avisos" */
+int buddy_alert_count(void)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    int total = 0;
+    g_hash_table_iter_init(&it, B.unread);
+    while (g_hash_table_iter_next(&it, &k, &v)) {
+        int n;
+        if (groups_has(k) || notify_muted(k))
+            continue;
+        n = GPOINTER_TO_INT(v) -
+            GPOINTER_TO_INT(g_hash_table_lookup(B.acked, k));
+        total += MAX(n, 0);
+    }
+    g_hash_table_iter_init(&it, B.mentions);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        if (!notify_muted(k))
+            total += GPOINTER_TO_INT(v);
+    return total;
+}
+
+/* un mensaje de grupo que merece aviso (te nombran) */
+void buddy_room_alert(const char *room)
+{
+    int n = GPOINTER_TO_INT(g_hash_table_lookup(B.mentions, room)) + 1;
+    g_hash_table_replace(B.mentions, g_strdup(room), GINT_TO_POINTER(n));
+    update_tab_labels();
+}
+
+/* "Limpiar avisos": pone la bandeja en cero y cierra los avisos de
+   escritorio, pero no marca nada como leído (no se manda ningún "visto"
+   y las conversaciones siguen en negrita) */
+void buddy_clear_alerts(void)
+{
+    GHashTableIter it;
+    gpointer k, v;
+    g_hash_table_remove_all(B.mentions);
+    g_hash_table_iter_init(&it, B.unread);
+    while (g_hash_table_iter_next(&it, &k, &v))
+        g_hash_table_replace(B.acked, g_strdup(k), v);
+    notify_clear_all();
+    update_tab_labels();
 }
 
 int buddy_get_unread(const char *bare)
@@ -772,6 +815,8 @@ void buddy_set_unread(const char *bare, int n)
         g_hash_table_replace(B.unread, g_strdup(bare), GINT_TO_POINTER(n));
     else {
         g_hash_table_remove(B.unread, bare);
+        g_hash_table_remove(B.mentions, bare);
+        g_hash_table_remove(B.acked, bare);
         notify_clear(bare);   /* leído: el aviso ya no hace falta */
     }
     buddy_recent_changed();
@@ -1945,6 +1990,7 @@ static void m_search_all(GtkMenuItem *mi, gpointer ud)
 }
 
 static void m_blocked(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; dialog_blocked(); }
+static void m_clear_alerts(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; buddy_clear_alerts(); }
 
 static GtkWidget *build_menu(GtkAccelGroup *ag)
 {
@@ -1957,6 +2003,8 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
              G_CALLBACK(m_search), ag, GDK_f, GDK_CONTROL_MASK);
     add_item(menu, GTK_STOCK_FIND, _("Search in _All Chats…"),
              G_CALLBACK(m_search_all), ag, GDK_f, GDK_CONTROL_MASK | GDK_SHIFT_MASK);
+    add_item(menu, GTK_STOCK_CLEAR, _("C_lear Notifications"),
+             G_CALLBACK(m_clear_alerts), NULL, 0, 0);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     add_item(menu, GTK_STOCK_PREFERENCES, _("_Preferences…"),
              G_CALLBACK(m_prefs), ag, GDK_p, GDK_CONTROL_MASK);
@@ -2191,6 +2239,8 @@ GtkWidget *buddy_window_create(void)
     B.collapsed = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     B.rooms = g_hash_table_new_full(g_str_hash, g_str_equal, NULL, room_free);
     B.unread = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    B.mentions = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    B.acked = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     B.show_offline = store_get_int("show_offline", 0);
     g_timeout_add_seconds(300, activity_tick, NULL);
 

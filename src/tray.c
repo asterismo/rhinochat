@@ -97,6 +97,7 @@ static void on_activate(GtkStatusIcon *si, gpointer ud)
 
 static void m_show(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; tray_show_window(); }
 static void m_quit(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; app_quit(); }
+static void m_clear(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; buddy_clear_alerts(); }
 
 static void m_status(GtkMenuItem *mi, gpointer ud)
 {
@@ -138,6 +139,12 @@ static void on_popup(GtkStatusIcon *si, guint button, guint time, gpointer ud)
         }
     }
     g_signal_connect(mi, "activate", G_CALLBACK(m_show), NULL);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
+    mi = gtk_image_menu_item_new_with_mnemonic(_("C_lear Notifications"));
+    gtk_image_menu_item_set_image(GTK_IMAGE_MENU_ITEM(mi),
+        gtk_image_new_from_stock(GTK_STOCK_CLEAR, GTK_ICON_SIZE_MENU));
+    gtk_widget_set_sensitive(mi, buddy_alert_count() > 0);
+    g_signal_connect(mi, "activate", G_CALLBACK(m_clear), NULL);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), mi);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     for (i = 0; i < G_N_ELEMENTS(shows); i++) {

@@ -2570,8 +2570,10 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
     if (!own && *nick && !(c && is_watching(c)) &&
         ts > g_get_real_time() / G_USEC_PER_SEC - 120 &&
         (priv || store_get_int("notify_groups_all", 0) ||
-         notify_mentions(body, core_muc_nick(room))))
+         notify_mentions(body, core_muc_nick(room)))) {
+        buddy_room_alert(room);
         notify_message(room, groups_name(room), nick, body, TRUE);
+    }
     if (!c) {
         /* sin pestaña abierta: queda en el historial y el grupo se marca
            en negrita en la lista, sin abrir pestañas solas */

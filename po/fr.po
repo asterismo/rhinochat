@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-15 11:18-0300\n"
+"POT-Creation-Date: 2026-12-15 13:17-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: French\n"
@@ -332,182 +332,186 @@ msgstr ""
 msgid "Encrypted with OMEMO, but it could not be read"
 msgstr "Chiffré avec OMEMO, mais illisible"
 
-#: src/ui_buddy.c:54 src/ui_buddy.c:1186 src/ui_buddy.c:2229
+#: src/ui_buddy.c:54 src/ui_buddy.c:1231 src/ui_buddy.c:2279
 msgid "Contacts"
 msgstr "Contacts"
 
-#: src/ui_buddy.c:249
+#: src/ui_buddy.c:251
 msgid "waiting for authorization"
 msgstr "en attente d'autorisation"
 
-#: src/ui_buddy.c:535
+#: src/ui_buddy.c:537
 msgid "you are not in"
 msgstr "vous n'y êtes pas"
 
-#: src/ui_buddy.c:544 src/ui_chat.c:245
+#: src/ui_buddy.c:546 src/ui_chat.c:245
 #, c-format
 msgid "%d participant"
 msgid_plural "%d participants"
 msgstr[0] "%d participant·e"
 msgstr[1] "%d participant·e·s"
 
-#: src/ui_buddy.c:755
+#: src/ui_buddy.c:750
 #, c-format
 msgid "<b>Recent (%d)</b>"
 msgstr "<b>Récents (%d)</b>"
 
-#: src/ui_buddy.c:756 src/ui_buddy.c:2224
+#: src/ui_buddy.c:751 src/ui_buddy.c:2274
 msgid "Recent"
 msgstr "Récents"
 
-#: src/ui_buddy.c:811
+#: src/ui_buddy.c:856
 msgid "yesterday"
 msgstr "hier"
 
-#: src/ui_buddy.c:908
+#: src/ui_buddy.c:953
 #, c-format
 msgid "You: %s"
 msgstr "Vous : %s"
 
-#: src/ui_buddy.c:1063
+#: src/ui_buddy.c:1108
 #, c-format
 msgid "Closed <b>%s</b>"
 msgstr "<b>%s</b> fermée"
 
-#: src/ui_buddy.c:1154 src/ui_buddy.c:2229
+#: src/ui_buddy.c:1199 src/ui_buddy.c:2279
 msgid "Groups"
 msgstr "Groupes"
 
-#: src/ui_buddy.c:1186
+#: src/ui_buddy.c:1231
 msgid "Online"
 msgstr "En ligne"
 
-#: src/ui_buddy.c:1361
+#: src/ui_buddy.c:1406
 #, c-format
 msgid "Remove %s from the contact list?"
 msgstr "Retirer %s de la liste de contacts ?"
 
-#: src/ui_buddy.c:1363
+#: src/ui_buddy.c:1408
 msgid "The presence subscription will also be cancelled both ways."
 msgstr "L'abonnement de présence sera aussi annulé dans les deux sens."
 
-#: src/ui_buddy.c:1446 src/ui_profile.c:263
+#: src/ui_buddy.c:1491 src/ui_profile.c:263
 msgid "_Send Message"
 msgstr "_Envoyer un message"
 
-#: src/ui_buddy.c:1447 src/ui_groupadmin.c:227
+#: src/ui_buddy.c:1492 src/ui_groupadmin.c:227
 msgid "Show _Information"
 msgstr "Voir les _informations"
 
-#: src/ui_buddy.c:1449 src/ui_groupadmin.c:413
+#: src/ui_buddy.c:1494 src/ui_groupadmin.c:413
 msgid "_Mute Notifications"
 msgstr "_Couper les notifications"
 
-#: src/ui_buddy.c:1456 src/ui_chat.c:2181 src/ui_dialogs.c:1014
+#: src/ui_buddy.c:1501 src/ui_chat.c:2181 src/ui_dialogs.c:1014
 msgid "_Unblock"
 msgstr "_Débloquer"
 
-#: src/ui_buddy.c:1458 src/ui_chat.c:2179 src/ui_dialogs.c:1048
+#: src/ui_buddy.c:1503 src/ui_chat.c:2179 src/ui_dialogs.c:1048
 msgid "_Block"
 msgstr "_Bloquer"
 
-#: src/ui_buddy.c:1460
+#: src/ui_buddy.c:1505
 msgid "_Remove Contact"
 msgstr "_Retirer le contact"
 
-#: src/ui_buddy.c:1462 src/ui_chat.c:2178 src/ui_profile.c:269
+#: src/ui_buddy.c:1507 src/ui_chat.c:2178 src/ui_profile.c:269
 msgid "_Add to Contacts"
 msgstr "_Ajouter aux contacts"
 
-#: src/ui_buddy.c:1660
+#: src/ui_buddy.c:1705
 msgid "Status Message"
 msgstr "Message d'état"
 
-#: src/ui_buddy.c:1668
+#: src/ui_buddy.c:1713
 msgid "What your contacts see next to your name:"
 msgstr "Ce que vos contacts voient à côté de votre nom :"
 
-#: src/ui_buddy.c:1810
+#: src/ui_buddy.c:1855
 msgid "Search contacts and groups"
 msgstr "Chercher contacts et groupes"
 
-#: src/ui_buddy.c:1831
+#: src/ui_buddy.c:1876
 msgid "<i>Connecting…</i>"
 msgstr "<i>Connexion…</i>"
 
-#: src/ui_buddy.c:1954
+#: src/ui_buddy.c:2000
 msgid "_Accounts…"
 msgstr "_Comptes…"
 
-#: src/ui_buddy.c:1956
+#: src/ui_buddy.c:2002
 msgid "_Search in This Chat…"
 msgstr "_Rechercher dans cette conversation…"
 
-#: src/ui_buddy.c:1958
+#: src/ui_buddy.c:2004
 msgid "Search in _All Chats…"
 msgstr "Rechercher dans _toutes les conversations…"
 
-#: src/ui_buddy.c:1961
+#: src/ui_buddy.c:2006 src/tray.c:143
+msgid "C_lear Notifications"
+msgstr "_Effacer les notifications"
+
+#: src/ui_buddy.c:2009
 msgid "_Preferences…"
 msgstr "_Préférences…"
 
-#: src/ui_buddy.c:1964
+#: src/ui_buddy.c:2012
 msgid "_Quit"
 msgstr "_Quitter"
 
-#: src/ui_buddy.c:1967
+#: src/ui_buddy.c:2015
 msgid "C_ontacts"
 msgstr "C_ontacts"
 
-#: src/ui_buddy.c:1968
+#: src/ui_buddy.c:2016
 msgid "_New Message…"
 msgstr "_Nouveau message…"
 
-#: src/ui_buddy.c:1970
+#: src/ui_buddy.c:2018
 msgid "_Add Contact…"
 msgstr "_Ajouter un contact…"
 
-#: src/ui_buddy.c:1973
+#: src/ui_buddy.c:2021
 msgid "Show _Offline Contacts"
 msgstr "Afficher les contacts _hors ligne"
 
-#: src/ui_buddy.c:1978
+#: src/ui_buddy.c:2026
 msgid "_Blocked Addresses…"
 msgstr "Adresses _bloquées…"
 
-#: src/ui_buddy.c:1981
+#: src/ui_buddy.c:2029
 msgid "_Groups"
 msgstr "_Groupes"
 
-#: src/ui_buddy.c:1982 src/ui_buddy.c:2097
+#: src/ui_buddy.c:2030 src/ui_buddy.c:2145
 msgid "_Join or Create a Group…"
 msgstr "_Rejoindre ou créer un groupe…"
 
-#: src/ui_buddy.c:1985
+#: src/ui_buddy.c:2033
 msgid "_Help"
 msgstr "Aid_e"
 
-#: src/ui_buddy.c:1986
+#: src/ui_buddy.c:2034
 msgid "_About"
 msgstr "À _propos"
 
-#: src/ui_buddy.c:2161
+#: src/ui_buddy.c:2209
 msgid "_Undo"
 msgstr "_Annuler"
 
-#: src/ui_buddy.c:2170
+#: src/ui_buddy.c:2218
 msgid "Dismiss"
 msgstr "Masquer"
 
-#: src/ui_buddy.c:2258
+#: src/ui_buddy.c:2308
 msgid "Show offline contacts"
 msgstr "Afficher les contacts hors ligne"
 
-#: src/ui_buddy.c:2288
+#: src/ui_buddy.c:2338
 msgid "Status Message…"
 msgstr "Message d'état…"
 
-#: src/ui_buddy.c:2308
+#: src/ui_buddy.c:2358
 msgid "Search contacts and groups (Enter opens the first one, Esc clears)"
 msgstr "Chercher contacts et groupes (Entrée ouvre le premier, Échap efface)"
 
@@ -846,12 +850,12 @@ msgstr "Vous avez rejoint le groupe"
 msgid "You left the group"
 msgstr "Vous avez quitté le groupe"
 
-#: src/ui_chat.c:2626
+#: src/ui_chat.c:2628
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr "%s a changé le sujet : %s"
 
-#: src/ui_chat.c:2627
+#: src/ui_chat.c:2629
 #, c-format
 msgid "Topic: %s"
 msgstr "Sujet : %s"
@@ -2152,7 +2156,7 @@ msgstr "_Rechercher :"
 msgid "Words to look for. Case and accents don't matter."
 msgstr "Mots à rechercher. Majuscules et accents sans importance."
 
-#: src/files.c:61
+#: src/files.c:106
 #, c-format
 msgid ""
 "The files already downloaded stay in %s; move them by hand if you want them "
@@ -2219,7 +2223,7 @@ msgid_plural "RhinoChat — %d unread messages"
 msgstr[0] "RhinoChat — %d message non lu"
 msgstr[1] "RhinoChat — %d messages non lus"
 
-#: src/tray.c:131
+#: src/tray.c:132
 msgid "_Show RhinoChat"
 msgstr "_Afficher RhinoChat"
 

@@ -196,9 +196,15 @@ igual.
 
 **Bandeja del sistema y avisos**
 - El rinoceronte queda en la bandeja del sistema (el área de notificación
-  del panel de XFCE), con un globito rojo y la cantidad de mensajes sin
-  leer. Un clic muestra u oculta la ventana; el clic derecho permite
-  cambiar el estado o salir.
+  del panel de XFCE), con un globito rojo que cuenta los mensajes
+  privados sin leer y, en los grupos, sólo las veces que te nombran (o
+  todo, si activaste avisar de todo en los grupos); lo silenciado no
+  cuenta. Un clic muestra u oculta la ventana; el clic derecho permite
+  cambiar el estado, **Limpiar avisos** o salir.
+- **Limpiar avisos** (también en el menú RhinoChat) pone el globito en
+  cero y cierra los avisos de escritorio, pero no marca nada como leído:
+  no se le manda a nadie el "visto" y las conversaciones siguen en
+  negrita con sus no leídos. Lo que llegue después vuelve a contar.
 - Cerrar la ventana deja a RhinoChat en la bandeja, todavía conectado.
   Para salir: **Salir** en el menú de la bandeja o en el menú RhinoChat
   (Ctrl+Q). Si el panel no tiene área de notificación, cerrar la ventana
