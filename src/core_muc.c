@@ -69,7 +69,10 @@ static void send_join(MucRoom *r)
         /* lo que pasó desde el último mensaje que tenemos (la sala manda
            lo que guarda; lo repetido se descarta por stanza-id) */
         gint64 last = C.cb.room_since ? C.cb.room_since(r->room) : 0;
-        if (last > 0) {
+        if (last > 0 && C.cb.room_mam_get && C.cb.room_mam_get(r->room)) {
+            /* lo que falta viene del archivo de la sala, en orden */
+            xmpp_stanza_set_attribute(h, "maxstanzas", "0");
+        } else if (last > 0) {
             GDateTime *dt = g_date_time_new_from_unix_utc(last - 60);
             char *since = g_date_time_format(dt, "%Y-%m-%dT%H:%M:%SZ");
             xmpp_stanza_set_attribute(h, "since", since);
@@ -642,6 +645,8 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
         r->pending = FALSE;
         if (has_status(x, "201"))
             configure_instant(r);
+        else
+            mam_room_sync(r->room);   /* lo que faltó, del archivo de la sala */
         /* miembros, aunque no estén conectados: a ellos también se les
            cifra con OMEMO (si el grupo deja ver la lista) */
         g_hash_table_remove_all(r->members);
@@ -655,6 +660,25 @@ gboolean muc_handle_presence(xmpp_stanza_t *st)
 
 /* ------------------------------------------------------------------ */
 /* mensajes de la sala                                                 */
+
+/* mientras se entrega un mensaje traído del archivo de la sala: el
+   <forwarded> (tiene la fecha) y el id del archivo (= stanza-id) */
+static xmpp_stanza_t *arch_wrapper;
+static const char *arch_sid;
+
+void muc_deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                          const char *archive_id)
+{
+    const char *type = xmpp_stanza_get_type(msg);
+    /* del archivo sólo interesan los mensajes de la sala, no privados */
+    if (!type || strcmp(type, "groupchat"))
+        return;
+    arch_wrapper = wrapper;
+    arch_sid = archive_id;
+    muc_handle_message(msg);
+    arch_wrapper = NULL;
+    arch_sid = NULL;
+}
 
 gboolean muc_handle_message(xmpp_stanza_t *st)
 {
@@ -689,6 +713,27 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
                 xmpp_free(C.ctx, t);
             if (C.cb.muc_subject)
                 C.cb.muc_subject(r->room, nick, r->subject);
+            return TRUE;
+        }
+        /* id estable asignado por la sala si existe (XEP-0359) */
+        id = xmpp_stanza_get_id(st);
+        for (c = xmpp_stanza_get_children(st); c; c = xmpp_stanza_get_next(c)) {
+            const char *n = xmpp_stanza_get_name(c);
+            if (n && !strcmp(n, "stanza-id") &&
+                !g_strcmp0(xmpp_stanza_get_ns(c), NS_SID) &&
+                !g_strcmp0(xmpp_stanza_get_attribute(c, "by"), r->room)) {
+                id = xmpp_stanza_get_attribute(c, "id");
+                break;
+            }
+        }
+        if (!c && arch_sid)
+            id = arch_sid;
+        /* del archivo y ya guardado: ni se descifra (OMEMO no deja hacerlo
+           dos veces) */
+        if (arch_wrapper && C.cb.seen && body &&
+            ((id && C.cb.seen(r->room, id, FALSE)) ||
+             (xmpp_stanza_get_id(st) && C.cb.seen(r->room, xmpp_stanza_get_id(st), FALSE)))) {
+            xmpp_free(C.ctx, body);
             return TRUE;
         }
         {
@@ -728,19 +773,8 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         }
         if (!body)
             return TRUE;
-        /* id estable asignado por la sala si existe (XEP-0359) */
-        id = xmpp_stanza_get_id(st);
-        for (c = xmpp_stanza_get_children(st); c; c = xmpp_stanza_get_next(c)) {
-            const char *n = xmpp_stanza_get_name(c);
-            if (n && !strcmp(n, "stanza-id") &&
-                !g_strcmp0(xmpp_stanza_get_ns(c), NS_SID) &&
-                !g_strcmp0(xmpp_stanza_get_attribute(c, "by"), r->room)) {
-                id = xmpp_stanza_get_attribute(c, "id");
-                break;
-            }
-        }
         if (C.cb.muc_message)
-            C.cb.muc_message(r->room, nick, body, stanza_time(st, NULL), id,
+            C.cb.muc_message(r->room, nick, body, stanza_time(st, arch_wrapper), id,
                              xmpp_stanza_get_id(st), replace_id_of(st),
                              r->nick && !strcmp(nick, r->nick), FALSE, enc);
         xmpp_free(C.ctx, body);

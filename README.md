@@ -270,10 +270,29 @@ igual.
   mensajes desde el último que tiene guardado (la primera vez, los de los
   últimos 30 días), incluidos los que mandaste desde el celular. Los
   descifra si vienen con OMEMO, los guarda en orden y marca los no leídos.
-- En los grupos pide lo que falta desde el último mensaje guardado.
+- En los grupos pide lo que falta desde el último mensaje guardado al
+  **archivo de la sala** (MAM de la sala), en orden y de a páginas: el
+  historial que manda la sala al entrar suele ser corto (20 mensajes en
+  Prosody) y antes se perdía el resto. Si la sala no tiene archivo, usa
+  ese historial como antes.
+- **Mensajes anteriores:** al subir hasta arriba de una conversación se
+  cargan 100 más de lo guardado y, cuando no hay más guardados, se le
+  piden al archivo del servidor (tu archivo en los chats, el de la sala en
+  los grupos), sin perder de vista lo que estabas leyendo. Lo cifrado con
+  OMEMO de antes de que existiera este dispositivo no se puede leer y no
+  se agrega.
+- Las copias (XEP-0280) traen a RhinoChat lo que mandás y recibís en otro
+  dispositivo mientras está conectado.
 - Usa Stream Management: si la conexión se corta un momento, intenta
   retomar la sesión sin perder mensajes; si el servidor no lo permite,
   arma una nueva y el archivo completa lo que faltó.
+
+**Completar apodos en los grupos**
+- Escribí una o más letras y apretá **Tab**: se completa con el apodo de
+  alguien de la sala (sin importar mayúsculas ni tildes). Tab otra vez
+  pasa al siguiente que coincida, Mayús+Tab al anterior. Al principio del
+  mensaje agrega ": " (como en IRC); en el medio, un espacio. También
+  anda después de "@".
 
 **Correcciones y avisos de lectura**
 - **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo

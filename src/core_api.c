@@ -113,6 +113,14 @@ void core_omemo_refresh(const char *jid)
     core_account_leave(prev);
 }
 
+gboolean core_mam_older(const char *peer, gboolean room, gint64 before)
+{
+    int a = core_account_for(peer), prev = core_account_enter(a);
+    gboolean r = ci_mam_older(peer, room, before);
+    core_account_leave(prev);
+    return r;
+}
+
 void core_omemo_flush(const char *jid)
 {
     int a = core_account_for(jid), prev = core_account_enter(a);

@@ -157,6 +157,11 @@ void mam_on_connected(void);
 void mam_on_disconnected(void);
 gboolean mam_handle_message(xmpp_stanza_t *st);
 gboolean mam_active(void);
+int mam_delivery(void);
+void mam_room_sync(const char *room);          /* al entrar a una sala */
+/* core_muc.c: entrega un mensaje de sala traído del archivo */
+void muc_deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                          const char *archive_id);
 void deliver_archived(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper, gboolean outgoing,
                       const char *archive_id);
 void pep_on_connected(void);

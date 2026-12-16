@@ -53,6 +53,13 @@ struct _MsgView {
     gboolean asleep;         /* vista liberada: no se agrega nada */
     GtkWidget *mark;         /* fila del resultado de la búsqueda */
     guint mark_idle;
+    /* mensajes anteriores: al llegar arriba se avisa; al recargar se
+       conserva lo que se veía (distancia al final) */
+    MsgTopFn top_fn;
+    gpointer top_ud;
+    guint top_idle;
+    double keep_bottom;      /* < 0: no */
+    guint keep_id;
 };
 
 /* ------------------------------------------------------------------ */
@@ -283,13 +290,32 @@ static void on_vp_size(GtkWidget *w, GtkAllocation *a, MsgView *mv)
 
 static void on_adj_changed(GtkAdjustment *a, MsgView *mv)
 {
+    if (mv->keep_bottom >= 0) {
+        double v = gtk_adjustment_get_upper(a) - mv->keep_bottom;
+        gtk_adjustment_set_value(a, MAX(v, gtk_adjustment_get_lower(a)));
+        return;
+    }
     if (mv->stick)
         gtk_adjustment_set_value(a, gtk_adjustment_get_upper(a) -
                                     gtk_adjustment_get_page_size(a));
 }
 
+static gboolean top_idle(gpointer ud)
+{
+    MsgView *mv = ud;
+    mv->top_idle = 0;
+    if (mv->top_fn)
+        mv->top_fn(mv, mv->top_ud);
+    return FALSE;
+}
+
 static void on_adj_value(GtkAdjustment *a, MsgView *mv)
 {
+    /* llegó arriba de todo (y hay algo para desplazar) */
+    if (mv->top_fn && !mv->top_idle && mv->keep_bottom < 0 && !mv->asleep &&
+        gtk_adjustment_get_value(a) <= gtk_adjustment_get_lower(a) + 1 &&
+        gtk_adjustment_get_upper(a) > gtk_adjustment_get_page_size(a) + 8)
+        mv->top_idle = g_idle_add(top_idle, mv);
     mv->stick = gtk_adjustment_get_value(a) + gtk_adjustment_get_page_size(a)
                 >= gtk_adjustment_get_upper(a) - 24;
     /* Repintamos todo al desplazarse: con la copia de píxeles que hace
@@ -1000,6 +1026,7 @@ void msgview_apply_style(MsgView *mv)
     mv->show_avatars = store_get_int("show_avatars", 1);
     mv->pastel = store_get_int("pastel", 1);
     mv->max_rows = CLAMP(store_get_int("msg_rows", DEFAULT_ROWS), 50, 2000);
+    mv->keep_bottom = -1;
     parse_color(mv->bg_mode == 0 ? NULL : col, MSGVIEW_DEFAULT_BG,
                 &mv->bg_r, &mv->bg_g, &mv->bg_b);
     parse_color(out, MSGVIEW_DEFAULT_OUT, &mv->out_r, &mv->out_g, &mv->out_b);
@@ -1033,6 +1060,10 @@ static void mv_free(gpointer p)
     MsgView *mv = p;
     if (mv->mark_idle)
         g_source_remove(mv->mark_idle);
+    if (mv->top_idle)
+        g_source_remove(mv->top_idle);
+    if (mv->keep_id)
+        g_source_remove(mv->keep_id);
     if (mv->mark)
         g_object_remove_weak_pointer(G_OBJECT(mv->mark), (gpointer *)&mv->mark);
     g_free(mv->hl);
@@ -1090,6 +1121,41 @@ MsgView *msgview_new(void)
 }
 
 GtkWidget *msgview_widget(MsgView *mv) { return mv->sw; }
+
+void msgview_set_top_cb(MsgView *mv, MsgTopFn fn, gpointer ud)
+{
+    mv->top_fn = fn;
+    mv->top_ud = ud;
+}
+
+static gboolean keep_done(gpointer ud)
+{
+    MsgView *mv = ud;
+    GtkAdjustment *a = gtk_viewport_get_vadjustment(GTK_VIEWPORT(mv->vp));
+    mv->keep_id = 0;
+    mv->keep_bottom = -1;
+    mv->stick = gtk_adjustment_get_value(a) + gtk_adjustment_get_page_size(a)
+                >= gtk_adjustment_get_upper(a) - 24;
+    return FALSE;
+}
+
+/* antes de recargar con más mensajes arriba: se queda mirando lo mismo */
+void msgview_keep_position(MsgView *mv)
+{
+    GtkAdjustment *a = gtk_viewport_get_vadjustment(GTK_VIEWPORT(mv->vp));
+    mv->keep_bottom = gtk_adjustment_get_upper(a) - gtk_adjustment_get_value(a);
+    mv->stick = FALSE;
+    if (mv->keep_id)
+        g_source_remove(mv->keep_id);
+    /* las imágenes cambian de alto al cargarse: se sostiene un rato */
+    mv->keep_id = g_timeout_add(1500, keep_done, mv);
+}
+
+void msgview_set_max_rows(MsgView *mv, int n)
+{
+    int pref = CLAMP(store_get_int("msg_rows", DEFAULT_ROWS), 50, 2000);
+    mv->max_rows = MAX(pref, n);
+}
 
 void msgview_set_group(MsgView *mv, gboolean group)
 {

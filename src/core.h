@@ -69,6 +69,9 @@ typedef struct {
     gboolean archived;       /* vino del archivo del servidor (MAM) */
 } CoreMsg;
 
+/* de dónde viene el mensaje que se está entregando (core_mam_delivery) */
+enum { CORE_ARCH_LIVE = 0, CORE_ARCH_OLDER = 1, CORE_ARCH_ROOM = 2 };
+
 typedef struct {
     void (*state_changed)(CoreState st, const char *error);
     /* item del roster agregado o modificado */
@@ -89,6 +92,14 @@ typedef struct {
     void (*blocklist_changed)(void);
     /* último mensaje guardado de una sala (para pedir lo que falta) */
     gint64 (*room_since)(const char *room);
+    /* terminó de traer del archivo: kind CORE_ARCH_OLDER (mensajes
+       anteriores pedidos para una conversación) o CORE_ARCH_ROOM (lo que
+       faltaba de una sala al entrar); count = mensajes recibidos */
+    void (*archive_done)(const char *peer, int kind, int count);
+    /* la sala tiene archivo (MAM): se recuerda para, al entrar, pedir
+       todo al archivo (en orden) y no el historial corto de la entrada */
+    gboolean (*room_mam_get)(const char *room);
+    void (*room_mam_set)(const char *room, gboolean has);
     /* XEP-0424: el autor borró para todos el mensaje target_id (en 1 a 1
        el id del mensaje; en grupos el stanza-id de la sala). nick: en
        grupos, quién lo pide; own: lo borramos nosotros (otro dispositivo
@@ -213,7 +224,12 @@ void core_omemo_send(const char *to, const char **jids, const char *body,
 gboolean core_omemo_ready(void);
 gboolean core_omemo_supported(const char *jid);   /* pide la lista si hace falta */
 void core_omemo_refresh(const char *jid);
-void core_omemo_flush(const char *jid);    /* al cerrar la conversación */
+void core_omemo_flush(const char *jid);
+/* pide al archivo del servidor (MAM) hasta 100 mensajes anteriores a
+   before (unix) de esa conversación o sala; FALSE si no se pudo pedir */
+gboolean core_mam_older(const char *peer, gboolean room, gint64 before);
+/* durante un callback de mensaje: CORE_ARCH_* */
+int core_mam_delivery(void);    /* al cerrar la conversación */
 void core_omemo_build_sessions(const char *jid);
 /* JIDs reales de los participantes (grupos no anónimos); NULL si alguno
    no se conoce. Terminado en NULL, g_strfreev. */

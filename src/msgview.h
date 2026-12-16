@@ -40,6 +40,11 @@ typedef enum { MSG_INFO, MSG_ERROR } MsgInfoKind;
 typedef void (*MsgAvatarFn)(const char *key, gpointer ud);
 
 MsgView *msgview_new(void);
+/* el usuario llegó arriba de todo: para pedir mensajes anteriores */
+typedef void (*MsgTopFn)(MsgView *mv, gpointer ud);
+void msgview_set_top_cb(MsgView *mv, MsgTopFn fn, gpointer ud);
+void msgview_keep_position(MsgView *mv);   /* antes de recargar */
+void msgview_set_max_rows(MsgView *mv, int n);
 GtkWidget *msgview_widget(MsgView *mv);  /* se destruye con el widget */
 void msgview_set_group(MsgView *mv, gboolean group); /* fondo más claro */
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud);

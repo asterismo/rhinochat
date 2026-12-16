@@ -52,6 +52,17 @@ typedef struct {
     GtkWidget *lock_img, *lock_btn;
     GtkWidget *who_bar, *who_label, *who_add, *who_block, *who_ignore,
               *who_unblock;       /* "no está en tus contactos" / bloqueado */
+    /* mensajes anteriores (al subir hasta arriba) */
+    int rows;                 /* cuántos del historial se muestran */
+    int loaded;               /* cuántos devolvió la última carga */
+    gboolean db_done;         /* ya se mostró todo lo guardado */
+    gboolean srv_done;        /* el servidor no tiene nada más viejo */
+    gboolean srv_loading;
+    /* completar apodos con Tab en grupos */
+    GPtrArray *tab_cands;     /* candidatos del Tab en curso */
+    int tab_i;
+    char *tab_done;           /* lo que dejó el último Tab (para seguir) */
+    int tab_start;            /* offset donde empieza la palabra */
 } Conv;
 
 static struct {
@@ -77,6 +88,9 @@ static void conv_free(gpointer p)
     g_free(c->last_out_body);
     g_free(c->edit_body);
     g_free(c->edit_id);
+    if (c->tab_cands)
+        g_ptr_array_free(c->tab_cands, TRUE);
+    g_free(c->tab_done);
     if (c->occ)
         g_object_unref(c->occ);
     g_free(c);
@@ -378,10 +392,50 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
 static void history_cb(const HistoryRow *r, gpointer ud)
 {
     Conv *c = ud;
+    c->loaded++;
     show_msg_full(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
                   r->msg_id, r->status, r->edited, r->encryption, r->retracted);
     if (r->outgoing && !r->retracted)
         remember_out(c, r->msg_id, r->body);
+}
+
+/* (re)carga la vista con los últimos c->rows mensajes guardados; keep:
+   quedarse mirando lo mismo (se agregaron mensajes arriba) */
+static void conv_reload(Conv *c, gboolean keep)
+{
+    if (keep)
+        msgview_keep_position(c->mv);
+    msgview_sleep(c->mv);
+    msgview_wake(c->mv);
+    if (!keep)
+        msgview_scroll_end(c->mv);
+    msgview_set_max_rows(c->mv, c->rows + 50);
+    c->loaded = 0;
+    history_load_last(app_account_for(c->bare), c->bare, c->rows, history_cb, c);
+    if (c->loaded < c->rows)
+        c->db_done = TRUE;
+}
+
+/* llegó arriba de todo: 100 más del historial y, cuando no hay más
+   guardados, se le piden al archivo del servidor */
+static void on_view_top(MsgView *mv, gpointer ud)
+{
+    Conv *c = ud;
+    gint64 oldest;
+    (void)mv;
+    if (!c->db_done) {
+        c->rows += 100;
+        conv_reload(c, TRUE);
+        return;
+    }
+    if (c->srv_done || c->srv_loading || core_state_for(c->bare) != CORE_CONNECTED)
+        return;
+    oldest = history_oldest_peer(app_account_for(c->bare), c->bare);
+    if (core_mam_older(c->bare, c->room, oldest)) {
+        c->srv_loading = TRUE;
+        gtk_widget_set_tooltip_text(msgview_widget(c->mv),
+                                    _("Loading older messages from the server…"));
+    }
 }
 
 /* ------------------------------------------------------------------ */
@@ -924,10 +978,135 @@ void chat_close(const char *bare)
     app_trim_memory();
 }
 
+/* ---- Tab: completar el apodo de alguien de la sala ---- */
+
+static void tab_reset(Conv *c)
+{
+    if (c->tab_cands)
+        g_ptr_array_free(c->tab_cands, TRUE);
+    c->tab_cands = NULL;
+    g_clear_pointer(&c->tab_done, g_free);
+}
+
+typedef struct { GPtrArray *out; char *prefix; const char *own; } TabCtx;
+
+static char *nick_fold(const char *s)
+{
+    char *n = g_utf8_normalize(s, -1, G_NORMALIZE_ALL), *f;
+    GString *g = g_string_new(NULL);
+    const char *p;
+    f = g_utf8_casefold(n ? n : s, -1);
+    /* sin tildes: "jose" completa "José" */
+    for (p = f; *p; p = g_utf8_next_char(p)) {
+        gunichar ch = g_utf8_get_char(p), d[4];
+        if (g_unichar_fully_decompose(ch, FALSE, d, 4) > 0)
+            ch = d[0];
+        g_string_append_unichar(g, ch);
+    }
+    g_free(n);
+    g_free(f);
+    return g_string_free(g, FALSE);
+}
+
+static void tab_occ(const char *nick, PresenceShow show, const char *role,
+                    const char *affil, const char *real_jid, gpointer ud)
+{
+    TabCtx *t = ud;
+    char *f;
+    (void)show; (void)role; (void)affil; (void)real_jid;
+    if (!nick || !*nick || !g_strcmp0(nick, t->own))
+        return;
+    f = nick_fold(nick);
+    if (g_str_has_prefix(f, t->prefix))
+        g_ptr_array_add(t->out, g_strdup(nick));
+    g_free(f);
+}
+
+static gint tab_cmp(gconstpointer a, gconstpointer b)
+{
+    return g_utf8_collate(*(char *const *)a, *(char *const *)b);
+}
+
+/* Tab: completa la palabra antes del cursor con un apodo de la sala; Tab
+   otra vez pasa al siguiente (Mayús+Tab, al anterior). Al principio del
+   mensaje agrega ": ", si no un espacio */
+static gboolean tab_complete(Conv *c, gboolean back)
+{
+    GtkTextBuffer *b = gtk_text_view_get_buffer(GTK_TEXT_VIEW(c->entry));
+    GtkTextIter cur, st;
+    char *before, *word, *ins;
+    const char *nick;
+    int n;
+    gtk_text_buffer_get_iter_at_mark(b, &cur, gtk_text_buffer_get_insert(b));
+    gtk_text_buffer_get_start_iter(b, &st);
+    before = gtk_text_buffer_get_text(b, &st, &cur, FALSE);
+    if (!(c->tab_cands && c->tab_done && g_str_has_suffix(before, c->tab_done) &&
+          (int)(strlen(before) - strlen(c->tab_done)) == c->tab_start)) {
+        /* Tab nuevo: buscar candidatos para la palabra actual */
+        const char *w = before + strlen(before);
+        TabCtx t;
+        char *pre;
+        while (w > before) {
+            const char *p = g_utf8_prev_char(w);
+            if (g_unichar_isspace(g_utf8_get_char(p)))
+                break;
+            w = p;
+        }
+        tab_reset(c);
+        c->tab_start = w - before;
+        pre = g_strdup(*w == '@' ? w + 1 : w);
+        if (!*pre && *w != '@') {      /* sin letras no se completa nada */
+            g_free(pre);
+            g_free(before);
+            return FALSE;
+        }
+        t.out = g_ptr_array_new_with_free_func(g_free);
+        t.prefix = nick_fold(pre);
+        t.own = core_muc_nick(c->bare);
+        g_free(pre);
+        core_muc_foreach(c->bare, tab_occ, &t);
+        g_free(t.prefix);
+        if (!t.out->len) {
+            g_ptr_array_free(t.out, TRUE);
+            g_free(before);
+            gdk_beep();
+            return TRUE;
+        }
+        g_ptr_array_sort(t.out, tab_cmp);
+        c->tab_cands = t.out;
+        c->tab_i = back ? (int)t.out->len - 1 : 0;
+    } else {
+        n = c->tab_cands->len;
+        c->tab_i = (c->tab_i + (back ? n - 1 : 1)) % n;
+    }
+    nick = g_ptr_array_index(c->tab_cands, c->tab_i);
+    word = g_strdup(before + c->tab_start);
+    ins = g_strdup_printf("%s%s%s", *word == '@' ? "@" : "", nick,
+                          c->tab_start == 0 ? ": " : " ");
+    g_free(word);
+    {
+        /* reemplazar desde el comienzo de la palabra hasta el cursor */
+        GtkTextIter a = st;
+        gtk_text_iter_set_offset(&a, g_utf8_strlen(before, c->tab_start));
+        gtk_text_buffer_delete(b, &a, &cur);
+        gtk_text_buffer_insert(b, &a, ins, -1);
+    }
+    g_free(c->tab_done);
+    c->tab_done = ins;
+    g_free(before);
+    return TRUE;
+}
+
 static gboolean on_entry_key(GtkWidget *w, GdkEventKey *ev, gpointer ud)
 {
     Conv *c = ud;
     (void)w;
+    if (c->room && (ev->keyval == GDK_Tab || ev->keyval == GDK_ISO_Left_Tab) &&
+        !(ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)))
+        return tab_complete(c, (ev->state & GDK_SHIFT_MASK) ||
+                               ev->keyval == GDK_ISO_Left_Tab);
+    if (ev->keyval != GDK_Shift_L && ev->keyval != GDK_Shift_R && c->tab_cands)
+        tab_reset(c);
     if ((ev->keyval == GDK_Return || ev->keyval == GDK_KP_Enter) &&
         !(ev->state & (GDK_SHIFT_MASK | GDK_CONTROL_MASK))) {
         send_current(c);
@@ -1113,7 +1292,7 @@ static void conv_wake(Conv *c)
     if (!msgview_asleep(c->mv))
         return;
     msgview_wake(c->mv);
-    history_load_last(app_account_for(c->bare), c->bare, 50, history_cb, c);
+    history_load_last(app_account_for(c->bare), c->bare, c->rows, history_cb, c);
     msgview_scroll_end(c->mv);
 }
 
@@ -2059,7 +2238,11 @@ static Conv *conv_new(const char *bare)
         c->joined_shown = core_muc_joined(bare);
     }
     c->last_seen = g_get_monotonic_time() / G_USEC_PER_SEC;
-    history_load_last(app_account_for(bare), bare, 50, history_cb, c);
+    c->rows = 50;
+    c->loaded = 0;
+    history_load_last(app_account_for(bare), bare, c->rows, history_cb, c);
+    c->db_done = c->loaded < c->rows;
+    msgview_set_top_cb(c->mv, on_view_top, c);
     omemo_initial(c);
     c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));
     g_hash_table_remove(W.closed_unread, bare);
@@ -2251,6 +2434,22 @@ gint64 chat_mam_since(void)
     return history_newest_chat(app_account_jid());
 }
 
+gboolean chat_room_mam_get(const char *room)
+{
+    char *k = g_strdup_printf("room_mam:%s", room);
+    gboolean r = store_get_int(k, 0) != 0;
+    g_free(k);
+    return r;
+}
+
+void chat_room_mam_set(const char *room, gboolean has)
+{
+    char *k = g_strdup_printf("room_mam:%s", room);
+    if ((store_get_int(k, 0) != 0) != has)
+        store_set_int(k, has);
+    g_free(k);
+}
+
 gint64 chat_room_since(const char *room)
 {
     return history_newest_peer(app_account_jid(), room);
@@ -2297,16 +2496,38 @@ void chat_mam_done(gboolean ok, int count)
         g_hash_table_iter_init(&it, mam_reload);
         while (g_hash_table_iter_next(&it, &k, &v)) {
             Conv *c = get_conv(k, FALSE);
-            if (c && !c->room) {
-                msgview_sleep(c->mv);
-                msgview_wake(c->mv);
-                history_load_last(app_account_for(c->bare), c->bare, 50, history_cb, c);
-                msgview_scroll_end(c->mv);
-            }
+            if (c && !c->room)
+                conv_reload(c, FALSE);
         }
         g_hash_table_remove_all(mam_reload);
     }
     buddy_recent_changed();
+}
+
+/* terminó una consulta aparte al archivo (anteriores o puesta al día de
+   una sala): se recarga la conversación en orden */
+void chat_archive_done(const char *peer, int kind, int count)
+{
+    Conv *c = get_conv(peer, FALSE);
+    if (kind == CORE_ARCH_OLDER) {
+        if (!c)
+            return;
+        c->srv_loading = FALSE;
+        gtk_widget_set_tooltip_text(msgview_widget(c->mv), NULL);
+        if (count == 0) {
+            c->srv_done = TRUE;
+            return;
+        }
+        c->rows += count;
+        c->db_done = FALSE;
+        conv_reload(c, TRUE);
+        return;
+    }
+    if (count > 0) {
+        if (c)
+            conv_reload(c, FALSE);
+        buddy_recent_changed();
+    }
 }
 
 void chat_incoming(const CoreMsg *m)
@@ -2318,6 +2539,14 @@ void chat_incoming(const CoreMsg *m)
     if (!m->archived || core_account_lookup(m->peer) < 0)
         core_account_bind(m->peer, core_account_current());
 
+    if (m->archived && core_mam_delivery() == CORE_ARCH_OLDER) {
+        /* anteriores pedidos al subir: sólo al historial (lo cifrado que
+           no se puede leer, de antes de este dispositivo, no se guarda) */
+        if (!m->replace_id && m->encryption != CORE_ENC_FAILED)
+            history_add_enc(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
+                            m->id, m->encryption);
+        return;
+    }
     if (m->archived && !m->replace_id) {
         /* del archivo: al historial, sin abrir pestañas ni avisar */
         if (!history_add_enc(acc, m->peer, NULL, m->outgoing, m->ts, m->body, m->id,
@@ -2560,6 +2789,28 @@ void chat_muc_message(const char *room, const char *nick, const char *body,
             buddy_recent_changed();
         if (in_db || in_view)
             return;
+    }
+    {
+        /* traído del archivo de la sala: al historial; la vista se
+           recarga en orden al terminar (chat_archive_done) */
+        int d = core_mam_delivery();
+        if (d != CORE_ARCH_LIVE) {
+            if (!*nick || (d == CORE_ARCH_OLDER && enc == CORE_ENC_FAILED))
+                return;
+            if (!history_add_enc(acc, room, nick, own, ts, body, id, msg_id, enc))
+                return;
+            if (d == CORE_ARCH_ROOM && !own && !priv) {
+                if (c)
+                    count_unread(c);
+                else {
+                    int n = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, room)) + 1;
+                    g_hash_table_replace(W.closed_unread, g_strdup(room),
+                                         GINT_TO_POINTER(n));
+                    buddy_set_unread(room, n);
+                }
+            }
+            return;
+        }
     }
     if (!history_add_enc(acc, room, *nick ? nick : NULL, own, ts, body, id,
                          msg_id, enc))

@@ -559,6 +559,9 @@ int main(int argc, char **argv)
     cb.mam_since = chat_mam_since;
     cb.seen = chat_seen;
     cb.mam_done = chat_mam_done;
+    cb.archive_done = chat_archive_done;
+    cb.room_mam_get = chat_room_mam_get;
+    cb.room_mam_set = chat_room_mam_set;
     cb.blocklist_changed = buddy_blocklist_changed;
     cb.room_since = chat_room_since;
     cb.receipt = chat_receipt;
