@@ -15,6 +15,8 @@ gboolean ci_auth_failed(void);
 const char *ci_own_bare(void);
 void ci_set_presence(PresenceShow show, const char *status);
 gboolean ci_send_retract(const char *to_bare, gboolean groupchat, const char *target_id);
+gboolean ci_send_reactions(const char *to_bare, gboolean groupchat,
+                           const char *target_id, const char *emojis);
 gboolean ci_block(const char *jid);
 gboolean ci_unblock(const char *jid);
 gboolean ci_is_blocked(const char *jid);

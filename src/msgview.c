@@ -695,6 +695,42 @@ gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
     return TRUE;
 }
 
+/* reacciones (XEP-0444) bajo el texto del globo; text NULL las quita */
+gboolean msgview_set_reactions(MsgView *mv, const char *ref, const char *text,
+                               const char *tooltip)
+{
+    GtkWidget *al = ref ? g_hash_table_lookup(mv->refs, ref) : NULL;
+    GtkWidget *vb, *rl;
+    if (!al || !(vb = g_object_get_data(G_OBJECT(al), "vb")))
+        return FALSE;
+    rl = g_object_get_data(G_OBJECT(al), "react");
+    if (!text || !*text) {
+        if (rl)
+            gtk_widget_hide(rl);
+        return TRUE;
+    }
+    if (!rl) {
+        rl = gtk_label_new(NULL);
+        gtk_misc_set_alignment(GTK_MISC(rl),
+            GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out")) ? 1.0 : 0.0, 0.5);
+        gtk_box_pack_start(GTK_BOX(vb), rl, FALSE, FALSE, 0);
+        g_object_set_data(G_OBJECT(al), "react", rl);
+    }
+    {
+        char *esc = g_markup_escape_text(text, -1);
+        char *em = emoji_markup(esc);
+        char *mk = g_strdup(em);
+        gtk_label_set_markup(GTK_LABEL(rl), mk);
+        g_free(mk);
+        g_free(em);
+        g_free(esc);
+    }
+    gtk_widget_set_tooltip_text(rl, tooltip);
+    gtk_widget_show(rl);
+    gtk_widget_queue_resize(mv->vp);
+    return TRUE;
+}
+
 static void set_row_status(GtkWidget *al, int status)
 {
     if (GPOINTER_TO_INT(g_object_get_data(G_OBJECT(al), "out")) &&

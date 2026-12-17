@@ -138,7 +138,16 @@ gboolean store_init(char **error)
         "  url TEXT PRIMARY KEY,"
         "  peer TEXT NOT NULL,"
         "  ts INTEGER NOT NULL,"
-        "  rel TEXT NOT NULL UNIQUE);";
+        "  rel TEXT NOT NULL UNIQUE);"
+        /* reacciones (XEP-0444): el último conjunto de cada remitente */
+        "CREATE TABLE IF NOT EXISTS reactions ("
+        "  account TEXT NOT NULL,"
+        "  peer TEXT NOT NULL,"
+        "  target TEXT NOT NULL,"
+        "  sender TEXT NOT NULL,"
+        "  emojis TEXT NOT NULL,"
+        "  ts INTEGER NOT NULL,"
+        "  PRIMARY KEY(account, peer, target, sender));";
     char *msg = NULL;
 
     migrate_from_corvus();
@@ -917,6 +926,151 @@ char *history_retract(const char *account, const char *peer, const char *sender,
     sqlite3_step(st);
     sqlite3_finalize(st);
     return msg_id ? msg_id : g_strdup("");
+}
+
+/* el mensaje al que apunta una reacción (por su id o el de la sala):
+   devuelve su msg_id, si es propio y quién lo mandó (en grupos) */
+char *history_find_target(const char *account, const char *peer, const char *target,
+                          gboolean *outgoing, char **sender)
+{
+    sqlite3_stmt *st;
+    char *r = NULL;
+    if (sender)
+        *sender = NULL;
+    if (!db || !account || !peer || !target)
+        return NULL;
+    sqlite3_prepare_v2(db, "SELECT msg_id, outgoing, sender FROM messages WHERE"
+                       " account=? AND peer=? AND (msg_id=?3 OR stanza_id=?3)"
+                       " ORDER BY id DESC LIMIT 1", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, target, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0)) {
+        r = g_strdup((const char *)sqlite3_column_text(st, 0));
+        if (outgoing)
+            *outgoing = sqlite3_column_int(st, 1) != 0;
+        if (sender && sqlite3_column_text(st, 2))
+            *sender = g_strdup((const char *)sqlite3_column_text(st, 2));
+    }
+    sqlite3_finalize(st);
+    return r;
+}
+
+/* emojis: separados por "\n"; vacío = quitó sus reacciones */
+void reaction_set(const char *account, const char *peer, const char *target,
+                  const char *sender, const char *emojis, gint64 ts)
+{
+    sqlite3_stmt *st;
+    if (!db || !account || !peer || !target || !sender)
+        return;
+    if (!emojis || !*emojis) {
+        sqlite3_prepare_v2(db, "DELETE FROM reactions WHERE account=? AND peer=?"
+                           " AND target=? AND sender=?", -1, &st, NULL);
+    } else {
+        sqlite3_prepare_v2(db, "INSERT INTO reactions(account,peer,target,sender,"
+                           "emojis,ts) VALUES(?,?,?,?,?,?) ON CONFLICT(account,"
+                           "peer,target,sender) DO UPDATE SET emojis=excluded.emojis,"
+                           " ts=excluded.ts WHERE excluded.ts>=reactions.ts",
+                           -1, &st, NULL);
+        sqlite3_bind_text(st, 5, emojis, -1, SQLITE_TRANSIENT);
+        sqlite3_bind_int64(st, 6, ts);
+    }
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, target, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 4, sender, -1, SQLITE_TRANSIENT);
+    sqlite3_step(st);
+    sqlite3_finalize(st);
+}
+
+/* "👌 2  ❤️" para mostrar bajo el globo (NULL si no hay); mine: las
+   propias (de sender == me), separadas por "\n" */
+char *reaction_summary(const char *account, const char *peer, const char *target,
+                       const char *me, char **mine, char **who)
+{
+    sqlite3_stmt *st;
+    GPtrArray *order = g_ptr_array_new();
+    GHashTable *count = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+    GString *out = g_string_new(NULL), *names = g_string_new(NULL);
+    guint i;
+    if (mine)
+        *mine = NULL;
+    if (who)
+        *who = NULL;
+    if (!db || !account || !peer || !target) {
+        g_ptr_array_free(order, TRUE);
+        g_hash_table_destroy(count);
+        g_string_free(names, TRUE);
+        g_string_free(out, TRUE);
+        return NULL;
+    }
+    sqlite3_prepare_v2(db, "SELECT sender, emojis FROM reactions WHERE account=?"
+                       " AND peer=? AND target=? ORDER BY ts", -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, target, -1, SQLITE_TRANSIENT);
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        const char *s = (const char *)sqlite3_column_text(st, 0);
+        const char *e = (const char *)sqlite3_column_text(st, 1);
+        char **v = g_strsplit(e ? e : "", "\n", 0), **p;
+        for (p = v; *p; p++) {
+            gpointer n;
+            if (!**p)
+                continue;
+            if (!g_hash_table_lookup_extended(count, *p, NULL, &n)) {
+                g_hash_table_insert(count, g_strdup(*p), GINT_TO_POINTER(1));
+                g_ptr_array_add(order, g_strdup(*p));
+            } else
+                g_hash_table_insert(count, g_strdup(*p), GINT_TO_POINTER(GPOINTER_TO_INT(n) + 1));
+        }
+        if (mine && me && !g_strcmp0(s, me))
+            *mine = g_strdup(e);
+        if (s)
+            g_string_append_printf(names, "%s%s: %s", names->len ? "\n" : "", s,
+                                   e ? e : "");
+        g_strfreev(v);
+    }
+    sqlite3_finalize(st);
+    for (i = 0; i < order->len; i++) {
+        const char *e = g_ptr_array_index(order, i);
+        int n = GPOINTER_TO_INT(g_hash_table_lookup(count, e));
+        if (out->len)
+            g_string_append(out, "  ");
+        g_string_append(out, e);
+        if (n > 1)
+            g_string_append_printf(out, " %d", n);
+        g_free(g_ptr_array_index(order, i));
+    }
+    g_ptr_array_free(order, TRUE);
+    g_hash_table_destroy(count);
+    if (who && names->len)
+        *who = g_string_free(names, FALSE);
+    else
+        g_string_free(names, TRUE);
+    if (!out->len) {
+        g_string_free(out, TRUE);
+        return NULL;
+    }
+    return g_string_free(out, FALSE);
+}
+
+/* id que puso la sala a un mensaje (propio o ajeno) */
+char *history_room_sid(const char *account, const char *peer, const char *msg_id)
+{
+    sqlite3_stmt *st;
+    char *r = NULL;
+    if (!db || !account || !peer || !msg_id)
+        return NULL;
+    sqlite3_prepare_v2(db, "SELECT stanza_id FROM messages WHERE account=? AND peer=?"
+                       " AND msg_id=? AND stanza_id IS NOT NULL ORDER BY id DESC LIMIT 1",
+                       -1, &st, NULL);
+    sqlite3_bind_text(st, 1, account, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 2, peer, -1, SQLITE_TRANSIENT);
+    sqlite3_bind_text(st, 3, msg_id, -1, SQLITE_TRANSIENT);
+    if (sqlite3_step(st) == SQLITE_ROW && sqlite3_column_text(st, 0))
+        r = g_strdup((const char *)sqlite3_column_text(st, 0));
+    sqlite3_finalize(st);
+    return r;
 }
 
 char *history_stanza_id(const char *account, const char *peer, const char *msg_id)

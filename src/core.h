@@ -106,6 +106,11 @@ typedef struct {
        o el eco de la sala) */
     void (*retract)(const char *peer, const char *nick, const char *target_id,
                     gboolean own, gboolean groupchat);
+    /* reacciones (XEP-0444): el conjunto completo de sender para target
+       (emojis separados por "\n"; vacío = las quitó). sender: la
+       dirección en chats, el apodo en grupos */
+    void (*reaction)(const char *peer, const char *sender, const char *target_id,
+                     const char *emojis, gboolean own, gint64 ts);
     /* el contacto recibió (level 1, XEP-0184/0333) o leyó (level 2,
        XEP-0333) nuestro mensaje "id" y, en el caso de leído, los
        anteriores. outgoing=TRUE: lo marcamos nosotros desde otro
@@ -229,7 +234,10 @@ void core_omemo_flush(const char *jid);
    before (unix) de esa conversación o sala; FALSE si no se pudo pedir */
 gboolean core_mam_older(const char *peer, gboolean room, gint64 before);
 /* durante un callback de mensaje: CORE_ARCH_* */
-int core_mam_delivery(void);    /* al cerrar la conversación */
+int core_mam_delivery(void);
+/* reacciones a un mensaje (emojis separados por "\n"; vacío = ninguna) */
+gboolean core_send_reactions(const char *to_bare, gboolean groupchat,
+                             const char *target_id, const char *emojis);    /* al cerrar la conversación */
 void core_omemo_build_sessions(const char *jid);
 /* JIDs reales de los participantes (grupos no anónimos); NULL si alguno
    no se conoce. Terminado en NULL, g_strfreev. */

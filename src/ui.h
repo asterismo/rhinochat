@@ -138,6 +138,8 @@ gint64 chat_room_since(const char *room);
 gboolean chat_seen(const char *peer, const char *id, gboolean outgoing);
 void chat_mam_done(gboolean ok, int count);
 void chat_archive_done(const char *peer, int kind, int count);
+void chat_reaction(const char *peer, const char *sender, const char *target,
+                   const char *emojis, gboolean own, gint64 ts);
 gboolean chat_room_mam_get(const char *room);
 void chat_room_mam_set(const char *room, gboolean has);
 void chat_retracted(const char *peer, const char *nick, const char *target,

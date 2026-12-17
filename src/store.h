@@ -101,6 +101,13 @@ char *history_retract(const char *account, const char *peer, const char *sender,
                       gboolean outgoing, const char *id, gboolean by_sid);
 /* stanza-id que la sala le dio a un mensaje propio (para borrarlo) */
 char *history_stanza_id(const char *account, const char *peer, const char *msg_id);
+char *history_room_sid(const char *account, const char *peer, const char *msg_id);
+char *history_find_target(const char *account, const char *peer, const char *target,
+                          gboolean *outgoing, char **sender);
+void reaction_set(const char *account, const char *peer, const char *target,
+                  const char *sender, const char *emojis, gint64 ts);
+char *reaction_summary(const char *account, const char *peer, const char *target,
+                       const char *me, char **mine, char **who);
 /* borrar sólo de acá */
 void history_delete(const char *account, const char *peer, const char *sender,
                     gboolean outgoing, const char *msg_id);

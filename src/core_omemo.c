@@ -885,6 +885,12 @@ char *omemo_decrypt(xmpp_stanza_t *encx, const char *sender, int *enc, char **er
             (uint32_t)g_ascii_strtoull(rid, NULL, 10) == me)
             mine = c;
     }
+    if (!mine && !xmpp_stanza_get_child_by_name(encx, "payload")) {
+        /* sólo claves (Conversations los manda para armar o "sanar" la
+           sesión con otro dispositivo): nada que mostrar */
+        *enc = CORE_ENC_NONE;
+        return NULL;
+    }
     if (!mine) {
         not_for_us();
         *err = g_strdup(_("it was not encrypted for this device"));

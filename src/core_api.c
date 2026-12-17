@@ -46,6 +46,17 @@ gboolean core_send_retract(const char *to_bare, gboolean groupchat, const char *
     return r;
 }
 
+gboolean core_send_reactions(const char *to_bare, gboolean groupchat,
+                             const char *target_id, const char *emojis)
+{
+    int a = core_account_for(to_bare), prev = core_account_enter(a);
+    gboolean r;
+    core_account_bind(to_bare, a);
+    r = ci_send_reactions(to_bare, groupchat, target_id, emojis);
+    core_account_leave(prev);
+    return r;
+}
+
 gboolean core_block(const char *jid)
 {
     int a = core_account_for(jid), prev = core_account_enter(a);

@@ -22,6 +22,7 @@ static const char *const features[] = {
     "urn:xmpp:message-correct:0",
     "urn:xmpp:message-retract:1",
     "urn:xmpp:ping",
+    "urn:xmpp:reactions:0",
     "urn:xmpp:receipts",
     NULL
 };

@@ -389,12 +389,163 @@ static void show_msg(Conv *c, gboolean outgoing, gint64 ts, const char *nick,
                   enc, FALSE);
 }
 
+/* ---- reacciones (XEP-0444) ---- */
+
+/* quién somos en las reacciones de esa conversación */
+static const char *react_me(Conv *c)
+{
+    return c->room ? core_muc_nick(c->bare) : app_account_for(c->bare);
+}
+
+static void show_reactions(Conv *c, const char *msg_id, gboolean outgoing,
+                           const char *nick)
+{
+    char *who = NULL, *ref, *sum;
+    if (!c || !msg_id)
+        return;
+    sum = reaction_summary(app_account_for(c->bare), c->bare, msg_id, NULL, NULL, &who);
+    ref = msg_ref(c, outgoing, nick, msg_id);
+    msgview_set_reactions(c->mv, ref, sum, who);
+    g_free(ref);
+    g_free(sum);
+    g_free(who);
+}
+
+/* llegó el conjunto de reacciones de alguien a un mensaje */
+void chat_reaction(const char *peer, const char *sender, const char *target,
+                   const char *emojis, gboolean own, gint64 ts)
+{
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, peer) : NULL;
+    const char *acc = app_account_jid();
+    gboolean out = FALSE;
+    char *nick = NULL;
+    char *mid = history_find_target(acc, peer, target, &out, &nick);
+    (void)own;
+    /* se guarda con el id del mensaje (en grupos llega el de la sala) */
+    reaction_set(acc, peer, mid ? mid : target, sender, emojis, ts);
+    if (c && mid)
+        show_reactions(c, mid, out, nick);
+    g_free(mid);
+    g_free(nick);
+}
+
+typedef struct {
+    char *bare, *msg_id, *nick, *emoji;
+    gboolean outgoing;
+} ReactAct;
+
+static void react_act_free(gpointer p, GClosure *cl)
+{
+    ReactAct *a = p;
+    (void)cl;
+    g_free(a->bare);
+    g_free(a->msg_id);
+    g_free(a->nick);
+    g_free(a->emoji);
+    g_free(a);
+}
+
+/* elegir un emoji del menú: lo agrega o lo saca de nuestras reacciones */
+static void on_react(GtkMenuItem *mi, gpointer ud)
+{
+    ReactAct *a = ud;
+    Conv *c = W.convs ? g_hash_table_lookup(W.convs, a->bare) : NULL;
+    const char *acc, *me;
+    char *mine = NULL, *sum, *target, **v, **p;
+    GString *n = g_string_new(NULL);
+    gboolean had = FALSE;
+    (void)mi;
+    if (!c || !(me = react_me(c))) {
+        g_string_free(n, TRUE);
+        return;
+    }
+    acc = app_account_for(c->bare);
+    sum = reaction_summary(acc, c->bare, a->msg_id, me, &mine, NULL);
+    g_free(sum);
+    v = g_strsplit(mine ? mine : "", "\n", 0);
+    for (p = v; *p; p++) {
+        if (!**p)
+            continue;
+        if (!strcmp(*p, a->emoji)) {
+            had = TRUE;
+            continue;
+        }
+        g_string_append_printf(n, "%s%s", n->len ? "\n" : "", *p);
+    }
+    g_strfreev(v);
+    g_free(mine);
+    if (!had)
+        g_string_append_printf(n, "%s%s", n->len ? "\n" : "", a->emoji);
+    /* en grupos se apunta al id que puso la sala */
+    target = c->room ? history_room_sid(acc, c->bare, a->msg_id) : NULL;
+    if (core_send_reactions(c->bare, c->room, target ? target : a->msg_id, n->str)) {
+        reaction_set(acc, c->bare, a->msg_id, me, n->str,
+                     g_get_real_time() / G_USEC_PER_SEC);
+        show_reactions(c, a->msg_id, a->outgoing, a->nick);
+    }
+    g_free(target);
+    g_string_free(n, TRUE);
+}
+
+/* Reaccionar ▸ 👍 ❤️ 😂 😮 😢 🙏 👌 (✓ las que ya pusimos) */
+static void add_react_menu(GtkMenuShell *menu, Conv *c, const char *ref,
+                           gboolean outgoing)
+{
+    static const char *const em[] = {
+        "\xf0\x9f\x91\x8d", "\xe2\x9d\xa4\xef\xb8\x8f", "\xf0\x9f\x98\x82",
+        "\xf0\x9f\x98\xae", "\xf0\x9f\x98\xa2", "\xf0\x9f\x99\x8f",
+        "\xf0\x9f\x91\x8c", NULL
+    };
+    const char *nl = strchr(ref, '\n'), *me = react_me(c);
+    char *nick = c->room ? g_strndup(ref, nl - ref) : NULL, *mine = NULL, *s;
+    GtkWidget *item, *sub = gtk_menu_new();
+    int i;
+    s = reaction_summary(app_account_for(c->bare), c->bare, nl + 1, me, &mine, NULL);
+    g_free(s);
+    for (i = 0; em[i]; i++) {
+        GtkWidget *mi = gtk_check_menu_item_new(), *l = gtk_label_new(NULL);
+        char *e1 = emoji_markup(em[i]);
+        char *mk = g_strdup_printf("<span size=\"large\">%s</span>", e1);
+        ReactAct *a = g_new0(ReactAct, 1);
+        g_free(e1);
+        gboolean on = FALSE;
+        if (mine) {
+            char **v = g_strsplit(mine, "\n", 0), **p;
+            for (p = v; *p; p++)
+                if (!strcmp(*p, em[i]))
+                    on = TRUE;
+            g_strfreev(v);
+        }
+        gtk_label_set_markup(GTK_LABEL(l), mk);
+        g_free(mk);
+        gtk_misc_set_alignment(GTK_MISC(l), 0.0, 0.5);
+        gtk_container_add(GTK_CONTAINER(mi), l);
+        gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(mi), on);
+        a->bare = g_strdup(c->bare);
+        a->msg_id = g_strdup(nl + 1);
+        a->nick = g_strdup(nick);
+        a->emoji = g_strdup(em[i]);
+        a->outgoing = outgoing;
+        g_signal_connect_data(mi, "activate", G_CALLBACK(on_react), a,
+                              react_act_free, 0);
+        gtk_menu_shell_append(GTK_MENU_SHELL(sub), mi);
+    }
+    g_free(mine);
+    g_free(nick);
+    item = gtk_menu_item_new_with_mnemonic(_("Rea_ct"));
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), sub);
+    gtk_widget_show_all(item);
+    gtk_menu_shell_append(menu, item);
+}
+
 static void history_cb(const HistoryRow *r, gpointer ud)
 {
     Conv *c = ud;
     c->loaded++;
     show_msg_full(c, r->outgoing, r->ts, r->sender, r->body, TRUE, FALSE,
                   r->msg_id, r->status, r->edited, r->encryption, r->retracted);
+    if (!r->retracted)
+        show_reactions(c, r->msg_id, r->outgoing, r->sender);
     if (r->outgoing && !r->retracted)
         remember_out(c, r->msg_id, r->body);
 }
@@ -632,6 +783,9 @@ static void on_bubble_menu(GtkMenuShell *menu, const char *ref, gboolean outgoin
     Conv *c = ud;
     if (!ref || !*ref || !strchr(ref, '\n'))
         return;
+    if (core_state_for(c->bare) == CORE_CONNECTED &&
+        (!c->room || core_muc_nick(c->bare)))
+        add_react_menu(menu, c, ref, outgoing);
     if (text && *text && media_kind(text) == MEDIA_NONE)
         add_act(menu, _("Copy the _Whole Message"), GTK_STOCK_COPY,
                 G_CALLBACK(on_act_copy), c, ref, outgoing, text);

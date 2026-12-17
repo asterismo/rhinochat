@@ -43,6 +43,7 @@
 #define NS_MARKERS  "urn:xmpp:chat-markers:0"
 #define NS_CORRECT  "urn:xmpp:message-correct:0"
 #define NS_HINTS    "urn:xmpp:hints"
+#define NS_REACTIONS "urn:xmpp:reactions:0"
 #define NS_UPLOAD   "urn:xmpp:http:upload:0"
 #define NS_OOB      "jabber:x:oob"
 #define NS_DISCO_ITEMS "http://jabber.org/protocol/disco#items"
@@ -157,6 +158,9 @@ void mam_on_connected(void);
 void mam_on_disconnected(void);
 gboolean mam_handle_message(xmpp_stanza_t *st);
 gboolean mam_active(void);
+/* XEP-0444: si el mensaje trae <reactions>, avisa y devuelve TRUE */
+gboolean handle_reactions(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                          const char *peer, const char *sender, gboolean own);
 int mam_delivery(void);
 void mam_room_sync(const char *room);          /* al entrar a una sala */
 /* core_muc.c: entrega un mensaje de sala traído del archivo */

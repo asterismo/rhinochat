@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat 0.3.0\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-17 11:15-0300\n"
+"POT-Creation-Date: 2026-12-17 15:45-0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -66,7 +66,7 @@ msgstr ""
 msgid "Do not disturb"
 msgstr ""
 
-#: src/core.c:118 src/ui_chat.c:2705
+#: src/core.c:118 src/ui_chat.c:2859
 msgid "Offline"
 msgstr ""
 
@@ -80,57 +80,57 @@ msgid ""
 "your client."
 msgstr ""
 
-#: src/core.c:719 src/core_muc.c:766
+#: src/core.c:782 src/core_muc.c:770
 #, c-format
 msgid "[OMEMO encrypted message that could not be read: %s]"
 msgstr ""
 
-#: src/core.c:1031
+#: src/core.c:1094
 msgid "The server stopped answering"
 msgstr ""
 
-#: src/core.c:1122
+#: src/core.c:1185
 #, c-format
 msgid "Reconnecting in %d s…"
 msgstr ""
 
-#: src/core.c:1124
+#: src/core.c:1187
 msgid "Connection lost"
 msgstr ""
 
-#: src/core.c:1139
+#: src/core.c:1202
 msgid "Session replaced by another connection with the same resource"
 msgstr ""
 
-#: src/core.c:1142
+#: src/core.c:1205
 msgid "Not authorized"
 msgstr ""
 
-#: src/core.c:1143
+#: src/core.c:1206
 msgid "The server does not host that domain"
 msgstr ""
 
-#: src/core.c:1144
+#: src/core.c:1207
 msgid "The server is shutting down"
 msgstr ""
 
-#: src/core.c:1145
+#: src/core.c:1208
 msgid "Server policy violation"
 msgstr ""
 
-#: src/core.c:1146
+#: src/core.c:1209
 msgid "Connection timed out"
 msgstr ""
 
-#: src/core.c:1147
+#: src/core.c:1210
 msgid "XMPP stream error"
 msgstr ""
 
-#: src/core.c:1177
+#: src/core.c:1240
 msgid "Untrusted server certificate"
 msgstr ""
 
-#: src/core.c:1185
+#: src/core.c:1248
 #, c-format
 msgid ""
 "Disconnected: another client logged in with the same resource (\"%s\") and "
@@ -138,15 +138,15 @@ msgid ""
 "in Accounts."
 msgstr ""
 
-#: src/core.c:1196
+#: src/core.c:1259
 msgid "Could not connect to the server (is it down, or is there no network?)"
 msgstr ""
 
-#: src/core.c:1204
+#: src/core.c:1267
 msgid "Could not log in (wrong user name or password?)"
 msgstr ""
 
-#: src/core.c:1289
+#: src/core.c:1352
 msgid "Could not start the connection"
 msgstr ""
 
@@ -253,7 +253,7 @@ msgstr ""
 msgid "%s is now %s"
 msgstr ""
 
-#: src/core_muc.c:759
+#: src/core_muc.c:763
 msgid "the real address of the sender is not known"
 msgstr ""
 
@@ -274,12 +274,12 @@ msgstr ""
 msgid "your server does not offer file upload"
 msgstr ""
 
-#: src/store.c:153
+#: src/store.c:162
 #, c-format
 msgid "Could not open %s: %s"
 msgstr ""
 
-#: src/store.c:161
+#: src/store.c:170
 #, c-format
 msgid "Error in the history database: %s"
 msgstr ""
@@ -304,35 +304,35 @@ msgstr ""
 msgid "Sent"
 msgstr ""
 
-#: src/msgview.c:734
+#: src/msgview.c:770
 msgid "You deleted this message"
 msgstr ""
 
-#: src/msgview.c:735
+#: src/msgview.c:771
 msgid "This message was deleted"
 msgstr ""
 
-#: src/msgview.c:858
+#: src/msgview.c:894
 msgid "Today"
 msgstr ""
 
-#: src/msgview.c:859
+#: src/msgview.c:895
 msgid "Yesterday"
 msgstr ""
 
-#: src/msgview.c:884
+#: src/msgview.c:920
 msgid " (private)"
 msgstr ""
 
-#: src/msgview.c:931
+#: src/msgview.c:967
 msgid "Encrypted with OMEMO"
 msgstr ""
 
-#: src/msgview.c:933
+#: src/msgview.c:969
 msgid "Encrypted with OMEMO from a device you have not trusted"
 msgstr ""
 
-#: src/msgview.c:934
+#: src/msgview.c:970
 msgid "Encrypted with OMEMO, but it could not be read"
 msgstr ""
 
@@ -416,11 +416,11 @@ msgstr ""
 msgid "_Mute Notifications"
 msgstr ""
 
-#: src/ui_buddy.c:1532 src/ui_chat.c:2364 src/ui_dialogs.c:1044
+#: src/ui_buddy.c:1532 src/ui_chat.c:2518 src/ui_dialogs.c:1044
 msgid "_Unblock"
 msgstr ""
 
-#: src/ui_buddy.c:1534 src/ui_chat.c:2362 src/ui_dialogs.c:1078
+#: src/ui_buddy.c:1534 src/ui_chat.c:2516 src/ui_dialogs.c:1078
 msgid "_Block"
 msgstr ""
 
@@ -428,7 +428,7 @@ msgstr ""
 msgid "_Remove Contact"
 msgstr ""
 
-#: src/ui_buddy.c:1538 src/ui_chat.c:2361 src/ui_profile.c:269
+#: src/ui_buddy.c:1538 src/ui_chat.c:2515 src/ui_profile.c:269
 msgid "_Add to Contacts"
 msgstr ""
 
@@ -544,317 +544,321 @@ msgid_plural "%s  ·  %d participants"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui_chat.c:437
+#: src/ui_chat.c:535
+msgid "Rea_ct"
+msgstr ""
+
+#: src/ui_chat.c:588
 msgid "Loading older messages from the server…"
 msgstr ""
 
-#: src/ui_chat.c:553
+#: src/ui_chat.c:704
 msgid "Delete this message for everyone?"
 msgstr ""
 
-#: src/ui_chat.c:554
+#: src/ui_chat.c:705
 msgid ""
 "It will be deleted in the apps of everyone in this conversation that support "
 "it (Conversations, Gajim, Dino and others). Apps that don't will keep "
 "showing it."
 msgstr ""
 
-#: src/ui_chat.c:556
+#: src/ui_chat.c:707
 msgid "_Delete for Everyone"
 msgstr ""
 
-#: src/ui_chat.c:559
+#: src/ui_chat.c:710
 msgid "No connection: the message was not deleted."
 msgstr ""
 
-#: src/ui_chat.c:573
+#: src/ui_chat.c:724
 msgid "The message could not be deleted."
 msgstr ""
 
-#: src/ui_chat.c:594
+#: src/ui_chat.c:745
 msgid "Delete this message from this computer?"
 msgstr ""
 
-#: src/ui_chat.c:595
+#: src/ui_chat.c:746
 msgid ""
 "It is removed only from RhinoChat's history here; the other people keep it."
 msgstr ""
 
-#: src/ui_chat.c:636
+#: src/ui_chat.c:790
 msgid "Copy the _Whole Message"
 msgstr ""
 
-#: src/ui_chat.c:639
+#: src/ui_chat.c:793
 msgid "_Edit"
 msgstr ""
 
-#: src/ui_chat.c:642
+#: src/ui_chat.c:796
 msgid "Delete for _Everyone…"
 msgstr ""
 
-#: src/ui_chat.c:644
+#: src/ui_chat.c:798
 msgid "Delete for _Me…"
 msgstr ""
 
-#: src/ui_chat.c:707
+#: src/ui_chat.c:861
 #, c-format
 msgid "Not sent with OMEMO: %s."
 msgstr ""
 
-#: src/ui_chat.c:728
+#: src/ui_chat.c:882
 msgid ""
 "OMEMO only works in groups where everyone can see the real addresses (non-"
 "anonymous). The message was not sent."
 msgstr ""
 
-#: src/ui_chat.c:758
+#: src/ui_chat.c:912
 msgid "Encrypted with OMEMO (click for options and fingerprints)"
 msgstr ""
 
-#: src/ui_chat.c:759
+#: src/ui_chat.c:913
 msgid "Not encrypted (click to turn on OMEMO)"
 msgstr ""
 
-#: src/ui_chat.c:819
+#: src/ui_chat.c:973
 msgid "Messages to this chat will be encrypted with OMEMO."
 msgstr ""
 
-#: src/ui_chat.c:820
+#: src/ui_chat.c:974
 msgid "Encryption turned off: new messages to this chat will NOT be encrypted."
 msgstr ""
 
-#: src/ui_chat.c:840
+#: src/ui_chat.c:994
 msgid "Encrypt with _OMEMO"
 msgstr ""
 
-#: src/ui_chat.c:842
+#: src/ui_chat.c:996
 msgid "_No encryption"
 msgstr ""
 
-#: src/ui_chat.c:852
+#: src/ui_chat.c:1006
 msgid "OMEMO _fingerprints…"
 msgstr ""
 
-#: src/ui_chat.c:876
+#: src/ui_chat.c:1030
 msgid "No connection: the message was not sent."
 msgstr ""
 
-#: src/ui_chat.c:888
+#: src/ui_chat.c:1042
 msgid "You are not in the group: the message was not sent."
 msgstr ""
 
-#: src/ui_chat.c:1259
+#: src/ui_chat.c:1413
 msgid "Participants"
 msgstr ""
 
-#: src/ui_chat.c:1269
+#: src/ui_chat.c:1423
 msgid "Double click: mention · Right click: information and administration"
 msgstr ""
 
-#: src/ui_chat.c:1387
+#: src/ui_chat.c:1541
 msgid "Click a contact or a group to chat"
 msgstr ""
 
-#: src/ui_chat.c:1443
+#: src/ui_chat.c:1597
 #, c-format
 msgid "Could not send %s: %s"
 msgstr ""
 
-#: src/ui_chat.c:1489 src/core_omemo.c:665
+#: src/ui_chat.c:1643 src/core_omemo.c:665
 msgid "the connection was lost"
 msgstr ""
 
-#: src/ui_chat.c:1522
+#: src/ui_chat.c:1676
 msgid ""
 "the server does not use HTTPS for files, so an encrypted file cannot be sent"
 msgstr ""
 
-#: src/ui_chat.c:1553
+#: src/ui_chat.c:1707
 #, c-format
 msgid "%s is not a file that can be sent"
 msgstr ""
 
-#: src/ui_chat.c:1560
+#: src/ui_chat.c:1714
 msgid "No connection: the file was not sent."
 msgstr ""
 
-#: src/ui_chat.c:1561
+#: src/ui_chat.c:1715
 msgid "The server is still being queried; try again in a few seconds."
 msgstr ""
 
-#: src/ui_chat.c:1562
+#: src/ui_chat.c:1716
 msgid ""
 "Your server does not allow file uploads (it lacks HTTP File Upload, "
 "XEP-0363)."
 msgstr ""
 
-#: src/ui_chat.c:1569
+#: src/ui_chat.c:1723
 #, c-format
 msgid "%s weighs %s and your server accepts up to %s."
 msgstr ""
 
-#: src/ui_chat.c:1596
+#: src/ui_chat.c:1750
 #, c-format
 msgid "%s could not be encrypted"
 msgstr ""
 
-#: src/ui_chat.c:1610
+#: src/ui_chat.c:1764
 #, c-format
 msgid "Sending %s (%s)"
 msgstr ""
 
-#: src/ui_chat.c:1616
+#: src/ui_chat.c:1770
 msgid "asking for a slot…"
 msgstr ""
 
-#: src/ui_chat.c:1622
+#: src/ui_chat.c:1776
 msgid "Cancel the upload"
 msgstr ""
 
-#: src/ui_chat.c:1695
+#: src/ui_chat.c:1849
 msgid "Send Files"
 msgstr ""
 
-#: src/ui_chat.c:1699 src/ui_chat.c:2162
+#: src/ui_chat.c:1853 src/ui_chat.c:2316
 msgid "_Send"
 msgstr ""
 
-#: src/ui_chat.c:1712
+#: src/ui_chat.c:1866
 #, c-format
 msgid "Send this file to <b>%s</b>?"
 msgstr ""
 
-#: src/ui_chat.c:1714
+#: src/ui_chat.c:1868
 #, c-format
 msgid "Send %d file to <b>%s</b>?"
 msgid_plural "Send these %d files to <b>%s</b>?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui_chat.c:1724
+#: src/ui_chat.c:1878
 msgid "🔒 Encrypted with OMEMO"
 msgstr ""
 
-#: src/ui_chat.c:1725
+#: src/ui_chat.c:1879
 msgid "Not encrypted: the server can see the file."
 msgstr ""
 
-#: src/ui_chat.c:1750
+#: src/ui_chat.c:1904
 msgid "Uncheck to leave this one out"
 msgstr ""
 
-#: src/ui_chat.c:1806
+#: src/ui_chat.c:1960
 msgid "Attach Files"
 msgstr ""
 
-#: src/ui_chat.c:1818
+#: src/ui_chat.c:1972
 msgid "All files"
 msgstr ""
 
-#: src/ui_chat.c:1822 src/ui_dialogs.c:673 src/gallery.c:549
+#: src/ui_chat.c:1976 src/ui_dialogs.c:673 src/gallery.c:549
 msgid "Images"
 msgstr ""
 
-#: src/ui_chat.c:1826 src/media.c:120
+#: src/ui_chat.c:1980 src/media.c:120
 msgid "Audio"
 msgstr ""
 
-#: src/ui_chat.c:1994 src/ui_chat.c:2067 src/ui_profile.c:407
+#: src/ui_chat.c:2148 src/ui_chat.c:2221 src/ui_profile.c:407
 msgid "Group Information"
 msgstr ""
 
-#: src/ui_chat.c:1995 src/ui_chat.c:2068
+#: src/ui_chat.c:2149 src/ui_chat.c:2222
 msgid "Contact Information"
 msgstr ""
 
-#: src/ui_chat.c:2023
+#: src/ui_chat.c:2177
 msgid "<span foreground=\"#2a6fb8\" underline=\"single\">more…</span>"
 msgstr ""
 
-#: src/ui_chat.c:2029
+#: src/ui_chat.c:2183
 msgid "Show the whole topic"
 msgstr ""
 
-#: src/ui_chat.c:2048
+#: src/ui_chat.c:2202
 msgid "Search in this chat (Ctrl+F)"
 msgstr ""
 
-#: src/ui_chat.c:2058
+#: src/ui_chat.c:2212
 msgid "Images and files from this chat"
 msgstr ""
 
-#: src/ui_chat.c:2076
+#: src/ui_chat.c:2230
 msgid "Options ▾"
 msgstr ""
 
-#: src/ui_chat.c:2079
+#: src/ui_chat.c:2233
 msgid "Group options and administration"
 msgstr ""
 
-#: src/ui_chat.c:2090 src/ui_chat.c:2214
+#: src/ui_chat.c:2244 src/ui_chat.c:2368
 msgid "Close conversation (Ctrl+W)"
 msgstr ""
 
-#: src/ui_chat.c:2144
+#: src/ui_chat.c:2298
 msgid "Insert emoji"
 msgstr ""
 
-#: src/ui_chat.c:2156
+#: src/ui_chat.c:2310
 msgid "Attach files (you can also drag them into the conversation)"
 msgstr ""
 
-#: src/ui_chat.c:2173
+#: src/ui_chat.c:2327
 msgid ""
 "<small><b>✎ Correcting a message</b>  (Enter to send, Esc to cancel)</small>"
 msgstr ""
 
-#: src/ui_chat.c:2181
+#: src/ui_chat.c:2335
 msgid "Cancel the correction"
 msgstr ""
 
-#: src/ui_chat.c:2286
+#: src/ui_chat.c:2440
 #, c-format
 msgid ""
 "<b>You blocked %s.</b> You won't get their messages and they don't see when "
 "you are online."
 msgstr ""
 
-#: src/ui_chat.c:2288
+#: src/ui_chat.c:2442
 #, c-format
 msgid "<b>%s is not in your contacts.</b>"
 msgstr ""
 
-#: src/ui_chat.c:2363
+#: src/ui_chat.c:2517
 msgid "_Ignore"
 msgstr ""
 
-#: src/ui_chat.c:2366
+#: src/ui_chat.c:2520
 msgid "Hide this bar and keep talking without adding them"
 msgstr ""
 
-#: src/ui_chat.c:2649 src/ui_chat.c:2653
+#: src/ui_chat.c:2803 src/ui_chat.c:2807
 #, c-format
 msgid "Error: %s"
 msgstr ""
 
-#: src/ui_chat.c:2703 src/ui_dialogs.c:1160
+#: src/ui_chat.c:2857 src/ui_dialogs.c:1160
 msgid "Connected"
 msgstr ""
 
-#: src/ui_chat.c:2729
+#: src/ui_chat.c:2883
 msgid "You joined the group"
 msgstr ""
 
-#: src/ui_chat.c:2731
+#: src/ui_chat.c:2885
 msgid "You left the group"
 msgstr ""
 
-#: src/ui_chat.c:2879
+#: src/ui_chat.c:3033
 #, c-format
 msgid "%s changed the topic: %s"
 msgstr ""
 
-#: src/ui_chat.c:2880
+#: src/ui_chat.c:3034
 #, c-format
 msgid "Topic: %s"
 msgstr ""
@@ -1902,32 +1906,32 @@ msgstr ""
 msgid "OMEMO is not ready"
 msgstr ""
 
-#: src/core_omemo.c:890
+#: src/core_omemo.c:896
 msgid "it was not encrypted for this device"
 msgstr ""
 
-#: src/core_omemo.c:902
+#: src/core_omemo.c:908
 msgid "unreadable key"
 msgstr ""
 
-#: src/core_omemo.c:925
+#: src/core_omemo.c:931
 msgid "there is no session with that device"
 msgstr ""
 
-#: src/core_omemo.c:926
+#: src/core_omemo.c:932
 msgid "the key of that device changed"
 msgstr ""
 
-#: src/core_omemo.c:927
+#: src/core_omemo.c:933
 #, c-format
 msgid "libomemo-c error %d"
 msgstr ""
 
-#: src/core_omemo.c:966
+#: src/core_omemo.c:972
 msgid "the content could not be verified"
 msgstr ""
 
-#: src/core_omemo.c:970
+#: src/core_omemo.c:976
 msgid "incomplete message"
 msgstr ""
 

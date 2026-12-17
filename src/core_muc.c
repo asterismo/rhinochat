@@ -695,6 +695,10 @@ gboolean muc_handle_message(xmpp_stanza_t *st)
         return FALSE;
     nick = resource_of(from);
 
+    if (type && !strcmp(type, "groupchat") && *nick &&
+        handle_reactions(st, arch_wrapper, r->room, nick,
+                         r->nick && !strcmp(nick, r->nick)))
+        return TRUE;
     if (type && !strcmp(type, "groupchat") && retract_id_of(st)) {
         /* borrado para todos (XEP-0424): apunta al stanza-id de la sala */
         if (C.cb.retract)

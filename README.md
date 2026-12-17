@@ -301,6 +301,17 @@ igual.
   mensaje agrega ": " (como en IRC); en el medio, un espacio. También
   anda después de "@".
 
+**Reacciones** (XEP-0444)
+- Las reacciones con emojis que pone la gente (por ejemplo desde
+  Conversations) aparecen debajo del globo; pasando el mouse se ve quién
+  puso cada una. Clic derecho sobre un mensaje → **Reaccionar** para
+  poner o sacar 👍 ❤️ 😂 😮 😢 🙏 👌, en chats y en grupos. Como en
+  Conversations, las reacciones viajan sin cifrar aunque la conversación
+  use OMEMO.
+- Los mensajes OMEMO "sólo de claves" (sin texto), que Conversations manda
+  para armar o renovar la sesión con algún dispositivo, ya no aparecen
+  como "[mensaje cifrado que no se pudo leer]".
+
 **Correcciones y avisos de lectura**
 - **Mensajes corregidos** (XEP-0308): la corrección reemplaza al globo
   original y queda marcado "editado", también en el historial. Con la

@@ -67,6 +67,8 @@ gboolean msgview_correct(MsgView *mv, const char *ref, const char *new_ref,
 void msgview_set_status(MsgView *mv, const char *ref, int status,
                         gboolean upto);
 void msgview_info(MsgView *mv, const char *text, MsgInfoKind kind);
+gboolean msgview_set_reactions(MsgView *mv, const char *ref, const char *text,
+                               const char *tooltip);
 void msgview_avatar_changed(MsgView *mv, const char *key);
 void msgview_apply_style(MsgView *mv);   /* relee el fondo de las preferencias */
 void msgview_scroll_end(MsgView *mv);

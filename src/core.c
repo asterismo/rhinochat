@@ -580,6 +580,64 @@ gboolean ci_send_retract(const char *to_bare, gboolean groupchat,
     return TRUE;
 }
 
+/* XEP-0444: cada envío lleva el conjunto completo de nuestras reacciones
+   a ese mensaje. Van sin cifrar, como en Conversations */
+gboolean ci_send_reactions(const char *to_bare, gboolean groupchat,
+                           const char *target_id, const char *emojis)
+{
+    xmpp_stanza_t *m, *x;
+    char *id, **v, **p;
+    if (C.state != CORE_CONNECTED || !to_bare || !target_id || !*target_id)
+        return FALSE;
+    id = new_id();
+    m = xmpp_message_new(C.ctx, groupchat ? "groupchat" : "chat", to_bare, id);
+    x = el("reactions", NS_REACTIONS);
+    xmpp_stanza_set_attribute(x, "id", target_id);
+    v = g_strsplit(emojis ? emojis : "", "\n", 0);
+    for (p = v; *p; p++)
+        if (**p)
+            add_text_child(x, "reaction", *p);
+    g_strfreev(v);
+    add_child_release(m, x);
+    add_child_release(m, el("store", NS_HINTS));
+    add_origin_id(m, id);
+    send_release(m);
+    g_free(id);
+    return TRUE;
+}
+
+gboolean handle_reactions(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
+                          const char *peer, const char *sender, gboolean own)
+{
+    xmpp_stanza_t *r = xmpp_stanza_get_child_by_name_and_ns(msg, "reactions",
+                                                            NS_REACTIONS), *c;
+    const char *target;
+    GString *e;
+    if (!r)
+        return FALSE;
+    target = xmpp_stanza_get_attribute(r, "id");
+    if (!target || !*target || !sender)
+        return TRUE;
+    e = g_string_new(NULL);
+    for (c = xmpp_stanza_get_children(r); c; c = xmpp_stanza_get_next(c)) {
+        char *t;
+        if (g_strcmp0(xmpp_stanza_get_name(c), "reaction"))
+            continue;
+        t = xmpp_stanza_get_text(c);
+        if (t && *t && g_utf8_strlen(t, -1) <= 16) {   /* un emoji, no un texto */
+            if (e->len)
+                g_string_append_c(e, '\n');
+            g_string_append(e, t);
+        }
+        if (t)
+            xmpp_free(C.ctx, t);
+    }
+    if (C.cb.reaction)
+        C.cb.reaction(peer, sender, target, e->str, own, stanza_time(msg, wrapper));
+    g_string_free(e, TRUE);
+    return TRUE;
+}
+
 /* recibos (XEP-0184) y marcadores (XEP-0333): sólo a contactos de la
    lista, para no confirmarle a desconocidos que estamos conectados */
 static gboolean may_confirm(const char *bare)
@@ -690,6 +748,11 @@ static void deliver(xmpp_stanza_t *msg, xmpp_stanza_t *wrapper,
         return;
     }
     handle_marks(msg, peer, outgoing);
+    if (handle_reactions(msg, wrapper, peer, outgoing ? C.own_bare : peer,
+                         outgoing)) {
+        g_free(peer);
+        return;
+    }
     if (retract_id_of(msg)) {
         /* borrado para todos: no mostrar el texto de reemplazo */
         if (C.cb.retract)
