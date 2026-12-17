@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: rhinochat\n"
 "Report-Msgid-Bugs-To: https://github.com/asterismo/rhinochat/issues\n"
-"POT-Creation-Date: 2026-12-16 20:50-0300\n"
+"POT-Creation-Date: 2026-12-17 11:15-0300\n"
 "PO-Revision-Date: 2026-12-07 20:00-0300\n"
 "Last-Translator: Santiago Roland Alvarez (@asterismo)\n"
 "Language-Team: German\n"
@@ -131,15 +131,23 @@ msgstr "XMPP-Datenstromfehler"
 msgid "Untrusted server certificate"
 msgstr "Nicht vertrauenswürdiges Serverzertifikat"
 
-#: src/core.c:1187
+#: src/core.c:1185
+#, c-format
+msgid ""
+"Disconnected: another client logged in with the same resource (\"%s\") and "
+"took over this session. Is RhinoChat open on another computer? Use Reconnect "
+"in Accounts."
+msgstr "Getrennt: Ein anderer Client hat sich mit derselben Ressource („%s“) angemeldet und diese Sitzung übernommen. Ist RhinoChat auf einem anderen Computer offen? Nutze „Neu verbinden“ unter Konten."
+
+#: src/core.c:1196
 msgid "Could not connect to the server (is it down, or is there no network?)"
 msgstr "Keine Verbindung zum Server (ist er aus oder fehlt das Netzwerk?)"
 
-#: src/core.c:1195
+#: src/core.c:1204
 msgid "Could not log in (wrong user name or password?)"
 msgstr "Anmeldung fehlgeschlagen (falscher Benutzername oder Passwort?)"
 
-#: src/core.c:1280
+#: src/core.c:1289
 msgid "Could not start the connection"
 msgstr "Die Verbindung konnte nicht gestartet werden"
 

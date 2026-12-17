@@ -324,6 +324,15 @@ gboolean store_load_account_slot(int slot, CoreAccount *acc, gboolean *remember_
     }
     acc->password = kget(g, "password");
     acc->resource = kget(g, "resource");
+    /* recurso propio de esta instalación: con el fijo "rhinochat", dos
+       RhinoChat de la misma cuenta (otra PC) se echaban uno al otro */
+    if (!acc->resource || !*acc->resource ||
+        !g_ascii_strcasecmp(acc->resource, "rhinochat")) {
+        g_free(acc->resource);
+        acc->resource = g_strdup_printf("rhinochat-%04x", g_random_int() & 0xffff);
+        g_key_file_set_string(kf, g, "resource", acc->resource);
+        conf_save();
+    }
     acc->host = kget(g, "host");
     acc->port = (unsigned short)g_key_file_get_integer(kf, g, "port", NULL);
     acc->pinned_cert = kget(g, "pinned_cert");

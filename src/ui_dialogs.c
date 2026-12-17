@@ -137,7 +137,7 @@ void dialog_account(int i, gboolean connect_after)
 
     if (acc.jid)      gtk_entry_set_text(GTK_ENTRY(e_jid), acc.jid);
     if (acc.password) gtk_entry_set_text(GTK_ENTRY(e_pw), acc.password);
-    gtk_entry_set_text(GTK_ENTRY(e_res), acc.resource ? acc.resource : "rhinochat");
+    gtk_entry_set_text(GTK_ENTRY(e_res), acc.resource ? acc.resource : "");
     if (acc.host)     gtk_entry_set_text(GTK_ENTRY(e_host), acc.host);
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(s_port), acc.port);
     if (acc.host || acc.port)

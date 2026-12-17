@@ -1178,9 +1178,18 @@ static void conn_handler(xmpp_conn_t *conn, xmpp_conn_event_t ev, int error,
     } else if (se) {
         if (se->type == XMPP_SE_CONFLICT)
             C.no_reconnect = TRUE;
-        C.disconnect_reason = se->text
-            ? g_strdup_printf("%s: %s", stream_error_desc(se), se->text)
-            : g_strdup(stream_error_desc(se));
+        if (se->type == XMPP_SE_CONFLICT)
+            /* el texto del servidor ("Replaced by new connection") no
+               agrega nada; mejor decir qué pasó y qué hacer */
+            C.disconnect_reason = g_strdup_printf(
+                _("Disconnected: another client logged in with the same "
+                  "resource (\"%s\") and took over this session. Is RhinoChat "
+                  "open on another computer? Use Reconnect in Accounts."),
+                C.acc.resource ? C.acc.resource : "");
+        else
+            C.disconnect_reason = se->text
+                ? g_strdup_printf("%s: %s", stream_error_desc(se), se->text)
+                : g_strdup(stream_error_desc(se));
     } else if (error < 0) {
         /* errores internos de libstrophe (p.ej. no se pudo resolver o
            conectar): un mensaje entendible en lugar de "Unknown error" */

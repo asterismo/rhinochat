@@ -244,6 +244,13 @@ igual.
   (a mano, sin desactivarla) y **Reconectar**, que corta la conexión
   aunque haya quedado trabada en "Conectando…" o esperando el próximo
   reintento, y vuelve a entrar en el momento.
+- Cada instalación usa su propio **recurso** (`rhinochat-` + 4 letras al
+  azar, se elige solo la primera vez y se puede cambiar en la cuenta). Antes
+  todas usaban `rhinochat`, y dos RhinoChat con la misma cuenta (por
+  ejemplo en dos PCs) se echaban uno al otro: el servidor corta la sesión
+  vieja cuando entra otra con el mismo recurso. Si igual pasa, abajo a la
+  izquierda se avisa y la cuenta no reintenta sola (para no pelearse con
+  el otro cliente); se vuelve con Reconectar.
 - Se contesta siempre con la cuenta por la que llegó el mensaje. Al
   escribir un mensaje nuevo, agregar un contacto o entrar a un grupo se
   elige la cuenta.
