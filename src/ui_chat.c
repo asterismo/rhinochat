@@ -307,7 +307,9 @@ static void mark_read(Conv *c)
 {
     if (!c)
         return;
-    if (c->unread)
+    /* también lo que quedó contado en la barra sin pestaña abierta (p.ej.
+       lo que trajo el archivo al conectar): si no, el número no se iba */
+    if (c->unread || buddy_get_unread(c->bare))
         set_unread(c, 0);
     send_displayed(c);
 }
@@ -2398,7 +2400,8 @@ static Conv *conv_new(const char *bare)
     c->db_done = c->loaded < c->rows;
     msgview_set_top_cb(c->mv, on_view_top, c);
     omemo_initial(c);
-    c->unread = GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare));
+    c->unread = MAX(GPOINTER_TO_INT(g_hash_table_lookup(W.closed_unread, bare)),
+                    buddy_get_unread(bare));
     g_hash_table_remove(W.closed_unread, bare);
     update_tab_label(c);
     if (!c->room)
