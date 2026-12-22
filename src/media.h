@@ -42,5 +42,8 @@ gboolean media_playing_in(GtkWidget *root);
 
 /* abrir un archivo local con la aplicación del sistema */
 void media_open_path(const char *path);
+/* "Guardar como" común: devuelve la ruta elegida (g_free) o NULL */
+char *media_ask_save_path(GtkWindow *parent, const char *title, const char *name);
+gboolean media_copy_to(GtkWindow *parent, const char *src, const char *dst);
 
 #endif

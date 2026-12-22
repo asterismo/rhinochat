@@ -126,6 +126,10 @@ igual.
   stickers. Clic para verla en grande en el visor propio (solo "Guardar…"
   y "Cerrar"; Esc o un clic sobre la imagen también cierran). Clic derecho
   para guardar o copiar el enlace.
+- Al guardar, el diálogo arranca en la última carpeta que usaste, y lo
+  que escribís va siempre al nombre (aunque hayas entrado a una carpeta
+  con doble clic); si escribís el nombre sin extensión, se conserva la del
+  archivo original.
 - Videos y otros archivos (PDF, ZIP…) aparecen como una tarjeta: clic
   para bajarlos y abrirlos.
 - Para enviar: el botón de adjuntar junto a Enviar, o arrastrar archivos a

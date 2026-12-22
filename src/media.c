@@ -20,6 +20,7 @@
 #include "http.h"
 #include "viewer.h"
 #include "i18n.h"
+#include "store.h"
 
 #define THUMB_MAX      260            /* lado máximo de una miniatura */
 #define AUTO_IMAGE_MAX (15 << 20)     /* bajar solas imágenes de hasta 15 MB */
@@ -184,43 +185,145 @@ static void set_markup(GtkWidget *l, const char *fmt, ...)
     g_free(m);
 }
 
-/* guardar como: copia desde la caché (bajándolo si hace falta) */
-static void save_to(const char *src, const char *url)
+/* ---- diálogo "Guardar como" común (globos y visor) ---- */
+
+/* la entrada "Nombre" del diálogo: la primera GtkEntry */
+static GtkWidget *find_entry(GtkWidget *w)
 {
-    GtkWidget *d = gtk_file_chooser_dialog_new(_("Save File"), NULL,
+    GList *l, *kids;
+    GtkWidget *r = NULL;
+    if (GTK_IS_ENTRY(w))
+        return w;
+    if (!GTK_IS_CONTAINER(w))
+        return NULL;
+    kids = gtk_container_get_children(GTK_CONTAINER(w));
+    for (l = kids; l && !r; l = l->next)
+        r = find_entry(l->data);
+    g_list_free(kids);
+    return r;
+}
+
+/* foco en "Nombre" con el nombre (sin la extensión) seleccionado */
+static void focus_name(GtkWidget *d)
+{
+    GtkWidget *e = find_entry(d);
+    const char *t, *dot;
+    if (!e || !gtk_widget_get_visible(e))
+        return;
+    gtk_widget_grab_focus(e);
+    t = gtk_entry_get_text(GTK_ENTRY(e));
+    dot = strrchr(t, '.');
+    gtk_editable_select_region(GTK_EDITABLE(e), 0,
+        dot && dot != t ? (int)g_utf8_pointer_to_offset(t, dot) : -1);
+}
+
+static gboolean focus_name_idle(gpointer d)
+{
+    focus_name(d);
+    g_object_unref(d);
+    return FALSE;
+}
+
+/* al entrar a una carpeta (doble clic en la lista) el foco quedaba en la
+   lista y lo que se escribía iba a su búsqueda, no al nombre: se guardaba
+   con el nombre viejo */
+static void on_folder_changed(GtkFileChooser *fc, gpointer ud)
+{
+    (void)ud;
+    g_idle_add(focus_name_idle, g_object_ref(fc));
+}
+
+/* una letra con el foco fuera de una entrada de texto va al nombre */
+static gboolean on_save_key(GtkWidget *d, GdkEventKey *ev, gpointer ud)
+{
+    GtkWidget *f = gtk_window_get_focus(GTK_WINDOW(d)), *e;
+    gunichar ch = gdk_keyval_to_unicode(ev->keyval);
+    (void)ud;
+    if (!ch || !g_unichar_isprint(ch) || (ev->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)))
+        return FALSE;
+    if (f && GTK_IS_ENTRY(f))
+        return FALSE;
+    if (!(e = find_entry(d)) || !gtk_widget_get_visible(e))
+        return FALSE;
+    focus_name(d);
+    return gtk_widget_event(e, (GdkEvent *)ev);
+}
+
+/* pregunta dónde guardar; recuerda la última carpeta. Si el nombre se
+   escribió sin extensión, conserva la del original. NULL si se canceló */
+char *media_ask_save_path(GtkWindow *parent, const char *title, const char *name)
+{
+    GtkWidget *d = gtk_file_chooser_dialog_new(title, parent,
         GTK_FILE_CHOOSER_ACTION_SAVE, GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
         GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
-    char *name = media_name(url);
+    char *dir = store_get_str("save_dir"), *dst = NULL;
     const char *dl = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
+    gtk_dialog_set_default_response(GTK_DIALOG(d), GTK_RESPONSE_ACCEPT);
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(d), TRUE);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), name);
-    if (dl)
+    if (dir && *dir && g_file_test(dir, G_FILE_TEST_IS_DIR))
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), dir);
+    else if (dl)
         gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), dl);
-    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
-        char *dst = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
-        GFile *a = g_file_new_for_path(src), *b = g_file_new_for_path(dst);
-        GError *e = NULL;
-        if (!g_file_copy(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, &e)) {
-            GtkWidget *m = gtk_message_dialog_new(NULL, GTK_DIALOG_MODAL,
-                GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
-                _("Could not save: %s"), e->message);
-            gtk_dialog_run(GTK_DIALOG(m));
-            gtk_widget_destroy(m);
-            g_error_free(e);
-        }
-        g_object_unref(a); g_object_unref(b);
-        g_free(dst);
-    }
+    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), name);
+    g_signal_connect(d, "current-folder-changed", G_CALLBACK(on_folder_changed), NULL);
+    g_signal_connect(d, "key-press-event", G_CALLBACK(on_save_key), NULL);
+    gtk_widget_show_all(d);
+    focus_name(d);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT)
+        dst = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
     gtk_widget_destroy(d);
+    g_free(dir);
+    if (dst) {
+        char *base = g_path_get_basename(dst), *folder = g_path_get_dirname(dst);
+        const char *ext = strrchr(name, '.');
+        store_set_str("save_dir", folder);
+        if (ext && !strchr(base, '.') && !g_file_test(dst, G_FILE_TEST_IS_DIR)) {
+            char *t = g_strconcat(dst, ext, NULL);
+            g_free(dst);
+            dst = t;
+        }
+        g_free(base);
+        g_free(folder);
+    }
+    return dst;
+}
+
+/* copia el archivo y avisa si no se pudo */
+gboolean media_copy_to(GtkWindow *parent, const char *src, const char *dst)
+{
+    GFile *a = g_file_new_for_path(src), *b = g_file_new_for_path(dst);
+    GError *e = NULL;
+    gboolean ok = g_file_copy(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, &e);
+    if (!ok) {
+        GtkWidget *m = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL,
+            GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
+            _("Could not save: %s"), e->message);
+        gtk_dialog_run(GTK_DIALOG(m));
+        gtk_widget_destroy(m);
+        g_error_free(e);
+    }
+    g_object_unref(a);
+    g_object_unref(b);
+    return ok;
+}
+
+/* guardar como: copia desde la caché (bajándolo si hace falta) */
+static void save_to(const char *src, const char *url, GtkWindow *parent)
+{
+    char *name = media_name(url);
+    char *dst = media_ask_save_path(parent, _("Save File"), name);
+    if (dst)
+        media_copy_to(parent, src, dst);
+    g_free(dst);
     g_free(name);
 }
 
 static void fetched_then_save(const char *url, const char *path,
                               const char *error, gpointer ud)
 {
-    (void)ud;
+    GtkWidget *top = ud && GTK_IS_WIDGET(ud) ? gtk_widget_get_toplevel(ud) : NULL;
     if (path)
-        save_to(path, url);
+        save_to(path, url, top && GTK_IS_WINDOW(top) ? GTK_WINDOW(top) : NULL);
     else
         g_warning("no se pudo bajar %s: %s", url, error);
 }
@@ -254,7 +357,7 @@ static void mi_open(GtkMenuItem *mi, gpointer w)
 static void mi_save(GtkMenuItem *mi, gpointer w)
 {
     (void)mi;
-    http_fetch(w_url(w), 0, G_OBJECT(w), fetched_then_save, NULL);
+    http_fetch(w_url(w), 0, G_OBJECT(w), fetched_then_save, w);
 }
 
 static void mi_copy(GtkMenuItem *mi, gpointer w)

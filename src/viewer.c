@@ -87,33 +87,11 @@ static gboolean anim_tick(gpointer ud)
 
 static void do_save(Viewer *v)
 {
-    GtkWidget *d = gtk_file_chooser_dialog_new(_("Save Image"),
-        GTK_WINDOW(v->win), GTK_FILE_CHOOSER_ACTION_SAVE,
-        GTK_STOCK_CANCEL, GTK_RESPONSE_CANCEL,
-        GTK_STOCK_SAVE, GTK_RESPONSE_ACCEPT, NULL);
     char *name = v->url ? media_name(v->url) : g_path_get_basename(v->path);
-    const char *dl = g_get_user_special_dir(G_USER_DIRECTORY_DOWNLOAD);
-    gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(d), TRUE);
-    gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(d), name);
-    if (dl)
-        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(d), dl);
-    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_ACCEPT) {
-        char *dst = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(d));
-        GFile *a = g_file_new_for_path(v->path), *b = g_file_new_for_path(dst);
-        GError *e = NULL;
-        if (!g_file_copy(a, b, G_FILE_COPY_OVERWRITE, NULL, NULL, NULL, &e)) {
-            GtkWidget *m = gtk_message_dialog_new(GTK_WINDOW(v->win),
-                GTK_DIALOG_MODAL, GTK_MESSAGE_ERROR, GTK_BUTTONS_CLOSE,
-                _("Could not save: %s"), e->message);
-            gtk_dialog_run(GTK_DIALOG(m));
-            gtk_widget_destroy(m);
-            g_error_free(e);
-        }
-        g_object_unref(a);
-        g_object_unref(b);
-        g_free(dst);
-    }
-    gtk_widget_destroy(d);
+    char *dst = media_ask_save_path(GTK_WINDOW(v->win), _("Save Image"), name);
+    if (dst)
+        media_copy_to(GTK_WINDOW(v->win), v->path, dst);
+    g_free(dst);
     g_free(name);
 }
 
