@@ -19,6 +19,7 @@
 #include <math.h>
 #include "search.h"
 #include "ui.h"
+#include "backup.h"
 #include "store.h"
 #include "avatar.h"
 #include "media.h"
@@ -2022,6 +2023,8 @@ static void m_search_all(GtkMenuItem *mi, gpointer ud)
 
 static void m_blocked(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; dialog_blocked(); }
 static void m_clear_alerts(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; buddy_clear_alerts(); }
+static void m_export(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; backup_export_dialog(GTK_WINDOW(B.win)); }
+static void m_import(GtkMenuItem *mi, gpointer ud) { (void)mi; (void)ud; backup_import_dialog(GTK_WINDOW(B.win)); }
 
 static GtkWidget *build_menu(GtkAccelGroup *ag)
 {
@@ -2039,6 +2042,11 @@ static GtkWidget *build_menu(GtkAccelGroup *ag)
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     add_item(menu, GTK_STOCK_PREFERENCES, _("_Preferences…"),
              G_CALLBACK(m_prefs), ag, GDK_p, GDK_CONTROL_MASK);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
+    add_item(menu, GTK_STOCK_SAVE_AS, _("_Export Everything…"),
+             G_CALLBACK(m_export), NULL, 0, 0);
+    add_item(menu, GTK_STOCK_OPEN, _("_Import Backup…"),
+             G_CALLBACK(m_import), NULL, 0, 0);
     gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new());
     add_item(menu, GTK_STOCK_QUIT, _("_Quit"), G_CALLBACK(m_quit),
              ag, GDK_q, GDK_CONTROL_MASK);

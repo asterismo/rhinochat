@@ -275,7 +275,8 @@ char *media_ask_save_path(GtkWindow *parent, const char *title, const char *name
     g_free(dir);
     if (dst) {
         char *base = g_path_get_basename(dst), *folder = g_path_get_dirname(dst);
-        const char *ext = strrchr(name, '.');
+        /* ".tar.gz" y compañía cuentan como una sola extensión */
+        const char *ext = strstr(name, ".tar.") ? strstr(name, ".tar.") : strrchr(name, '.');
         store_set_str("save_dir", folder);
         if (ext && !strchr(base, '.') && !g_file_test(dst, G_FILE_TEST_IS_DIR)) {
             char *t = g_strconcat(dst, ext, NULL);

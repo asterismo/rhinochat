@@ -21,6 +21,7 @@
 /* ---- main.c ---- */
 void app_connect(void);
 void app_quit(void);
+void app_restart(void);
 const char *app_account_jid(void);
 char *app_default_nick(void);          /* parte local del JID (g_free) */
 GdkPixbuf *app_logo(int size);         /* el ícono: el globo con el rinoceronte chico */

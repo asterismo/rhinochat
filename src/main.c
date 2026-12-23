@@ -22,6 +22,7 @@
 #include "files.h"
 #include "emoji.h"
 #include "ui.h"
+#include "backup.h"
 #include "store.h"
 #include "avatar.h"
 #include "media.h"
@@ -357,6 +358,15 @@ static void set_window_icons(void)
     g_list_free_full(list, g_object_unref);
 }
 
+static gboolean restart_after;
+
+/* salir y volver a abrir (p.ej. después de importar un respaldo) */
+void app_restart(void)
+{
+    restart_after = TRUE;
+    app_quit();
+}
+
 void app_quit(void)
 {
     buddy_save_geometry();
@@ -537,6 +547,7 @@ int main(int argc, char **argv)
     }
     set_window_icons();
 
+    backup_apply_pending();   /* un respaldo importado, antes de abrir nada */
     if (!store_init(&serr)) {
         GtkWidget *d = gtk_message_dialog_new(NULL, 0, GTK_MESSAGE_ERROR,
                                               GTK_BUTTONS_CLOSE, "%s", serr);
@@ -603,5 +614,14 @@ int main(int argc, char **argv)
     avatar_shutdown();
     media_shutdown();
     store_close();
+    if (restart_after) {
+        /* el nuevo espera a que éste termine (instancia única) */
+        char *self = g_file_read_link("/proc/self/exe", NULL);
+        if (self) {
+            char *sh[] = { "/bin/sh", "-c", "sleep 1; exec \"$0\"", self, NULL };
+            g_spawn_async(NULL, sh, NULL, 0, NULL, NULL, NULL, NULL);
+            g_free(self);
+        }
+    }
     return 0;
 }

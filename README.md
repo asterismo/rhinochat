@@ -536,10 +536,26 @@ rhinochat --debug    # muestra todo el tráfico XMPP en la terminal
 | `~/.local/share/rhinochat/history.db`    | historial SQLite (0600)         |
 | `~/.local/share/rhinochat/omemo.db`      | claves OMEMO (0600)             |
 | `~/.cache/rhinochat/avatars/`            | avatares (nombre = SHA-1)       |
-| `~/RhinoChat/<chat>/`                    | adjuntos, una carpeta por chat o grupo |
+| `~/.rhinochat/<chat>/`                   | adjuntos, una carpeta por chat o grupo (antes `~/RhinoChat`) |
 | `~/.cache/rhinochat/files/`              | descargas en curso              |
 | `~/.cache/rhinochat/thumbs/`             | miniaturas de la galería        |
 | `$PREFIX/share/rhinochat/fonts/`         | fuente de emojis (instalada con el programa) |
+
+### Pasar todo a otra PC
+
+**RhinoChat → Exportar todo…** guarda en un solo `.tar.gz` las cuentas,
+preferencias, grupos, todo el historial y, según lo que marques, los
+adjuntos, las claves OMEMO, las contraseñas guardadas (de entrada no) y los
+avatares. Las bases SQLite se copian de forma coherente aunque RhinoChat
+esté abierto. En la PC nueva: **RhinoChat → Importar respaldo…**, elegís el
+archivo y RhinoChat se reinicia con todo; lo que hubiera antes queda al lado
+como `*.old-FECHA`. La PC nueva genera su propio recurso, y si la carpeta de
+adjuntos que usabas no existe ahí, van a `~/.rhinochat`.
+
+Si llevás las claves OMEMO, usalas en una sola PC: si las dos siguen
+conectadas con las mismas claves, las sesiones cifradas se rompen. Si no
+las llevás, la PC nueva es un dispositivo OMEMO nuevo. El archivo tiene el
+historial sin cifrar: guardalo en un lugar seguro.
 
 Si marcás "Recordar contraseña", se guarda **sin cifrar** en `rhinochat.conf`,
 protegida solo por los permisos 0600. Si no la marcás, RhinoChat la pide en
