@@ -38,6 +38,7 @@ GdkPixbuf *avatar_close_icon(int size);
 GdkPixbuf *avatar_side_icon(SideIcon kind, int size);
 
 /* tono pastel suave y estable para los globos de una persona */
+void avatar_pastel_dark(const char *key, double *r, double *g, double *b);
 void avatar_pastel(const char *key, double *r, double *g, double *b);
 /* color estable para un nombre ("#rrggbb", g_free) */
 char *avatar_color(const char *key, double lightness);

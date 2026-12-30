@@ -45,6 +45,8 @@ typedef void (*MsgTopFn)(MsgView *mv, gpointer ud);
 void msgview_set_top_cb(MsgView *mv, MsgTopFn fn, gpointer ud);
 void msgview_keep_position(MsgView *mv);   /* antes de recargar */
 void msgview_set_max_rows(MsgView *mv, int n);
+gboolean msgview_theme_is_dark(void);
+gboolean msgview_take_restyle(MsgView *mv);
 GtkWidget *msgview_widget(MsgView *mv);  /* se destruye con el widget */
 void msgview_set_group(MsgView *mv, gboolean group); /* fondo más claro */
 void msgview_set_avatar_cb(MsgView *mv, MsgAvatarFn fn, gpointer ud);
@@ -87,6 +89,7 @@ void msgview_load_media(MsgView *mv);
 /* fondo por defecto (también lo usa el diálogo de preferencias) */
 #define MSGVIEW_DEFAULT_BG  "#e2e2e2"   /* sólo para el selector de color */
 #define MSGVIEW_DEFAULT_OUT "#d6e8f7"   /* celeste pastel */
+#define MSGVIEW_DEFAULT_OUT_DARK "#2b4c6b"  /* azul apagado, con tema oscuro */
 
 /* texto con los enlaces http(s) marcados para un GtkLabel, y el
    manejador de "activate-link" que los abre en el navegador */

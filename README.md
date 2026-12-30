@@ -66,6 +66,13 @@ igual.
 - **Fondo configurable** en RhinoChat → Preferencias: color o imagen, que
   puede ajustarse a la ventana (y queda fija al desplazarse) o repetirse
   en mosaico. También se elige el color de tus globos.
+- **Temas oscuros:** con un tema GTK oscuro (por ejemplo Mint-L-Dark) el
+  fondo de la conversación toma el color oscuro del tema y los globos se
+  vuelven oscuros, cada persona con su tono apagado y el texto claro. En
+  Preferencias → Apariencia → Globos → Estilo se puede elegir Automático
+  (según el tema), Claro u Oscuro. En cualquier caso el color del texto se
+  elige según lo claro u oscuro de cada globo, así que siempre se lee,
+  también con un color propio elegido a mano.
 
 **Buscar en el historial**
 - **Ctrl+F** busca en la conversación abierta y **Ctrl+Shift+F** en todas

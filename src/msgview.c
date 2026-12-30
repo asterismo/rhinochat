@@ -45,6 +45,8 @@ struct _MsgView {
     double out_r, out_g, out_b;
     gboolean show_avatars;
     gboolean pastel;         /* globos ajenos en pastel por persona */
+    gboolean dark;           /* globos oscuros (tema oscuro o elegido) */
+    gboolean restyle;        /* cambió claro/oscuro: hay que recargar */
     gboolean group;          /* chat de grupo: fondo más clarito */
     int box_w, box_h;
     GHashTable *refs;        /* ref -> fila (no propia) */
@@ -73,6 +75,64 @@ static void parse_color(const char *s, const char *def, double *r, double *g,
     *r = c.red / 65535.0;
     *g = c.green / 65535.0;
     *b = c.blue / 65535.0;
+}
+
+/* ---- claro / oscuro ---- */
+
+static double luminance(double r, double g, double b)
+{
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/* ¿el tema GTK es oscuro? (texto claro sobre fondo oscuro) */
+gboolean msgview_theme_is_dark(void)
+{
+    GtkStyle *st = gtk_rc_get_style_by_paths(gtk_settings_get_default(),
+                                             NULL, NULL, GTK_TYPE_LABEL);
+    GdkColor fg;
+    if (!st)
+        st = gtk_widget_get_default_style();
+    fg = st->fg[GTK_STATE_NORMAL];
+    return luminance(fg.red / 65535.0, fg.green / 65535.0, fg.blue / 65535.0) > 0.5;
+}
+
+/* color del texto dentro de los globos: se elige según lo claro u oscuro
+   del globo, no del tema (con un tema oscuro el texto blanco no se leía
+   sobre los globos pastel) */
+static void ink_init(void)
+{
+    static gboolean done;
+    if (done)
+        return;
+    done = TRUE;
+    gtk_rc_parse_string(
+        "style \"rhino-ink-dark\" {\n"
+        "  fg[NORMAL] = \"#1e1e1e\"\n  fg[ACTIVE] = \"#1e1e1e\"\n"
+        "  fg[PRELIGHT] = \"#1e1e1e\"\n  text[NORMAL] = \"#1e1e1e\"\n"
+        "  GtkWidget::link-color = \"#1f5fb4\"\n"
+        "  GtkWidget::visited-link-color = \"#6a3fa8\"\n}\n"
+        "style \"rhino-ink-light\" {\n"
+        "  fg[NORMAL] = \"#f0f0f0\"\n  fg[ACTIVE] = \"#f0f0f0\"\n"
+        "  fg[PRELIGHT] = \"#f0f0f0\"\n  text[NORMAL] = \"#f0f0f0\"\n"
+        "  GtkWidget::link-color = \"#8cc4ff\"\n"
+        "  GtkWidget::visited-link-color = \"#c9a8ff\"\n}\n"
+        "widget \"*.rhino-ink-dark*\" style \"rhino-ink-dark\"\n"
+        "widget \"*.rhino-ink-light*\" style \"rhino-ink-light\"\n");
+}
+
+static void set_ink(GtkWidget *b, double r, double g, double bl, double alpha,
+                    MsgView *mv)
+{
+    /* con transparencia se ve el fondo del chat: se mezcla con él */
+    double L = luminance(r, g, bl) * alpha +
+               luminance(mv->bg_r, mv->bg_g, mv->bg_b) * (1 - alpha);
+    const char *want = L > 0.5 ? "rhino-ink-dark" : "rhino-ink-light";
+    if (g_strcmp0(gtk_widget_get_name(b), want)) {
+        gtk_widget_set_name(b, want);
+        /* el nombre sólo cambia el estilo del globo: las etiquetas de
+           adentro lo toman recién al recalcular */
+        gtk_widget_reset_rc_styles(b);
+    }
 }
 
 static void rounded(cairo_t *cr, double x, double y, double w, double h,
@@ -104,19 +164,31 @@ static gboolean bubble_expose(GtkWidget *w, GdkEventExpose *ev, MsgView *mv)
 
     rounded(cr, a.x + 0.5, a.y + 0.5, a.width - 1, a.height - 1,
             kind >= 2 ? 9 : 10);
-    switch (kind) {
-    case 0: {
-        double *c = g_object_get_data(G_OBJECT(w), "rgb");
-        if (mv->pastel && c)
-            cairo_set_source_rgb(cr, c[0], c[1], c[2]);
-        else
-            cairo_set_source_rgb(cr, 1, 1, 1);
-        break;
-    }
-    case 1:  cairo_set_source_rgb(cr, mv->out_r, mv->out_g, mv->out_b); break;
-    case 2:  cairo_set_source_rgba(cr, 1, 1, 1, 0.80); break;
-    case 3:  cairo_set_source_rgba(cr, 1, 0.92, 0.92, 0.95); break;
-    default: cairo_set_source_rgb(cr, 1, 1, 1); break;
+    {
+        double r = 1, g = 1, bl = 1, al = 1;
+        switch (kind) {
+        case 0: {
+            double *c = g_object_get_data(G_OBJECT(w), "rgb");
+            if (mv->pastel && c) {
+                r = c[0]; g = c[1]; bl = c[2];
+            } else if (mv->dark)
+                r = g = bl = 0.24;
+            break;
+        }
+        case 1:
+            r = mv->out_r; g = mv->out_g; bl = mv->out_b;
+            break;
+        case 2:
+            if (mv->dark) { r = g = bl = 0.13; al = 0.80; }
+            else al = 0.80;
+            break;
+        case 3:
+            if (mv->dark) { r = 0.36; g = 0.12; bl = 0.12; al = 0.92; }
+            else { r = 1; g = 0.92; bl = 0.92; al = 0.95; }
+            break;
+        }
+        cairo_set_source_rgba(cr, r, g, bl, al);
+        set_ink(w, r, g, bl, al, mv);
     }
     cairo_fill(cr);
     cairo_destroy(cr);
@@ -148,9 +220,11 @@ static gboolean vp_expose(GtkWidget *vp, GdkEventExpose *ev, MsgView *mv)
         mv->bg_b = (c.blue / 65535.0 * 0.7 + gr * 0.3) * k;
         if (mv->group) {
             /* en los grupos, a mitad de camino hacia el blanco */
-            mv->bg_r += (1.0 - mv->bg_r) * 0.55;
-            mv->bg_g += (1.0 - mv->bg_g) * 0.55;
-            mv->bg_b += (1.0 - mv->bg_b) * 0.55;
+            /* con tema oscuro, apenas más claro */
+            double mix = mv->dark ? 0.07 : 0.55;
+            mv->bg_r += (1.0 - mv->bg_r) * mix;
+            mv->bg_g += (1.0 - mv->bg_g) * mix;
+            mv->bg_b += (1.0 - mv->bg_b) * mix;
         }
     }
     cairo_set_source_rgb(cr, mv->bg_r, mv->bg_g, mv->bg_b);
@@ -468,7 +542,8 @@ static void info_row(MsgView *mv, const char *text, MsgInfoKind kind)
     GtkWidget *l = gtk_label_new(NULL);
     char *esc = g_markup_escape_text(text, -1);
     char *m = g_strdup_printf("<small><span foreground=\"%s\">%s</span></small>",
-                              kind == MSG_ERROR ? "#b00000" : "#555555", esc);
+                              kind == MSG_ERROR ? (mv->dark ? "#ffb4b4" : "#b00000")
+                                                : (mv->dark ? "#c8c8c8" : "#555555"), esc);
     gtk_label_set_markup(GTK_LABEL(l), m);
     gtk_label_set_line_wrap(GTK_LABEL(l), TRUE);
     gtk_label_set_justify(GTK_LABEL(l), GTK_JUSTIFY_CENTER);
@@ -766,7 +841,8 @@ void msgview_set_status(MsgView *mv, const char *ref, int status,
 static GtkWidget *retracted_label(gboolean own)
 {
     GtkWidget *l = gtk_label_new(NULL);
-    char *m = g_markup_printf_escaped("<i><span foreground=\"#777777\">%s</span></i>",
+    /* gris que se lee sobre globos claros y oscuros */
+    char *m = g_markup_printf_escaped("<i><span foreground=\"#8c8c8c\">%s</span></i>",
                                       own ? _("You deleted this message")
                                           : _("This message was deleted"));
     gtk_label_set_markup(GTK_LABEL(l), m);
@@ -906,7 +982,10 @@ void msgview_add(MsgView *mv, const MsgItem *m)
     b = bubble_new(mv, m->outgoing ? 1 : 0);
     if (!m->outgoing) {
         double *c = g_new(double, 3);
-        avatar_pastel(m->key, &c[0], &c[1], &c[2]);
+        if (mv->dark)
+            avatar_pastel_dark(m->key, &c[0], &c[1], &c[2]);
+        else
+            avatar_pastel(m->key, &c[0], &c[1], &c[2]);
         g_object_set_data_full(G_OBJECT(b), "rgb", c, g_free);
     }
     vb = gtk_vbox_new(FALSE, 1);
@@ -914,7 +993,7 @@ void msgview_add(MsgView *mv, const MsgItem *m)
 
     if (!m->outgoing && m->show_name && !grouped) {
         GtkWidget *nl = gtk_label_new(NULL);
-        char *col = avatar_color(m->key, 0.35);
+        char *col = avatar_color(m->key, mv->dark ? 0.75 : 0.35);
         char *esc = g_markup_escape_text(m->name ? m->name : "", -1);
         char *nm = g_strdup_printf("<small><b><span foreground=\"%s\">%s%s</span></b></small>",
                                    col, esc, m->priv ? _(" (private)") : "");
@@ -1061,11 +1140,20 @@ void msgview_apply_style(MsgView *mv)
     mv->bg_tile = store_get_int("bg_tile", 0);
     mv->show_avatars = store_get_int("show_avatars", 1);
     mv->pastel = store_get_int("pastel", 1);
+    ink_init();
+    {
+        int t = store_get_int("bubble_theme", 0);   /* 0 auto, 1 claro, 2 oscuro */
+        gboolean dark = t == 2 || (t == 0 && msgview_theme_is_dark());
+        if (dark != mv->dark)
+            mv->restyle = TRUE;
+        mv->dark = dark;
+    }
     mv->max_rows = CLAMP(store_get_int("msg_rows", DEFAULT_ROWS), 50, 2000);
     mv->keep_bottom = -1;
     parse_color(mv->bg_mode == 0 ? NULL : col, MSGVIEW_DEFAULT_BG,
                 &mv->bg_r, &mv->bg_g, &mv->bg_b);
-    parse_color(out, MSGVIEW_DEFAULT_OUT, &mv->out_r, &mv->out_g, &mv->out_b);
+    parse_color(out, mv->dark ? MSGVIEW_DEFAULT_OUT_DARK : MSGVIEW_DEFAULT_OUT,
+                &mv->out_r, &mv->out_g, &mv->out_b);
     if (mv->bg_src) {
         g_object_unref(mv->bg_src);
         mv->bg_src = NULL;
@@ -1152,11 +1240,21 @@ MsgView *msgview_new(void)
     g_signal_connect(va, "value-changed", G_CALLBACK(on_adj_value), mv);
     g_object_set_data_full(G_OBJECT(mv->sw), "msgview", mv, mv_free);
     msgview_apply_style(mv);
+    mv->restyle = FALSE;
     gtk_widget_show_all(mv->sw);
     return mv;
 }
 
 GtkWidget *msgview_widget(MsgView *mv) { return mv->sw; }
+
+/* después de msgview_apply_style: TRUE si cambió claro/oscuro y los
+   mensajes ya mostrados (nombres, avisos) hay que volver a armarlos */
+gboolean msgview_take_restyle(MsgView *mv)
+{
+    gboolean r = mv->restyle;
+    mv->restyle = FALSE;
+    return r;
+}
 
 void msgview_set_top_cb(MsgView *mv, MsgTopFn fn, gpointer ud)
 {

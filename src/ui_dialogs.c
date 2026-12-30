@@ -392,7 +392,7 @@ void dialog_join_group(const char *prefill_room)
 
 typedef struct {
     GtkWidget *r_def, *r_color, *r_img, *color, *file, *tile, *bubble, *avatars,
-              *pastel;
+              *pastel, *theme;
 } Prefs;
 
 static void color_to_store(GtkWidget *cb, const char *key)
@@ -423,6 +423,7 @@ static void prefs_apply(GtkWidget *w, Prefs *p)
                   gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->avatars)));
     store_set_int("pastel",
                   gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->pastel)));
+    store_set_int("bubble_theme", gtk_combo_box_get_active(GTK_COMBO_BOX(p->theme)));
     gtk_widget_set_sensitive(p->color,
         gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->r_color)));
     gtk_widget_set_sensitive(p->file,
@@ -430,6 +431,28 @@ static void prefs_apply(GtkWidget *w, Prefs *p)
     gtk_widget_set_sensitive(p->tile,
         gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->r_img)));
     chat_apply_style();
+}
+
+static gboolean prefs_dark(int t)
+{
+    return t == 2 || (t == 0 && msgview_theme_is_dark());
+}
+
+/* claro <-> oscuro: si el color de los globos propios era el de fábrica,
+   pasa al de fábrica del otro estilo */
+static void on_theme_changed(GtkComboBox *cb, Prefs *p)
+{
+    gboolean dark = prefs_dark(gtk_combo_box_get_active(cb));
+    GdkColor cur, other;
+    gtk_color_button_get_color(GTK_COLOR_BUTTON(p->bubble), &cur);
+    gdk_color_parse(dark ? MSGVIEW_DEFAULT_OUT : MSGVIEW_DEFAULT_OUT_DARK, &other);
+    if ((cur.red >> 8) == (other.red >> 8) && (cur.green >> 8) == (other.green >> 8) &&
+        (cur.blue >> 8) == (other.blue >> 8)) {
+        GdkColor nw;
+        gdk_color_parse(dark ? MSGVIEW_DEFAULT_OUT_DARK : MSGVIEW_DEFAULT_OUT, &nw);
+        gtk_color_button_set_color(GTK_COLOR_BUTTON(p->bubble), &nw);
+    }
+    prefs_apply(NULL, p);
 }
 
 static void set_color_button(GtkWidget *cb, const char *key, const char *def)
@@ -692,9 +715,26 @@ void dialog_prefs(void)
     t = gtk_vbox_new(FALSE, 6);
     gtk_container_set_border_width(GTK_CONTAINER(t), 8);
     hb = gtk_hbox_new(FALSE, 8);
+    l = gtk_label_new_with_mnemonic(_("_Style:"));
+    p.theme = gtk_combo_box_new_text();
+    gtk_combo_box_append_text(GTK_COMBO_BOX(p.theme), _("Automatic (follow the theme)"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(p.theme), _("Light"));
+    gtk_combo_box_append_text(GTK_COMBO_BOX(p.theme), _("Dark"));
+    gtk_combo_box_set_active(GTK_COMBO_BOX(p.theme),
+                             CLAMP(store_get_int("bubble_theme", 0), 0, 2));
+    gtk_widget_set_tooltip_text(p.theme,
+        _("Dark bubbles go well with dark themes. The text color always "
+          "adapts to the color of each bubble."));
+    gtk_label_set_mnemonic_widget(GTK_LABEL(l), p.theme);
+    gtk_box_pack_start(GTK_BOX(hb), l, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(hb), p.theme, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(t), hb, FALSE, FALSE, 0);
+    hb = gtk_hbox_new(FALSE, 8);
     l = gtk_label_new(_("Color of your messages:"));
     p.bubble = gtk_color_button_new();
-    set_color_button(p.bubble, "bubble_out", MSGVIEW_DEFAULT_OUT);
+    set_color_button(p.bubble, "bubble_out",
+                     prefs_dark(store_get_int("bubble_theme", 0)) ? MSGVIEW_DEFAULT_OUT_DARK
+                                                                  : MSGVIEW_DEFAULT_OUT);
     gtk_box_pack_start(GTK_BOX(hb), l, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(hb), p.bubble, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(t), hb, FALSE, FALSE, 0);
@@ -827,6 +867,7 @@ void dialog_prefs(void)
     g_signal_connect(p.tile, "toggled", G_CALLBACK(prefs_apply), &p);
     g_signal_connect(p.avatars, "toggled", G_CALLBACK(prefs_apply), &p);
     g_signal_connect(p.pastel, "toggled", G_CALLBACK(prefs_apply), &p);
+    g_signal_connect(p.theme, "changed", G_CALLBACK(on_theme_changed), &p);
     gtk_box_pack_start(GTK_BOX(GTK_DIALOG(d)->vbox),
                        g_object_get_data(G_OBJECT(d), "nb"), TRUE, TRUE, 0);
     gtk_widget_show_all(d);

@@ -2844,8 +2844,13 @@ void chat_apply_style(void)
     if (!W.convs)
         return;
     g_hash_table_iter_init(&hi, W.convs);
-    while (g_hash_table_iter_next(&hi, &k, &v))
-        msgview_apply_style(((Conv *)v)->mv);
+    while (g_hash_table_iter_next(&hi, &k, &v)) {
+        Conv *c = v;
+        msgview_apply_style(c->mv);
+        /* claro <-> oscuro: nombres y avisos se arman de nuevo */
+        if (msgview_take_restyle(c->mv))
+            conv_reload(c, FALSE);
+    }
 }
 
 void chat_state_changed(CoreState st)

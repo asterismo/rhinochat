@@ -185,6 +185,12 @@ void avatar_pastel(const char *key, double *r, double *g, double *b)
     hsl_to_rgb(key_hue(key), 0.55, 0.92, r, g, b);
 }
 
+/* la versión para tema oscuro: mismo tono, oscuro y apagado */
+void avatar_pastel_dark(const char *key, double *r, double *g, double *b)
+{
+    hsl_to_rgb(key_hue(key), 0.30, 0.27, r, g, b);
+}
+
 char *avatar_color(const char *key, double lightness)
 {
     double r, g, b;
